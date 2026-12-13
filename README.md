@@ -91,8 +91,9 @@ their chart tile and the list or strip beside them stretches to match.
   Motion, installed through the shadcn registry, see below)
 - **Allo** variable typeface ([`allo-font`](https://allo.joshpuckett.me), OFL-1.1)
   for all text, with system rounded fallbacks
-- **wrangler 4** for the Cloudflare runtime; local dev runs in workerd, never deploys
-- **bun** for install, scripts and tests
+- **Cloudflare CLI (`cf`) 1.1** for build and deploy; local dev runs in workerd
+  through the adapter's Vite plugin, and a deploy attaches the custom domain
+- **bun** for install, tests and local dev; `cf` and `astro check` run on Node
 
 ## Theme
 
@@ -133,17 +134,25 @@ the pane switch do not get one ([ADR 0007](docs/adr/0007-theme-sweep.md)).
 bun install
 bun run dev          # astro dev, http://localhost:8787
 bun test             # pure engines: portfolio, PnL, gap scan, activity, vault, presentation
-bun run build        # production build (Cloudflare worker)
-bunx astro check     # types
+bun run build        # npx cf build -> .cloudflare/output/v1
+npx astro check      # types (astro2tsx needs Node, not Bun)
 ```
 
 Production URL is `https://pzz-tracker.bc1pzzfnxl.com` (`site` in
-`astro.config.mjs`). Deploy when ready with:
+`astro.config.mjs`). `cloudflare.config.ts` declares the Worker and the
+`pzz-tracker.bc1pzzfnxl.com` custom domain, so a deploy creates the DNS record
+and certificate. `cf` runs on Node 22.18+, never on Bun:
 
 ```bash
-bun run build
-bunx wrangler deploy
+npx cf auth login       # once; separate credentials from wrangler
+npx cf deploy           # builds and deploys
+# or build once, deploy the same artifact:
+npx cf build
+npx cf deploy --prebuilt
 ```
+
+Pushes to `main` run the deploy job in `.github/workflows/ci.yml`; it needs
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 `robots.txt` allows AI search crawlers (`GPTBot`, `ClaudeBot`, `PerplexityBot`,
 `Google-Extended`) and blocks uncredited scraping (`CCBot`); `/llms.txt`
@@ -243,7 +252,7 @@ lat.md/             the structured knowledge graph behind those docs
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): `bun install`, `bun test`,
-`bunx astro check`, `bun run build` and `bunx lat check` must pass. One focused
+`npx astro check`, `npx cf build` and `bunx lat check` must pass. One focused
 commit per change, docs updated in the same change.
 
 ## License

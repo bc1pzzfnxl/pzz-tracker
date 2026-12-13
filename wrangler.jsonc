@@ -1,8 +1,0 @@
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  // No `main`: @astrojs/cloudflare >= 13 generates the worker entry via the
-  // Cloudflare Vite plugin (`astro build`). Deploy with `bunx wrangler deploy`;
-  // the production URL is https://pzz-tracker.bc1pzzfnxl.com.
-  "name": "pzz-tracker",
-  "compatibility_date": "2026-10-01"
-}

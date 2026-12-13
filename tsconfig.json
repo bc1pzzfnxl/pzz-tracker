@@ -9,6 +9,6 @@
       "@/*": ["src/*"]
     }
   },
-  "include": [".astro/types.d.ts", "src/**/*"],
-  "exclude": ["dist", ".wrangler"]
+  "include": [".astro/types.d.ts", "src/**/*", "cloudflare.config.ts"],
+  "exclude": ["dist", ".cloudflare", ".wrangler"]
 }

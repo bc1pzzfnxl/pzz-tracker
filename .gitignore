@@ -5,7 +5,8 @@ node_modules/
 dist/
 .astro/
 
-# cloudflare runtime state (wrangler / platformProxy)
+# cloudflare runtime state and build output (cf)
+.cloudflare/
 .wrangler/
 .dev.vars*
 

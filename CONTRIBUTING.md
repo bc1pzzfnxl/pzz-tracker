@@ -17,10 +17,26 @@ itself needs no key.
 
 ```bash
 bun test              # unit engines
-bunx astro check      # types
-bun run build         # production build
+npx astro check       # types (Node: astro2tsx does not run under Bun)
+bun run build         # npx cf build -> .cloudflare/output/v1
 bunx lat check        # the lat.md knowledge graph
 ```
+
+## Deployment
+
+`cf` runs on Node, not Bun. The project config lives in `cloudflare.config.ts`
+and deploys the `pzz-tracker` Worker plus its `pzz-tracker.bc1pzzfnxl.com`
+custom domain:
+
+```bash
+npx cf auth login
+npx cf deploy --dry-run
+npx cf deploy
+```
+
+`main` deploys automatically from `.github/workflows/ci.yml` once
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set as repository
+secrets. See [ADR 0009](docs/adr/0009-cloudflare-cli.md).
 
 ## Conventions
 
