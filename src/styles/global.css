@@ -1,0 +1,614 @@
+@import "tailwindcss";
+@import "allo-font/friendly";
+
+/* Keep the page from shifting when the scrollbar comes and goes (modals lock scroll),
+   and drop the grey tap flash so the press states do the feedback instead. */
+html {
+    scrollbar-gutter: stable;
+}
+
+@layer base {
+    body {
+        font-family: "Allo", "SF Pro Rounded", ui-rounded, system-ui, sans-serif;
+    }
+}
+
+button,
+a,
+input,
+select {
+    -webkit-tap-highlight-color: transparent;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --color-surface-page: var(--surface-page);
+    --color-surface-white: var(--surface-white);
+    --color-surface-base: var(--surface-base);
+    --color-surface-disable: var(--surface-disable);
+    --color-surface-soft: var(--surface-soft);
+    --color-surface-subdued: var(--surface-subdued);
+    --color-surface-loud: var(--surface-loud);
+    --color-surface-muted: var(--surface-muted);
+    --color-surface-popup: var(--surface-popup);
+    --color-fg-loud: var(--fg-loud);
+    --color-fg-normal: var(--fg-normal);
+    --color-fg-soft: var(--fg-soft);
+    --color-fg-disable: var(--fg-disable);
+    --color-fg-white: var(--fg-white);
+    --color-border-soft: var(--border-soft);
+    --color-border-sub: var(--border-sub);
+    --color-border-white: var(--border-white);
+    --color-border-loud: var(--border-loud);
+    --color-focus: var(--focus);
+    --color-accent: var(--accent);
+    --color-accent-on: var(--accent-on);
+    --color-accent-strong: var(--accent-strong);
+    --color-accent-tint: var(--accent-tint);
+    --color-accent-soft: var(--accent-soft);
+    --color-positive: var(--positive);
+    --color-positive-on: var(--positive-on);
+    --color-positive-strong: var(--positive-strong);
+    --color-positive-tint: var(--positive-tint);
+    --color-positive-soft: var(--positive-soft);
+    --color-data: var(--data);
+    --color-data-strong: var(--data-strong);
+    --color-data-tint: var(--data-tint);
+    --color-data-soft: var(--data-soft);
+    --color-danger: var(--danger);
+    --color-danger-on: var(--danger-on);
+    --color-danger-strong: var(--danger-strong);
+    --color-danger-tint: var(--danger-tint);
+    --color-danger-soft: var(--danger-soft);
+    --color-scrim: var(--scrim);
+    --color-border-normal: var(--border-normal);
+    --color-icon-loud: var(--icon-loud);
+    --color-icon-normal: var(--icon-normal);
+    --color-icon-soft: var(--icon-soft);
+    --color-icon-disable: var(--icon-disable);
+    --font-rounded: var(--font-charts-rounded);
+    --color-chart-line-primary: var(--chart-line-primary);
+    --color-chart-line-secondary: var(--chart-line-secondary);
+    --color-chart-brush-border: var(--chart-brush-border);
+    --color-chart-tooltip-background: var(--chart-tooltip-background);
+    --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+    --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+    --color-chart-scale-02: var(--chart-scale-02);
+    --color-chart-scale-03: var(--chart-scale-03);
+    --color-chart-scale-04: var(--chart-scale-04);
+    --color-chart-scale-05: var(--chart-scale-05);
+    --color-chart-segment-line: var(--chart-segment-line);
+    --color-chart-segment-background: var(--chart-segment-background);
+    --color-chart-marker-badge-foreground: var(--chart-marker-badge-foreground);
+    --color-chart-marker-badge-background: var(--chart-marker-badge-background);
+    --color-chart-indicator-secondary-color: var(--chart-indicator-secondary-color);
+    --color-chart-indicator-color: var(--chart-indicator-color);
+    --color-chart-scale-pattern-color: var(--chart-scale-pattern-color);
+    --chart-scale-05: var(--chart-scale-05);
+    --chart-scale-04: var(--chart-scale-04);
+    --chart-scale-03: var(--chart-scale-03);
+    --chart-scale-02: var(--chart-scale-02);
+    --color-chart-scale-01: var(--chart-scale-01);
+    --color-chart-scale-mix: var(--chart-scale-mix);
+    --color-chart-label: var(--chart-label);
+    --color-chart-marker-foreground: var(--chart-marker-foreground);
+    --color-chart-marker-border: var(--chart-marker-border);
+    --color-chart-marker-background: var(--chart-marker-background);
+    --chart-tooltip-muted: var(--chart-tooltip-muted);
+    --chart-tooltip-foreground: var(--chart-tooltip-foreground);
+    --chart-tooltip-background: var(--chart-tooltip-background);
+    --chart-brush-border: var(--chart-brush-border);
+    --color-chart-grid: var(--chart-grid);
+    --color-chart-crosshair: var(--chart-crosshair);
+    --chart-line-secondary: var(--chart-line-secondary);
+    --chart-line-primary: var(--chart-line-primary);
+    --color-chart-foreground-muted: var(--chart-foreground-muted);
+    --color-chart-foreground: var(--chart-foreground);
+    --color-chart-background: var(--chart-background);
+    --color-chart-negative: var(--chart-negative);
+    --color-chart-positive: var(--chart-positive);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-legend-track: var(--legend-track);
+    --color-legend-muted-foreground: var(--legend-muted-foreground);
+    --color-legend-muted: var(--legend-muted);
+    --color-legend-foreground: var(--legend-foreground);
+    --color-legend: var(--legend);
+}
+
+/* Stronger-than-default curves for UI motion (Emil Kowalski's design-eng set).
+   Overriding --ease-out / --ease-in-out retunes every `ease-out` / `ease-in-out`
+   utility; --ease-drawer is available for sheet-like surfaces. */
+@theme {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* The app's design tokens. Primitives name a value and are never used in a
+   component; the semantic tier names a job and is the only thing components
+   read. Three accents — blue (the brand), green (positive), amber (data) — plus
+   a red status ramp, on one cool neutral. Contrast is measured for every pair
+   the app renders; see docs/adr/0006. */
+:where(:root), [data-charts] {
+    --font-charts-rounded: "Allo", "SF Pro Rounded", ui-rounded, system-ui, sans-serif;
+
+    --neutral-50: #fbfcfd;
+    --neutral-100: #eff0f2;
+    --neutral-200: #e1e4e8;
+    --neutral-300: #cfd4d9;
+    --neutral-400: #afb5bc;
+    --neutral-500: #959ca4;
+    --neutral-600: #7a8188;
+    --neutral-700: #62676e;
+    --neutral-800: #494e53;
+    --neutral-850: #393e42;
+    --neutral-900: #2a2e31;
+    --neutral-950: #1c1f22;
+    --neutral-975: #131518;
+    --neutral-1000: #0b0d0f;
+    --blue-50: #fafcff;
+    --blue-100: #e8f1ff;
+    --blue-200: #d4e5fe;
+    --blue-300: #bad6fe;
+    --blue-400: #87b7fe;
+    --blue-500: #589bfd;
+    --blue-600: #2c7cec;
+    --blue-700: #1862c6;
+    --blue-800: #08499c;
+    --blue-850: #023980;
+    --blue-900: #012a62;
+    --blue-950: #001c47;
+    --blue-975: #001335;
+    --blue-1000: #000b25;
+    --green-50: #f4fff8;
+    --green-100: #def8e7;
+    --green-200: #bff2d3;
+    --green-300: #98e8ba;
+    --green-400: #5bcf93;
+    --green-500: #12b874;
+    --green-600: #0d985f;
+    --green-700: #087a4c;
+    --green-800: #045c38;
+    --green-850: #034a2c;
+    --green-900: #013720;
+    --green-950: #012614;
+    --green-975: #001b0d;
+    --green-1000: #001107;
+    --amber-50: #fffbf9;
+    --amber-100: #ffece2;
+    --amber-200: #fedcca;
+    --amber-300: #fec5a9;
+    --amber-400: #fb9863;
+    --amber-500: #e87835;
+    --amber-600: #c85c12;
+    --amber-700: #a34806;
+    --amber-800: #7c3503;
+    --amber-850: #642902;
+    --amber-900: #4c1e01;
+    --amber-950: #361300;
+    --amber-975: #270c00;
+    --amber-1000: #1b0600;
+    --red-50: #fffbfa;
+    --red-100: #ffebea;
+    --red-200: #fedad8;
+    --red-300: #fec2bf;
+    --red-400: #fe918f;
+    --red-500: #fd5d62;
+    --red-600: #dd3d47;
+    --red-700: #b72634;
+    --red-800: #8f1323;
+    --red-850: #760618;
+    --red-900: #5b020f;
+    --red-950: #410108;
+    --red-975: #300004;
+    --red-1000: #220002;
+
+    --surface-page: #eff0f2;
+    --surface-white: #fbfcfd;
+    --surface-base: #e1e4e8;
+    --surface-disable: #eff0f2;
+    --surface-soft: #e1e4e8;
+    --surface-subdued: #cfd4d9;
+    --surface-loud: #0b0d0f;
+    --surface-muted: #2a2e31;
+    --surface-popup: #0b0d0f;
+    --fg-loud: #0b0d0f;
+    --fg-normal: #494e53;
+    --fg-soft: #62676e;
+    --fg-disable: #7a8188;
+    --fg-white: #fbfcfd;
+    --border-soft: #e1e4e8;
+    --border-sub: #cfd4d9;
+    --border-control: #7a8188;
+    --border-white: #fbfcfd;
+    --border-loud: #0b0d0f;
+    --border-normal: #494e53;
+    --icon-loud: #0b0d0f;
+    --icon-normal: #494e53;
+    --icon-soft: #62676e;
+    --icon-disable: #7a8188;
+    --scrim: rgb(11 13 15 / 0.28);
+    --thumb-shadow: rgb(40 40 40 / 0.08);
+    --accent: #1862c6;
+    --accent-on: #ffffff;
+    --accent-strong: #1862c6;
+    --accent-tint: #e8f1ff;
+    --accent-soft: #fafcff;
+    --accent-border: #bad6fe;
+    --positive: #087a4c;
+    --positive-on: #ffffff;
+    --positive-strong: #087a4c;
+    --positive-tint: #def8e7;
+    --positive-soft: #f4fff8;
+    --data: #a34806;
+    --data-strong: #a34806;
+    --data-tint: #ffece2;
+    --data-soft: #fffbf9;
+    --danger: #b72634;
+    --danger-on: #ffffff;
+    --danger-strong: #b72634;
+    --danger-tint: #ffebea;
+    --danger-soft: #fffbfa;
+    --focus: #2c7cec;
+
+    /* The theme sweep's palette. Not accents: nothing in the UI reads these,
+       only the band that plays while the appearance changes (ADR 0007). Dusk
+       runs violet -> rose -> horizon when dark comes on; dawn runs cream ->
+       gold -> horizon when light comes back. Measured in OKLCH, in sweep
+       order. They sit in the light table because the band's hues do not change
+       with the appearance - only its brightness does. */
+    --sweep-dusk-1: #6f2bbd;
+    --sweep-dusk-2: #d92d45;
+    --sweep-dusk-3: #e35510;
+    --sweep-dawn-1: #ff8a96;
+    --sweep-dawn-2: #ffc247;
+}
+
+
+/* Dark: the semantic tier re-points, the primitives do not. The accent fill
+   lightens a step and the ink on it inverts, so the same component keeps its
+   4.5:1 in both appearances. */
+.dark,
+.dark [data-charts] {
+    --surface-page: #0b0d0f;
+    --surface-white: #131518;
+    --surface-base: #0b0d0f;
+    --surface-disable: #0b0d0f;
+    --surface-soft: #1c1f22;
+    --surface-subdued: #2a2e31;
+    --surface-loud: #fbfcfd;
+    --surface-muted: #2a2e31;
+    --surface-popup: #1c1f22;
+    --fg-loud: #fbfcfd;
+    --fg-normal: #afb5bc;
+    --fg-soft: #959ca4;
+    --fg-disable: #7a8188;
+    --fg-white: #0b0d0f;
+    --border-soft: #2a2e31;
+    --border-sub: #393e42;
+    --border-control: #7a8188;
+    --border-white: #0b0d0f;
+    --border-loud: #fbfcfd;
+    --border-normal: #afb5bc;
+    --icon-loud: #fbfcfd;
+    --icon-normal: #afb5bc;
+    --icon-soft: #959ca4;
+    --icon-disable: #7a8188;
+    --scrim: rgb(0 0 0 / 0.66);
+    --thumb-shadow: rgb(0 0 0 / 0.6);
+    --accent: #589bfd;
+    --accent-on: #0b0d0f;
+    --accent-strong: #87b7fe;
+    --accent-tint: #001c47;
+    --accent-soft: #001335;
+    --accent-border: #08499c;
+    --positive: #12b874;
+    --positive-on: #0b0d0f;
+    --positive-strong: #5bcf93;
+    --positive-tint: #012614;
+    --positive-soft: #001b0d;
+    --data: #e87835;
+    --data-strong: #fb9863;
+    --data-tint: #361300;
+    --data-soft: #270c00;
+    --danger: #fd5d62;
+    --danger-on: #0b0d0f;
+    --danger-strong: #fe918f;
+    --danger-tint: #410108;
+    --danger-soft: #300004;
+    --focus: #87b7fe;
+}
+
+@utility typo-label-01-regular {
+    font-family: var(--font-charts-rounded);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 400;
+}
+
+@utility typo-label-01-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-label-01-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-label-02-regular {
+    font-family: var(--font-charts-rounded);
+    font-size: 14px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 400;
+}
+
+@utility typo-label-02-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 14px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-label-02-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 14px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-label-03-regular {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 400;
+}
+
+@utility typo-label-03-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-label-03-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-label-04-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 18px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-label-04-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 18px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-heading-01-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-heading-01-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-heading-02-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-heading-03-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 28px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-heading-04-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 32px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-heading-05-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 36px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-heading-06-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 40px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-body-02-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 14px;
+    line-height: 1.4;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-body-03-regular {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: 0;
+    font-weight: 400;
+}
+
+@utility typo-body-03-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-body-03-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-body-04-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 18px;
+    line-height: 1.4;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-description-01-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 12px;
+    line-height: 1.32;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-description-02-medium {
+    font-family: var(--font-charts-rounded);
+    font-size: 14px;
+    line-height: 1.32;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+@utility typo-description-02-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 14px;
+    line-height: 1.32;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility typo-description-03-semibold {
+    font-family: var(--font-charts-rounded);
+    font-size: 16px;
+    line-height: 1.32;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+@utility hug-w {
+    width: calc-size(fit-content, round(up, size, 1px));
+}
+
+/* The chart tooltip is a floating card over a tile, so it takes the tiles'
+   radius (20px) instead of shadcn's 12px --radius-xl. Scoped to the panel: a
+   global override would retune every `rounded-xl` in the app. The inner clip
+   reads the same variable, so both layers stay concentric. */
+[data-slot="tooltip-panel"] {
+    --radius-xl: 1.25rem;
+}
+
+/* Bklit's chart tokens, mapped onto this app's palette. The registry ships an
+   indigo default and points the tooltip at shadcn's --popover; both are absent
+   here, so without this block the charts would arrive in the wrong colours and
+   with a transparent tooltip. Series order is the app's: orange leads, then
+   green, purple, blue, yellow. Most of these read app tokens, so dark mode comes
+   for free from the tables above; only the two sign colours get an explicit
+   dark value, further down. */
+:root {
+    --chart-1: var(--blue-600);
+    --chart-2: var(--amber-600);
+    --chart-3: var(--green-600);
+    --chart-4: var(--neutral-600);
+    --chart-5: var(--amber-800);
+    --chart-positive: var(--green-600);
+    --chart-negative: var(--red-600);
+    --chart-background: var(--surface-white);
+    --chart-foreground: var(--fg-loud);
+    --chart-foreground-muted: var(--fg-soft);
+    --chart-line-primary: var(--chart-1);
+    --chart-line-secondary: var(--chart-2);
+    --chart-crosshair: var(--border-sub);
+    --chart-grid: var(--border-soft);
+    --chart-brush-border: var(--border-soft);
+    --chart-tooltip-background: var(--surface-white);
+    --chart-tooltip-foreground: var(--fg-loud);
+    --chart-tooltip-muted: var(--fg-soft);
+    --chart-marker-background: var(--surface-white);
+    --chart-marker-border: var(--border-sub);
+    --chart-marker-foreground: var(--fg-loud);
+    --chart-label: var(--fg-soft);
+    --chart-scale-mix: var(--surface-white);
+    --chart-scale-01: var(--surface-soft);
+    --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
+    --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
+    --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
+    --chart-scale-05: var(--chart-1);
+    --chart-scale-pattern-color: var(--surface-white);
+    --chart-indicator-color: var(--fg-loud);
+    --chart-indicator-secondary-color: var(--border-sub);
+    --chart-marker-badge-background: var(--surface-loud);
+    --chart-marker-badge-foreground: var(--fg-white);
+    --chart-segment-background: color-mix(in oklab, var(--fg-loud) 6%, transparent);
+    --chart-segment-line: color-mix(in oklab, var(--fg-loud) 25%, transparent);
+    --legend: var(--surface-white);
+    --legend-foreground: var(--fg-loud);
+    --legend-muted: var(--surface-soft);
+    --legend-muted-foreground: var(--fg-soft);
+    --legend-track: var(--surface-disable);
+}
+
+/* The two sign colours are what the charts draw with, so they get a brighter
+   dark value than the UI's green/red: a 6 px candle body and a 2.5 px line need
+   more light than a filled surface does.
+
+   Kept last on purpose: a registry install appends its own `.dark` block, and
+   at equal specificity the later block wins. After such an install, this one
+   has to come back down to the bottom. */
+.dark {
+    --chart-positive: var(--green-400);
+    --chart-negative: var(--red-400);
+}

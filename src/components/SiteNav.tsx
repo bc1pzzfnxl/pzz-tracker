@@ -1,0 +1,27 @@
+"use client"
+
+import { ChartSegmentedControl } from "./ui/chart-segmented-control"
+
+/**
+ * The global Wallet | Benchmark switch. Controlled by the shell: selecting
+ * the other page switches the tab in place (no reload), the thumb slides to
+ * it. Keyboard arrows move between options (Radix ToggleGroup).
+ */
+export function SiteNav({ active, onNavigate }: { active: "wallet" | "bench"; onNavigate: (page: "wallet" | "bench") => void }) {
+  return (
+    <ChartSegmentedControl
+      variant="rounded"
+      size="fit"
+      duration={200}
+      aria-label="Primary"
+      items={[
+        { value: "wallet", label: "Wallet" },
+        { value: "bench", label: "Benchmark" },
+      ]}
+      value={active}
+      onValueChange={(next) => {
+        if (next === "bench" || next === "wallet") onNavigate(next)
+      }}
+    />
+  )
+}

@@ -1,0 +1,352 @@
+// Strategy roster + param registry: TS mirror of pzz-bench `strategy.go`.
+// The web engine is daily-only, so candle counts ARE days.
+
+import { ema, macd, rsi, sma } from "./indicators"
+import type { Ohlc } from "./engine"
+
+export type SignalAction = "BUY" | "SELL" | "HOLD"
+
+export interface Signal {
+  action: SignalAction
+  weight: number // 0..1 of available cash (buy) or BTC (sell)
+  tag: string
+}
+
+export interface StrategyState {
+  cash: number
+  btc: number
+  totalInjected: number
+}
+
+export interface Strategy {
+  readonly id: string
+  readonly name: string
+  readonly warmup: number
+  compute(candles: Ohlc[]): void
+  onCandle(index: number, state: StrategyState): Signal
+}
+
+const HOLD: Signal = { action: "HOLD", weight: 0, tag: "" }
+
+/** Dual moving-average crossover. */
+export class MaCross implements Strategy {
+  readonly id = "MA_CROSS"
+  readonly name: string
+  readonly warmup: number
+  private fastMA: number[] = []
+  private slowMA: number[] = []
+  constructor(
+    private matype: "SMA" | "EMA" = "EMA",
+    private fast = 21,
+    private slow = 55,
+    private exitToFiat = true,
+  ) {
+    this.name = `${matype} Crossover (${fast}/${slow})`
+    // First index where both averages are valid AND the previous pair exists,
+    // so the first crossover is evaluated instead of skipped.
+    this.warmup = slow
+  }
+  compute(candles: Ohlc[]): void {
+    const closes = candles.map((c) => c.close)
+    this.fastMA = this.matype === "EMA" ? ema(closes, this.fast) : sma(closes, this.fast)
+    this.slowMA = this.matype === "EMA" ? ema(closes, this.slow) : sma(closes, this.slow)
+    this.seed = false
+  }
+  private seed = false
+  onCandle(i: number): Signal {
+    if (i < this.warmup) return HOLD
+    const fN = this.fastMA[i]
+    const fP = this.fastMA[i - 1]
+    const sN = this.slowMA[i]
+    const sP = this.slowMA[i - 1]
+    if ([fN, fP, sN, sP].some(Number.isNaN)) return HOLD
+    // Regime entry: a window that opens mid-uptrend has no fresh cross to
+    // catch, so the first decidable candle takes the position it is already in.
+    if (!this.seed && fN > sN) {
+      this.seed = true
+      return { action: "BUY", weight: 1, tag: `start bullish deploy` }
+    }
+    if (!this.seed && fN < sN) this.seed = true
+    if (fP <= sP && fN > sN) return { action: "BUY", weight: 1, tag: `MA cross ${this.fast}/${this.slow}` }
+    if (fP >= sP && fN < sN) {
+      return this.exitToFiat ? { action: "SELL", weight: 1, tag: "MA cross under" } : { ...HOLD, tag: "bearish pause" }
+    }
+    return fN < sN ? { ...HOLD, tag: "bearish pause" } : HOLD
+  }
+}
+
+/** RSI dip accumulator over dry powder from periodic injections. */
+export class RsiDca implements Strategy {
+  readonly id = "RSI_DCA"
+  readonly name: string
+  readonly warmup: number
+  private r: number[] = []
+  // 0 (not NaN): the first simulated candle carries the initial capital, and
+  // that deposit must count as an injection or a lump-sum RSI_DCA never buys.
+  private prevInjected = 0
+  constructor(
+    private period = 14,
+    private oversold = 30,
+    private overbought = 75,
+    private baseBuy = 0.25,
+    private dipBuy = 1,
+    private takeProfit = 0,
+  ) {
+    this.name = `RSI Dip Accumulator (RSI ${period})`
+    // RSI's first valid value is at index `period`, and the strategy only reads
+    // the current value, so that candle can already decide.
+    this.warmup = period
+  }
+  compute(candles: Ohlc[]): void {
+    this.r = rsi(candles.map((c) => c.close), this.period)
+    this.prevInjected = 0
+  }
+  onCandle(i: number, state: StrategyState): Signal {
+    const v = this.r[i]
+    if (i < this.warmup || Number.isNaN(v)) return HOLD
+    const injectedHere = state.totalInjected > (Number.isNaN(this.prevInjected) ? 0 : this.prevInjected)
+    this.prevInjected = state.totalInjected
+    if (v < this.oversold && state.cash > 0) {
+      return { action: "BUY", weight: this.dipBuy, tag: `RSI(${this.period})=${v.toFixed(1)} < ${this.oversold} dip` }
+    }
+    if (v < this.oversold) return { ...HOLD, tag: "dry powder empty" }
+    if (injectedHere && v <= 70 && state.cash > 0) {
+      return { action: "BUY", weight: this.baseBuy, tag: `inject@RSI ${v.toFixed(1)}` }
+    }
+    if (v > this.overbought && this.takeProfit > 0 && state.btc > 0) {
+      return { action: "SELL", weight: this.takeProfit, tag: `RSI(${this.period})=${v.toFixed(1)} > ${this.overbought} TP` }
+    }
+    return HOLD
+  }
+}
+
+/** MACD momentum trend. */
+export class MacdTrend implements Strategy {
+  readonly id = "MACD_TREND"
+  readonly name: string
+  readonly warmup: number
+  private md: number[] = []
+  private sg: number[] = []
+  constructor(
+    private fast = 12,
+    private slow = 26,
+    private signal = 9,
+    private zeroLine = true,
+  ) {
+    this.name = `MACD Trend (${fast}/${slow}/${signal})`
+    // Signal is valid from slow+signal-2; a crossover needs the previous pair
+    // too, so slow+signal-1 is the first decidable candle.
+    this.warmup = slow + signal - 1
+  }
+  compute(candles: Ohlc[]): void {
+    const m = macd(candles.map((c) => c.close), this.fast, this.slow, this.signal)
+    this.md = m.macd
+    this.sg = m.signal
+    this.seed = false
+  }
+  private seed = false
+  onCandle(i: number): Signal {
+    if (i < this.warmup || i >= this.md.length) return HOLD
+    const cur = this.md[i]
+    const prev = this.md[i - 1]
+    const curS = this.sg[i]
+    const prevS = this.sg[i - 1]
+    if ([cur, prev, curS, prevS].some(Number.isNaN)) return HOLD
+    if (!this.seed && cur > curS) {
+      this.seed = true
+      if (this.zeroLine && cur >= 0) return { ...HOLD, tag: "MACD bull filtered above zero" }
+      return { action: "BUY", weight: 1, tag: `start bullish deploy` }
+    }
+    if (!this.seed && cur < curS) this.seed = true
+    if (prev <= prevS && cur > curS) {
+      if (this.zeroLine && cur >= 0) return { ...HOLD, tag: "MACD bull filtered above zero" }
+      return { action: "BUY", weight: 1, tag: `MACD ${cur.toFixed(2)} crosses ${curS.toFixed(2)}` }
+    }
+    if (prev >= prevS && cur < curS) {
+      return { action: "SELL", weight: 1, tag: `MACD ${cur.toFixed(2)} crosses ${curS.toFixed(2)}` }
+    }
+    return HOLD
+  }
+}
+
+/** 200-week SMA valuation multiplier (window in daily candles). */
+export class Macro200W implements Strategy {
+  readonly id = "MACRO_200W"
+  readonly name: string
+  readonly warmup: number
+  private ratio: number[] = []
+  private window: number
+  constructor(
+    private weeks = 200,
+    private maxMult = 3, // kept for signature parity with pzz-bench; it never sized an order
+    private overvaluedRatio = 2.5,
+  ) {
+    this.window = weeks * 7
+    this.name = `200W SMA Valuation (${weeks}w)`
+    // The ratio exists from window-1, and the strategy reads only that value.
+    this.warmup = Math.max(1, this.window - 1)
+  }
+  compute(candles: Ohlc[]): void {
+    const closes = candles.map((c) => c.close)
+    const avg = sma(closes, this.window)
+    this.ratio = closes.map((c, i) => (Number.isNaN(avg[i]) || avg[i] <= 0 ? NaN : c / avg[i]))
+  }
+  onCandle(i: number, state: StrategyState): Signal {
+    const r = this.ratio[i]
+    if (i < this.warmup || Number.isNaN(r)) return { ...HOLD, tag: "warming up 200W SMA" }
+    if (r > this.overvaluedRatio) return { ...HOLD, tag: `ratio ${r.toFixed(2)} hoard` }
+    if (r <= 1 && state.cash > 0) {
+      return { action: "BUY", weight: 1, tag: `ratio ${r.toFixed(2)} <= 1.0 deploy all cash` }
+    }
+    // Mid band: deploy while price is not overvalued. The threshold is the
+    // parameter itself — a hardcoded 1.5 made every ratio >= 1.5 inert.
+    if (state.cash > 0 && r <= this.overvaluedRatio) {
+      return { action: "BUY", weight: 1, tag: `ratio ${r.toFixed(2)} within ${this.overvaluedRatio}x deploy` }
+    }
+    return { ...HOLD, tag: `ratio ${r.toFixed(2)} wait` }
+  }
+}
+
+// --- registry (mirrors Go ParamSpec roster: display, bounds, defaults, axes)
+
+export type ParamKind = "int" | "float" | "bool" | "select"
+
+export interface ParamSpec {
+  name: string
+  display: string
+  kind: ParamKind
+  min?: number
+  max?: number
+  step?: number
+  options?: string[]
+  default: number | string | boolean
+  axis: boolean
+}
+
+export type ParamValues = Record<string, number | string | boolean>
+
+export interface StrategyDesc {
+  id: string
+  name: string
+  specs: ParamSpec[]
+  axes: [string, string]
+  build(p: ParamValues): Strategy
+}
+
+const num = (p: ParamValues, name: string, fallback: number): number => {
+  const v = p[name]
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback
+}
+const str = (p: ParamValues, name: string, fallback: string): string => {
+  const v = p[name]
+  return typeof v === "string" ? v : fallback
+}
+const bool = (p: ParamValues, name: string, fallback: boolean): boolean => {
+  const v = p[name]
+  return typeof v === "boolean" ? v : fallback
+}
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+
+export const STRATEGIES: StrategyDesc[] = [
+  {
+    id: "MA_CROSS",
+    name: "Dual MA Crossover",
+    specs: [
+      { name: "matype", display: "MA Type", kind: "select", options: ["SMA", "EMA"], default: "EMA", axis: false },
+      { name: "fast", display: "Fast MA", kind: "int", min: 2, max: 300, step: 1, default: 21, axis: true },
+      { name: "slow", display: "Slow MA", kind: "int", min: 3, max: 400, step: 1, default: 55, axis: true },
+      { name: "exitToFiat", display: "Exit to fiat", kind: "bool", default: true, axis: false },
+    ],
+    axes: ["fast", "slow"],
+    build: (p) => {
+      const fast = Math.round(num(p, "fast", 21))
+      const slow = Math.round(num(p, "slow", 55))
+      if (!(fast >= 2 && slow >= 3)) throw new Error("MA periods must be at least 2 and 3.")
+      if (fast >= slow) throw new Error(`need fast (${fast}) < slow (${slow})`)
+      return new MaCross(str(p, "matype", "EMA") === "SMA" ? "SMA" : "EMA", fast, slow, bool(p, "exitToFiat", true))
+    },
+  },
+  {
+    id: "RSI_DCA",
+    name: "RSI Dip Accumulator",
+    specs: [
+      { name: "period", display: "RSI Period", kind: "int", min: 2, max: 100, step: 1, default: 14, axis: false },
+      { name: "oversold", display: "Oversold", kind: "float", min: 5, max: 50, step: 1, default: 30, axis: true },
+      { name: "overbought", display: "Take Profit RSI", kind: "float", min: 55, max: 95, step: 1, default: 75, axis: true },
+      { name: "baseBuy", display: "Base Buy %", kind: "float", min: 1, max: 100, step: 1, default: 25, axis: false },
+      { name: "dipBuy", display: "Dip Buy %", kind: "float", min: 1, max: 100, step: 1, default: 100, axis: false },
+      { name: "takeProfit", display: "TP Sell %", kind: "float", min: 0, max: 100, step: 5, default: 0, axis: false },
+    ],
+    axes: ["oversold", "overbought"],
+    build: (p) => {
+      const period = Math.round(num(p, "period", 14))
+      const oversold = num(p, "oversold", 30)
+      const overbought = num(p, "overbought", 75)
+      const baseBuy = num(p, "baseBuy", 25) / 100
+      const dipBuy = num(p, "dipBuy", 100) / 100
+      const takeProfit = num(p, "takeProfit", 0) / 100
+      // Mirrors the Go guards: an out-of-range period used to build a strategy
+      // whose RSI is all NaN, so it silently ran with 0 trades and 0 sats.
+      if (!(period >= 2 && period <= 100)) throw new Error("RSI period must be between 2 and 100.")
+      if (!(oversold >= 5 && oversold < overbought && overbought <= 95)) {
+        throw new Error("Oversold must stay below Take Profit RSI.")
+      }
+      if (!(baseBuy > 0) || !(dipBuy > 0) || takeProfit < 0) throw new Error("Buy weights must be positive.")
+      return new RsiDca(period, oversold, overbought, clamp(baseBuy), clamp(dipBuy), clamp(takeProfit))
+    },
+  },
+  {
+    id: "MACD_TREND",
+    name: "MACD Momentum Trend",
+    specs: [
+      { name: "fast", display: "MACD Fast", kind: "int", min: 2, max: 120, step: 1, default: 12, axis: true },
+      { name: "slow", display: "MACD Slow", kind: "int", min: 5, max: 400, step: 1, default: 26, axis: true },
+      { name: "signal", display: "MACD Signal", kind: "int", min: 2, max: 100, step: 1, default: 9, axis: false },
+      { name: "zeroLine", display: "Zero-line filter", kind: "bool", default: true, axis: false },
+    ],
+    axes: ["fast", "slow"],
+    build: (p) => {
+      const fast = Math.round(num(p, "fast", 12))
+      const slow = Math.round(num(p, "slow", 26))
+      const signal = Math.round(num(p, "signal", 9))
+      if (!(fast >= 2 && slow >= 5 && signal >= 2)) throw new Error("MACD periods must be at least 2/5/2.")
+      if (fast >= slow) throw new Error(`need fast (${fast}) < slow (${slow})`)
+      return new MacdTrend(fast, slow, signal, bool(p, "zeroLine", true))
+    },
+  },
+  {
+    id: "MACRO_200W",
+    name: "200W SMA Valuation",
+    specs: [
+      { name: "weeks", display: "Trend SMA (weeks)", kind: "int", min: 20, max: 300, step: 10, default: 200, axis: true },
+      { name: "ratio", display: "Overvalued x", kind: "float", min: 1.2, max: 4, step: 0.1, default: 2.5, axis: true },
+    ],
+    // maxMult is not an axis any more: it never changed a signal, so every cell
+    // in that column ran the same backtest. `weeks` genuinely moves the average.
+    axes: ["ratio", "weeks"],
+    build: (p) => {
+      const weeks = Math.round(num(p, "weeks", 200))
+      const ratio = num(p, "ratio", 2.5)
+      if (!(weeks >= 20 && weeks <= 300)) throw new Error("Trend SMA must be between 20 and 300 weeks.")
+      if (!(ratio > 1)) throw new Error("Overvalued ratio must be above 1.")
+      return new Macro200W(weeks, 3, ratio)
+    },
+  },
+]
+
+export function describeStrategy(id: string): StrategyDesc {
+  const d = STRATEGIES.find((s) => s.id === id)
+  if (!d) throw new Error(`unknown strategy ${id}`)
+  return d
+}
+
+export function defaultParams(desc: StrategyDesc): ParamValues {
+  const out: ParamValues = {}
+  for (const s of desc.specs) out[s.name] = s.default
+  return out
+}
+
+export function buildStrategy(id: string, p: ParamValues): Strategy {
+  return describeStrategy(id).build(p)
+}

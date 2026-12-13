@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+.astro/
+
+# cloudflare runtime state (wrangler / platformProxy)
+.wrangler/
+.dev.vars*
+
+# environment
+.env
+.env.*
+!.env.example
+
+# tooling caches
+.cache/
+
+# local working notes and vendored agent skills (not published)
+.scratch/
+.agents/
+public/__envstyle/
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+.lat-build
+.opencode

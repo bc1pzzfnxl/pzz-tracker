@@ -1,0 +1,37 @@
+# Contributing to pzz-tracker
+
+Short version: small focused commits, English code and docs, French is fine in
+issues and PRs.
+
+## Setup
+
+```bash
+bun install
+bun run dev          # http://localhost:8787
+```
+
+Copy `.env.example` to `.env.local` only if you need one of its secrets - the app
+itself needs no key.
+
+## Checks (must pass before a PR)
+
+```bash
+bun test              # unit engines
+bunx astro check      # types
+bun run build         # production build
+bunx lat check        # the lat.md knowledge graph
+```
+
+## Conventions
+
+- Commits follow Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`,
+  `test:`, `chore:`. One focused change per commit.
+- TypeScript `strict`; type every public boundary.
+- Never hand-roll what the kit already provides (charts, buttons, modals).
+- Update the docs in the same change when it alters them: README, GLOSSARY.md,
+  `lat.md/`, or an ADR under `docs/adr`.
+- Watch-only means watch-only: no private keys, no seeds, no signing. Any input
+  that could accept key material must refuse it by name.
+- Keep secrets out of commits and history. `.env.local` is gitignored.
+- Feed limits are load-bearing: 12 most recent addresses, 4 × 25 txs per
+  address. If you touch the feeds, keep them bounded and cached.

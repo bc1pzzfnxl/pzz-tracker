@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc" data-name="pzz tracker" data-style="badge" data-palette="tile" data-variant="mark" shape-rendering="geometricPrecision">
+  <title id="title">pzz tracker</title>
+  <desc id="desc">pzz tracker logo, badge style, tile palette</desc>
+  <path fill="#3157D5" d="M144 48h224a96 96 0 0 1 96 96v224a96 96 0 0 1-96 96H144a96 96 0 0 1-96-96V144a96 96 0 0 1 96-96Z"/>
+  <path fill="#FFF4D6" d="M128 112h256v40l-192 48h192v40H128v-40l192-48H128Zm0 160h256v40l-192 48h192v40H128v-40l192-48H128Z"/>
+</svg>

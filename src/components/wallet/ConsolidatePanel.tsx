@@ -1,0 +1,185 @@
+"use client"
+
+import * as React from "react"
+import { consolidationPlan } from "@/lib/btc/consolidate"
+import type { ScriptStandard } from "@/lib/btc/descriptor"
+import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { addressesOf } from "@/lib/vault"
+import { Modal } from "./Modal"
+import { usePrice } from "./Tiles"
+import { useWallet } from "./WalletProvider"
+
+/**
+ * The consolidation simulator: what sweeping every confirmed coin into fewer
+ * outputs costs right now. Watch-only means simulation only — nothing is built
+ * or broadcast; the plan is copied to the signing wallet by hand.
+ */
+export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { utxos, fees, vault, currency } = useWallet()
+  const { price } = usePrice()
+  const confirmed = React.useMemo(() => utxos.filter((utxo) => utxo.status.confirmed), [utxos])
+
+  const standardOf = React.useMemo(() => {
+    const map = new Map<string, ScriptStandard | undefined>()
+    for (const source of vault.sources) {
+      if (!source.enabled) continue
+      for (const address of addressesOf(source)) if (!map.has(address)) map.set(address, source.standard)
+    }
+    return map
+  }, [vault.sources])
+
+  const coins = React.useMemo(
+    () => confirmed.map((utxo) => ({ sats: utxo.value, standard: standardOf.get(utxo.address ?? "") })),
+    [confirmed, standardOf],
+  )
+
+  const tiers = [
+    { key: "fastest", label: "Next block", value: fees?.fastest },
+    { key: "halfHour", label: "~30 min", value: fees?.halfHour },
+    { key: "hour", label: "~1 hour", value: fees?.hour },
+  ] as const
+  const [tier, setTier] = React.useState<(typeof tiers)[number]["key"] | "custom">("halfHour")
+  const [custom, setCustom] = React.useState("")
+  const [outputs, setOutputs] = React.useState(1)
+
+  const parsed = Number(custom.replace(",", "."))
+  const rate = tier === "custom" ? (Number.isFinite(parsed) && parsed > 0 ? parsed : null) : (tiers.find((t) => t.key === tier)?.value ?? null)
+  const plan = rate != null ? consolidationPlan(coins, rate, outputs) : null
+
+  const [copied, setCopied] = React.useState(false)
+  React.useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1600)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  const copy = async () => {
+    if (!plan || rate == null) return
+    const text = `Consolidate ${plan.inputs} coins into ${plan.outputs} output(s) at ${rate} sat/vB: ~${plan.vsize} vB, fee ${plan.feeSats} sats, net ${plan.netSats} sats.`
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="consolidate-title"
+      className="max-w-xl"
+      title="Consolidation simulator"
+      description={`${confirmed.length} confirmed coin${confirmed.length === 1 ? "" : "s"} · simulation only, nothing is broadcast`}
+    >
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Fee rate">
+        {tiers.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            onClick={() => setTier(option.key)}
+            aria-pressed={tier === option.key}
+            disabled={option.value == null}
+            className={
+              tier === option.key
+                ? "typo-label-02-medium h-9 rounded-full bg-fg-loud px-4 text-fg-white outline-none transition-[transform,opacity] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40"
+                : "typo-label-02-medium h-9 rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40"
+            }
+          >
+            {option.label} · {option.value ?? "—"}
+          </button>
+        ))}
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          value={custom}
+          placeholder="Custom sat/vB"
+          aria-label="Custom fee rate in sat per vB"
+          onChange={(event) => {
+            setCustom(event.target.value)
+            setTier("custom")
+          }}
+          className="typo-label-02-medium h-9 w-36 rounded-full border border-border-soft bg-surface-soft px-4 text-right tabular-nums text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+        />
+      </div>
+
+      <div className="mb-4 flex items-center gap-3">
+        <label htmlFor="consolidate-outputs" className="typo-label-02-medium text-fg-normal">
+          Outputs
+        </label>
+        <input
+          id="consolidate-outputs"
+          type="number"
+          inputMode="numeric"
+          min="1"
+          max="10"
+          value={outputs}
+          onChange={(event) => setOutputs(Math.min(10, Math.max(1, Math.floor(Number(event.target.value) || 1))))}
+          className="typo-label-02-medium h-9 w-20 rounded-xl border border-border-soft bg-surface-soft px-3 text-center tabular-nums text-fg-loud outline-none pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+        />
+        <p className="typo-label-01-regular text-fg-soft">fewer outputs, cheaper sweep</p>
+      </div>
+
+      {plan ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <PlanStat label="Size" value={`~${formatSats(plan.vsize)} vB`} />
+          <PlanStat label="Fee" value={`${formatSats(plan.feeSats)} sats`} hint={formatFiat(satsToFiat(plan.feeSats, price), currency)} />
+          <PlanStat label="You keep" value={`${formatSats(plan.netSats)} sats`} hint={formatFiat(satsToFiat(plan.netSats, price), currency)} />
+          <PlanStat
+            label="Cost"
+            value={`${plan.costPct < 0.01 && plan.costPct > 0 ? "<0.01" : plan.costPct.toFixed(2)}%`}
+            hint={plan.costPct < 0.5 ? "cheap — sweep now" : plan.costPct < 2 ? "fair — or wait" : "steep — wait for low fees"}
+            tone={plan.costPct < 0.5 ? "in" : plan.costPct < 2 ? undefined : "out"}
+          />
+        </div>
+      ) : (
+        <p className="typo-label-02-regular mb-4 text-fg-soft">
+          {confirmed.length === 0 ? "No confirmed coins to sweep." : "Pick a fee rate to price the sweep."}
+        </p>
+      )}
+
+      {plan?.dusty && (
+        <p className="typo-label-01-regular mt-3 rounded-xl bg-danger-soft px-3 py-2 text-danger-strong">
+          The consolidated output would be dust (under 546 sats) — sweeping destroys value.
+        </p>
+      )}
+      <p className="typo-description-01-medium mt-3 text-fg-soft">
+        Sweeping links these coins on-chain: anyone watching will know one wallet controls them all. Only consolidate what
+        you're comfortable linking — and never paste a seed here, this stays a simulation.
+      </p>
+
+      {plan && (
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="typo-label-02-medium mt-4 inline-flex h-9 select-none items-center rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <span aria-live="polite">{copied ? "Copied" : "Copy plan"}</span>
+        </button>
+      )}
+    </Modal>
+  )
+}
+
+function PlanStat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "in" | "out" }) {
+  return (
+    <div className="rounded-2xl border border-border-soft p-3">
+      <p className="typo-label-01-medium text-fg-soft">{label}</p>
+      <p
+        className={
+          tone === "in"
+            ? "typo-label-02-semibold mt-1 tabular-nums text-positive-strong"
+            : tone === "out"
+              ? "typo-label-02-semibold mt-1 tabular-nums text-danger-strong"
+              : "typo-label-02-semibold mt-1 tabular-nums text-fg-loud"
+        }
+      >
+        {value}
+      </p>
+      {hint && <p className="typo-label-01-regular mt-0.5 tabular-nums text-fg-soft">{hint}</p>}
+    </div>
+  )
+}

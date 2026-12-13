@@ -1,0 +1,62 @@
+---
+import { AppShell } from "@/components/AppShell"
+import "@/styles/global.css"
+
+const SITE = "https://pzz-tracker.bc1pzzfnxl.com"
+const TITLE = "pzz-tracker — BTC wallet tracker"
+const DESCRIPTION =
+  "A watch-only BTC wallet tracker: balances, PnL, activity, net flow and fees in one page."
+const OG_DESCRIPTION =
+  "Watch-only Bitcoin portfolio tracker: balances, PnL, activity, net flow and fees. No login, proxied feeds."
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#eff0f2" />
+    <script is:inline>
+      (() => {
+        try {
+          const stored = localStorage.getItem("pzz-theme-v1")
+          const theme = stored === "light" || stored === "dark" ? stored : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+          document.documentElement.classList.toggle("dark", theme === "dark")
+          document.documentElement.style.colorScheme = theme
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0b0d0f" : "#eff0f2")
+        } catch {}
+      })()
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=6" />
+    <link rel="canonical" href={`${SITE}/`} />
+    <meta name="description" content={DESCRIPTION} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="pzz-tracker" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content={`${SITE}/`} />
+    <meta property="og:title" content={TITLE} />
+    <meta property="og:description" content={OG_DESCRIPTION} />
+    <meta property="og:image" content={`${SITE}/logo.svg`} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={TITLE} />
+    <meta name="twitter:description" content={OG_DESCRIPTION} />
+    <meta name="robots" content="index, follow" />
+    <title>{TITLE}</title>
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "pzz-tracker",
+      url: `${SITE}/`,
+      description: OG_DESCRIPTION,
+      inLanguage: "en",
+      publisher: {
+        "@type": "Organization",
+        name: "pzz-tracker",
+        logo: { "@type": "ImageObject", url: `${SITE}/logo.svg` },
+      },
+    })} />
+  </head>
+  <body class="bg-surface-page text-fg-loud">
+    <AppShell client:only="react" />
+  </body>
+</html>
