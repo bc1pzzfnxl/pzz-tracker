@@ -191,9 +191,9 @@ function EmptyHero({ onSources }: { onSources: () => void }) {
         <button
           type="button"
           onClick={onSources}
-          className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-positive-soft0 px-5 text-white outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-positive px-5 text-positive-on outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          Add a source
+          Add a wallet
         </button>
       </div>
       <div className="mt-6 grid gap-2 sm:grid-cols-3">

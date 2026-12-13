@@ -52,10 +52,12 @@ select {
     --color-positive-strong: var(--positive-strong);
     --color-positive-tint: var(--positive-tint);
     --color-positive-soft: var(--positive-soft);
+    --color-positive-soft0: var(--positive-soft0);
     --color-data: var(--data);
     --color-data-strong: var(--data-strong);
     --color-data-tint: var(--data-tint);
     --color-data-soft: var(--data-soft);
+    --color-data-soft0: var(--data-soft0);
     --color-danger: var(--danger);
     --color-danger-on: var(--danger-on);
     --color-danger-strong: var(--danger-strong);
@@ -244,10 +246,12 @@ select {
     --positive-strong: #087a4c;
     --positive-tint: #def8e7;
     --positive-soft: #f4fff8;
+    --positive-soft0: #087a4c;
     --data: #a34806;
     --data-strong: #a34806;
     --data-tint: #ffece2;
     --data-soft: #fffbf9;
+    --data-soft0: #a34806;
     --danger: #b72634;
     --danger-on: #ffffff;
     --danger-strong: #b72634;
@@ -311,10 +315,12 @@ select {
     --positive-strong: #5bcf93;
     --positive-tint: #012614;
     --positive-soft: #001b0d;
+    --positive-soft0: #12b874;
     --data: #e87835;
     --data-strong: #fb9863;
     --data-tint: #361300;
     --data-soft: #270c00;
+    --data-soft0: #e87835;
     --danger: #fd5d62;
     --danger-on: #0b0d0f;
     --danger-strong: #fe918f;

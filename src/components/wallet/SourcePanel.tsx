@@ -35,6 +35,13 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    // Validate on submit, never by disabling the button: an empty submit is an
+    // error state to announce, not a control that vanishes from the tab order.
+    if (!value.trim()) {
+      setFormError("Paste an address, an xpub or a descriptor first.")
+      inputRef.current?.focus()
+      return
+    }
     setBusy(true)
     setFormError(null)
     const result = await addSource(value)
@@ -44,6 +51,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
       return
     }
     setFormError(result.error)
+    inputRef.current?.focus()
   }
 
   const remove = (id: string) => {
@@ -79,23 +87,38 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
             id="descriptor"
             value={value}
             onChange={(event) => setValue(event.target.value)}
+            name="descriptor"
             placeholder="bc1q…, xpub… or wpkh(…)"
             autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
             spellCheck={false}
+            aria-invalid={formError ? true : undefined}
+            aria-describedby={formError ? "descriptor-error descriptor-help" : "descriptor-help"}
             className="typo-label-02-medium h-10 min-w-0 flex-1 rounded-xl border border-border-soft bg-surface-soft px-3 font-mono text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
           />
           <button
             type="submit"
-            disabled={busy || !value.trim()}
-            className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-positive-soft0 px-4 text-white outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus"
+            disabled={busy}
+            className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-positive px-4 text-positive-on outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            {busy ? "Working…" : "Track"}
+            {busy ? "Adding…" : "Add wallet"}
           </button>
         </div>
-        {scanning && <p className="typo-label-02-regular mt-2 text-fg-soft">{scanning}</p>}
-        {formError && <p className="typo-label-02-regular mt-2 text-danger-strong">{formError}</p>}
-        {error && <p className="typo-label-02-regular mt-2 text-danger-strong">{error}</p>}
-        <p className="typo-description-01-medium mt-2 text-fg-soft">
+        <p role="status" className={scanning ? "typo-label-02-regular mt-2 text-fg-soft" : "sr-only"}>
+          {scanning ?? ""}
+        </p>
+        {formError && (
+          <p id="descriptor-error" role="alert" className="typo-label-02-regular mt-2 text-danger-strong">
+            {formError}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="typo-label-02-regular mt-2 text-danger-strong">
+            {error}
+          </p>
+        )}
+        <p id="descriptor-help" className="typo-description-01-medium mt-2 text-fg-soft">
           Watch-only: an xpub reveals every address and balance of that account — never paste a seed or a private key.
           Single-sig descriptors (wpkh, sh(wpkh), pkh, tr) are accepted; multisig descriptors are not supported yet.
         </p>
@@ -145,7 +168,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                     : `${PILL} bg-surface-soft text-fg-soft hover:text-fg-normal`
                 }
                 aria-pressed={source.enabled}
-                aria-label={`${source.label} ${source.enabled ? "enabled" : "disabled"}`}
+                aria-label={`${source.label} ${source.enabled ? "On" : "Off"}`}
               >
                 {source.enabled ? "On" : "Off"}
               </button>
