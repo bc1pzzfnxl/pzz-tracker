@@ -7,7 +7,9 @@ import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { formatSignedPct } from "@/lib/bench/format"
 import { axisSummary, type ParamSpec, type ParamValues, type StrategyDesc } from "@/lib/bench/strategies"
 import { cn } from "@/lib/utils"
+import { Card } from "@/components/ui/card"
 import { brandPalette, GlimmScope, type GlimmScopeHandle } from "glimm/react"
+import { X } from "lucide-react"
 import FlipCard from "./flip-card"
 import { Slider } from "./Slider"
 
@@ -182,7 +184,7 @@ export function StrategyCard({
   )
 
   const back = (
-    <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-border-sub bg-surface-white">
+    <Card className="flex h-full flex-col overflow-hidden">
       <div className="flex items-start justify-between gap-3 px-5 pt-5">
         <div className="min-w-0">
           <span className="typo-label-02-semibold uppercase tracking-[0.14em] text-fg-soft">{desc.profile.tag}</span>
@@ -198,9 +200,7 @@ export function StrategyCard({
           aria-label={`Close ${desc.name}`}
           className="typo-label-02-medium flex size-11 shrink-0 items-center justify-center rounded-full text-fg-soft outline-none transition-colors duration-150 hover:bg-surface-soft hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <path d="M4 4 L12 12 M12 4 L4 12" />
-          </svg>
+          <X aria-hidden size={16} strokeWidth={1.75} />
         </button>
       </div>
 
@@ -277,7 +277,7 @@ export function StrategyCard({
         </button>
         <p className="typo-label-01-regular mt-2 text-center text-fg-soft">Fees and slippage included on both sides</p>
       </div>
-    </div>
+    </Card>
   )
 
   return (

@@ -19,9 +19,13 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
   const [confirmId, setConfirmId] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
-  // Reopening always starts from a clean two-step Remove state.
+  // Reopening always starts from a clean form and two-step Remove state.
   React.useEffect(() => {
-    if (open) setConfirmId(null)
+    if (open) {
+      setConfirmId(null)
+      setFormError(null)
+      setValue("")
+    }
   }, [open])
 
   // An armed Remove disarms itself: the confirmation shouldn't wait forever.
@@ -30,8 +34,6 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
     const timer = window.setTimeout(() => setConfirmId(null), 4000)
     return () => window.clearTimeout(timer)
   }, [confirmId])
-
-  if (!open) return null
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()

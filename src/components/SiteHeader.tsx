@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { brandPalette, useGlimm } from "glimm/react"
+import { Moon, Sun } from "lucide-react"
 import { applyTheme, readTheme, type Theme } from "@/lib/theme"
 import { SiteNav } from "./SiteNav"
 
@@ -82,7 +83,7 @@ export function SiteHeader({
           title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           className="flex size-9 shrink-0 select-none items-center justify-center rounded-full border border-border-soft text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:size-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          {theme === "dark" ? <Sun aria-hidden size={16} strokeWidth={1.75} /> : <Moon aria-hidden size={16} strokeWidth={1.75} />}
         </button>
         {action}
       </div>
@@ -95,20 +96,4 @@ export function SiteHeader({
   )
 }
 
-/* Two glyphs, drawn here rather than pulling an icon library for one button. */
-function MoonIcon() {
-  return (
-    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8Z" />
-    </svg>
-  )
-}
 
-function SunIcon() {
-  return (
-    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="8" cy="8" r="3.1" />
-      <path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" />
-    </svg>
-  )
-}
