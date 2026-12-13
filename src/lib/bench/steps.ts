@@ -1,10 +1,10 @@
-/** The four questions the benchmark asks, in the order it asks them: what
- *  strategy, how it trades, with what money, and what came out. */
-export type BenchStep = "strategy" | "trades" | "money" | "results"
+/** The three questions the benchmark asks, in the order it asks them: which
+ *  profile and how it trades (one card, two faces), with what money, and what
+ *  came out. */
+export type BenchStep = "strategy" | "money" | "results"
 
 export const STEPS: ReadonlyArray<{ id: BenchStep; label: string }> = [
   { id: "strategy", label: "Strategy" },
-  { id: "trades", label: "Trades" },
   { id: "money", label: "Money" },
   { id: "results", label: "Results" },
 ]

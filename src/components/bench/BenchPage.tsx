@@ -11,7 +11,6 @@ import { Grid } from "@/components/charts/grid"
 import { Line } from "@/components/charts/line"
 import { LineChart } from "@/components/charts/line-chart"
 import { ProfitLossLine, profitLossColor } from "@/components/charts/profit-loss-line"
-import { LineSparkline } from "@/components/charts/sparkline"
 import { ChartTooltip } from "@/components/charts/tooltip"
 import { waterfallData } from "@/components/charts/waterfall"
 import { XAxis } from "@/components/charts/x-axis"
@@ -19,7 +18,7 @@ import { YAxis } from "@/components/charts/y-axis"
 import { cachedBenchCandles, loadBenchCandles } from "@/lib/bench/cache"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { splitOutcome } from "@/lib/bench/decompose"
-import { runBench, type BaselineType, type BenchPoint, type BenchResult, type Ohlc } from "@/lib/bench/engine"
+import { runBench, weeklyDeposits, type BenchPoint, type BenchResult, type Ohlc } from "@/lib/bench/engine"
 import {
   buildStrategy,
   defaultParams,
@@ -28,10 +27,15 @@ import {
   type ParamSpec,
   type ParamValues,
   type Strategy,
+  type StrategyDesc,
 } from "@/lib/bench/strategies"
+import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
+import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIndex } from "@/lib/bench/windows"
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
 import type { BenchStep } from "@/lib/bench/steps"
+import { useTheme } from "@/lib/theme"
 import { Slider } from "./Slider"
+import { StrategyCard, type ProfileRun } from "./StrategyCard"
 import { StepCard, Stepper, useStepFlow } from "./Wizard"
 
 type Status = "loading" | "ready" | "error"
@@ -44,20 +48,6 @@ const shortDay = (t: number) =>
 
 const usd = formatUsd
 const sats = formatSats
-
-function unitFor(name: string): string {
-  if (name === "baseBuy" || name === "dipBuy" || name === "takeProfit") return "%"
-  if (name === "maxMult") return "x"
-  if (name === "ratio") return "x"
-  return ""
-}
-
-function fmtParam(spec: ParamSpec, v: number | string | boolean): string {
-  if (typeof v === "boolean") return v ? "On" : "Off"
-  if (typeof v === "string") return v
-  const rounded = spec.kind === "int" ? Math.round(v) : Math.round(v * 100) / 100
-  return `${rounded}${unitFor(spec.name)}`
-}
 
 /** Six axis values around the current setting, clamped to the spec bounds.
  *  Spanning the full registry range produced a grid where a third of the cells
@@ -85,22 +75,27 @@ function axisValues(spec: ParamSpec, current = 0, count = 6): number[] {
   return out
 }
 
-/** The bench as a four-step setup — strategy, how it trades, money, results —
- *  with the card sliding between steps. The stepper decides where you are, the
- *  step decides what the pane shows. Header and page chrome live in AppShell;
- *  this stays mounted (hidden) across tab switches so its state survives. Data
- *  loads lazily on first activation. */
+/** The bench as a three-step setup — strategy (one flip card per profile, its
+ *  back holds the parameters), money, results — with the card sliding between
+ *  steps. The stepper decides where you are, the step decides what the pane
+ *  shows. Header and page chrome live in AppShell; this stays mounted (hidden)
+ *  across tab switches so its state survives. Data loads lazily on first
+ *  activation. */
 export function BenchBody() {
   const [status, setStatus] = React.useState<Status>("loading")
   const [source, setSource] = React.useState<"binance" | "mempool" | null>(null)
   const [candles, setCandles] = React.useState<Ohlc[]>([])
   const [strategyId, setStrategyId] = React.useState("MA_CROSS")
   const [params, setParams] = React.useState<ParamValues>(() => defaultParams(describeStrategy("MA_CROSS")))
+  // The card that is turned over owns the parameter draft, so tuning one profile
+  // never edits another. Committing (`Choose`) copies it into the run.
+  const [draftId, setDraftId] = React.useState<string | null>(null)
+  const [draftParams, setDraftParams] = React.useState<ParamValues>({})
+  const [mode, setMode] = React.useState<ContributionMode>("weekly")
   const [feeBps, setFeeBps] = React.useState(10)
   const [dca, setDca] = React.useState(50)
   const [capital, setCapital] = React.useState(1000)
-  const [periodYears, setPeriodYears] = React.useState(4)
-  const [baseline, setBaseline] = React.useState<BaselineType>("PURE_DCA")
+  const [periodYears, setPeriodYears] = React.useState(2)
   const [tab, setTab] = React.useState<"ledger" | "lab">("ledger")
   const [metric, setMetric] = React.useState<"sats" | "equity">("sats")
   // The curves start in dollars, the unit the equity is actually held in; sats
@@ -114,9 +109,10 @@ export function BenchBody() {
   )
 
   const { step, shown, go, wrapRef, cardRef, headingRef } = useStepFlow()
+  const theme = useTheme()
 
-  // Choosing a strategy is the whole answer to step 1, so that step hands over on
-  // its own — after a 200 ms beat, so the pressed pill is seen before the card
+  // Choosing a profile is the whole answer to step 1, so that step hands over on
+  // its own — after a 200 ms beat, so the card is seen closing before the panel
   // leaves. Any manual step change cancels the pending hand-over.
   const autoRef = React.useRef<number | null>(null)
   const clearAuto = React.useCallback(() => {
@@ -186,17 +182,35 @@ export function BenchBody() {
     return () => observer.disconnect()
   }, [])
 
-  const pickStrategy = (id: string) => {
-    setStrategyId(id)
-    setParams(defaultParams(describeStrategy(id)))
+  const openCard = (id: string) => {
+    setDraftId(id)
+    // Open on what this profile is actually running with, not on a factory reset:
+    // reopening the chosen card must not silently undo the settings in force.
+    setDraftParams(id === strategyId ? { ...params } : defaultParams(describeStrategy(id)))
     setPlaying(false)
-    if (step === "strategy") {
-      clearAuto()
-      autoRef.current = window.setTimeout(() => {
-        autoRef.current = null
-        go("trades")
-      }, 200)
-    }
+  }
+
+  const closeCard = () => setDraftId(null)
+
+  const setDraftParam = (name: string, value: number | string | boolean) => {
+    setDraftParams((current) => ({ ...current, [name]: value }))
+    setPlaying(false)
+  }
+
+  /** The card's back is the second step of the wizard: choosing commits the
+   *  strategy AND the parameters tuned on that face, then hands over to money
+   *  after a 200 ms beat so the press is seen before the panel leaves. */
+  const chooseStrategy = () => {
+    if (!draftId) return
+    setStrategyId(draftId)
+    setParams(draftParams)
+    setDraftId(null)
+    setPlaying(false)
+    clearAuto()
+    autoRef.current = window.setTimeout(() => {
+      autoRef.current = null
+      go("money")
+    }, 200)
   }
 
   const setParam = (name: string, v: number | string | boolean) => {
@@ -204,19 +218,16 @@ export function BenchBody() {
     setPlaying(false)
   }
 
-  const resetParams = () => {
-    setParams(defaultParams(describeStrategy(strategyId)))
-    setPlaying(false)
-  }
-
   const resetMoney = () => {
+    setMode("weekly")
     setFeeBps(10)
     setDca(50)
     setCapital(1000)
-    setPeriodYears(4)
-    setBaseline("PURE_DCA")
+    setPeriodYears(defaultWindow(candles.length))
     setPlaying(false)
   }
+
+  const plan = React.useMemo(() => moneyPlan(mode, capital, dca), [mode, capital, dca])
 
   const built = React.useMemo<Strategy | undefined>(() => {
     try {
@@ -226,23 +237,132 @@ export function BenchBody() {
     }
   }, [strategyId, params])
 
-  // One shared window for the hero AND every grid cell: full candle array in,
-  // explicit start out. Slicing by years before warmup carved the warmup out
-  // of the chosen window, and a per-cell warmup start made each grid row a
-  // different simulation (different days, built-in price, invested capital).
-  const windowDays = periodYears >= 4 ? candles.length : Math.round(periodYears * 365)
-  const windowStart = Math.max(0, candles.length - windowDays)
-  const runCfg = React.useMemo(
+  // One shared window for the hero AND every card: full candle array in, explicit
+  // start out. The options are derived from the series actually loaded, so "4Y"
+  // can no longer silently mean two years.
+  const offeredYears = React.useMemo(() => windowOptions(candles.length), [candles.length])
+  const windowStart = windowStartIndex(candles.length, periodYears)
+
+  /** The money half of a run, shared by the hero and every card. */
+  const moneyCfg = React.useMemo(
     () => ({
-      initialCapital: capital,
-      weeklyDCA: dca,
+      initialCapital: plan.initialCapital,
+      weeklyDCA: plan.weeklyDCA,
       feeRate: feeBps / 10_000,
       slippageRate: 0.0005,
-      baseline,
+      baseline: plan.baseline,
+    }),
+    [plan, feeBps],
+  )
+
+  const runCfg = React.useMemo(
+    () => ({
+      ...moneyCfg,
       startIndex: built ? Math.max(windowStart, built.warmup) : windowStart,
     }),
-    [capital, dca, feeBps, baseline, built, windowStart],
+    [moneyCfg, built, windowStart],
   )
+
+  /** One card's numbers on the shared window. A profile whose warmup cannot fit
+   *  the window says why instead of pretending to run. */
+  const profileFor = React.useCallback(
+    (desc: StrategyDesc, values: ParamValues): ProfileRun => {
+      let strategy: Strategy
+      try {
+        strategy = desc.build(values)
+      } catch (error) {
+        return {
+          desc,
+          values,
+          curve: null,
+          satsAlpha: null,
+          trades: null,
+          available: false,
+          error: error instanceof Error ? error.message : "These parameters cannot build a strategy.",
+          reason: null,
+        }
+      }
+      if (!fitsWindow(candles.length, periodYears, strategy.warmup)) {
+        const need = minWindowYears(candles.length, strategy.warmup)
+        return {
+          desc,
+          values,
+          curve: null,
+          satsAlpha: null,
+          trades: null,
+          available: false,
+          error: null,
+          reason: need === null ? "Needs more history" : `Needs ${need} ${need === 1 ? "year" : "years"}`,
+        }
+      }
+      try {
+        const ran = runBench(candles, { ...moneyCfg, startIndex: Math.max(windowStart, strategy.warmup) }, strategy)
+        return {
+          desc,
+          values,
+          curve: ran.points.map((point) => point.stratEquity),
+          satsAlpha: ran.stats.satsAlpha,
+          trades: ran.stats.trades,
+          available: true,
+          error: null,
+          reason: null,
+        }
+      } catch (error) {
+        return {
+          desc,
+          values,
+          curve: null,
+          satsAlpha: null,
+          trades: null,
+          available: false,
+          error: error instanceof Error ? error.message : "Could not run this profile.",
+          reason: null,
+        }
+      }
+    },
+    [candles, moneyCfg, periodYears, windowStart],
+  )
+
+  // Every card on the shared window: the selected profile with the parameters in
+  // use, the others at their defaults. Only built while the deck is on screen, so
+  // moving the money sliders does not rerun four backtests nobody is looking at.
+  const deck = React.useMemo<ProfileRun[]>(() => {
+    if (shown !== "strategy" || candles.length === 0) return []
+    return STRATEGIES.map((s) => profileFor(s, s.id === strategyId ? params : defaultParams(s)))
+  }, [shown, candles.length, profileFor, strategyId, params])
+
+  // Turning a card over tunes a draft, and only that card reruns: dragging a
+  // slider must not re-run the other three backtests on every pointer move.
+  const draftProfile = React.useMemo<ProfileRun | null>(() => {
+    if (!draftId || candles.length === 0) return null
+    return profileFor(describeStrategy(draftId), draftParams)
+  }, [draftId, draftParams, candles.length, profileFor])
+
+  const profiles = React.useMemo(
+    () => deck.map((run) => (run.desc.id === draftId && draftProfile ? draftProfile : run)),
+    [deck, draftId, draftProfile],
+  )
+
+  /** What the plan really puts in over the simulated window, from the same weekly
+   *  boundaries the engine injects on — so the promise and the run agree. */
+  const contributed = React.useMemo(() => {
+    if (candles.length === 0) return null
+    const start = built ? Math.max(windowStart, built.warmup) : windowStart
+    const weekly = weeklyDeposits(candles, start, plan.weeklyDCA)
+    return { ...weekly, initial: plan.initialCapital, total: plan.initialCapital + weekly.total }
+  }, [candles, built, windowStart, plan])
+
+  const noisy =
+    contributed !== null && isNoisyPlan(plan.initialCapital, contributed.total - plan.initialCapital)
+
+  // A window the series cannot serve must not stay selected after the data lands
+  // (a stale 4Y against 730 candles).
+  React.useEffect(() => {
+    if (candles.length === 0) return
+    if (!offeredYears.includes(periodYears as (typeof offeredYears)[number])) {
+      setPeriodYears(defaultWindow(candles.length))
+    }
+  }, [candles.length, offeredYears, periodYears])
 
   const result = React.useMemo(() => {
     if (candles.length === 0 || !built) return null
@@ -342,21 +462,14 @@ export function BenchBody() {
     [field, strategyId],
   )
 
-  const curves = React.useMemo<Record<string, number[]> | null>(() => {
-    if (!field) return null
-    const out: Record<string, number[]> = {}
-    for (const run of field) out[run.id] = run.points.map((point) => point.stratEquity)
-    return out
-  }, [field])
-
   const results =
     status === "loading" ? (
       <Notice title="Loading market data…" muted />
     ) : !built ? (
       <Notice
         title="Fix the parameters"
-        body="The fast period has to stay below the slow one. Pull Fast MA back under Slow MA."
-        action={<BackStep onClick={() => goStep("trades")}>Back to parameters</BackStep>}
+        body="The selected profile's parameters cannot build a strategy. Go back to strategy and tune the card."
+        action={<BackStep onClick={() => goStep("strategy")}>Back to strategy</BackStep>}
       />
     ) : !result ? (
       <Notice title="Loading market data…" muted />
@@ -409,25 +522,28 @@ export function BenchBody() {
     shown === "strategy" ? (
       <StepCard
         headingRef={headingRef}
-        title="Strategy"
-        description="Each sparkline is that strategy's own equity over the window, so picking is a comparison rather than a name."
+        title="Pick a profile"
+        description="Each card is one way to trade this window: the rule, its own equity, and how many sats it stacked against DCA. Turn one over to tune it."
       >
-        <StrategyGroup strategyId={strategyId} onPick={pickStrategy} curves={curves} />
-      </StepCard>
-    ) : shown === "trades" ? (
-      <StepCard
-        headingRef={headingRef}
-        title="How it trades"
-        description={desc.name}
-        action={<ResetLink onClick={resetParams}>Reset to defaults</ResetLink>}
-      >
-        <TradesFields
-          specs={desc.specs}
-          params={params}
-          setParam={setParam}
-          paramError={built === undefined ? "Fast MA must stay below Slow MA." : null}
-        />
-        <StepNext onClick={() => goStep("money")}>Continue to money</StepNext>
+        {status === "loading" || profiles.length === 0 ? (
+          <Notice title="Loading market data…" muted />
+        ) : (
+          <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
+            {profiles.map((profile) => (
+              <StrategyCard
+                key={profile.desc.id}
+                profile={profile}
+                open={draftId === profile.desc.id}
+                selected={strategyId === profile.desc.id}
+                onParam={setDraftParam}
+                onOpen={() => openCard(profile.desc.id)}
+                onClose={closeCard}
+                onChoose={chooseStrategy}
+                theme={theme}
+              />
+            ))}
+          </ul>
+        )}
       </StepCard>
     ) : shown === "money" ? (
       <StepCard
@@ -437,16 +553,20 @@ export function BenchBody() {
         action={<ResetLink onClick={resetMoney}>Reset</ResetLink>}
       >
         <MoneyFields
+          mode={mode}
+          setMode={setMode}
           capital={capital}
           setCapital={setCapital}
           dca={dca}
           setDca={setDca}
           feeBps={feeBps}
           setFeeBps={setFeeBps}
-          baseline={baseline}
-          setBaseline={setBaseline}
+          offeredYears={offeredYears}
           periodYears={periodYears}
           setPeriodYears={setPeriodYears}
+          contributed={contributed?.total ?? null}
+          weeklyCount={contributed?.deposits ?? 0}
+          noisy={noisy}
         />
         <StepNext onClick={() => goStep("results")}>See the results</StepNext>
       </StepCard>
@@ -501,65 +621,6 @@ export function BenchBody() {
         </>
       )}
     </div>
-  )
-}
-
-function StrategyGroup({ strategyId, onPick, curves }: {
-  strategyId: string
-  onPick: (id: string) => void
-  /** Each strategy's equity over the window, for the pill sparklines. */
-  curves: Record<string, number[]> | null
-}) {
-  return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Strategy">
-      {STRATEGIES.map((s) => (
-        <StrategyPill
-          key={s.id}
-          name={s.name}
-          active={strategyId === s.id}
-          values={curves?.[s.id]}
-          onPick={() => onPick(s.id)}
-        />
-      ))}
-    </div>
-  )
-}
-
-/** A pill is the choice; the sparkline is the shape of that choice's equity, so
- *  picking between four is a comparison rather than four names. */
-function StrategyPill({ name, active, values, onPick }: {
-  name: string
-  active: boolean
-  values?: number[]
-  onPick: () => void
-}) {
-  const data = React.useMemo(() => (values ?? []).map((value) => ({ value })), [values])
-  return (
-    <button
-      type="button"
-      onClick={onPick}
-      aria-pressed={active}
-      title={name}
-      className={`typo-label-02-medium flex h-9 items-center gap-2 rounded-full pl-4 outline-none transition-[transform,opacity] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus ${
-        data.length > 1 ? "pr-2" : "pr-4"
-      } ${active ? "bg-surface-loud text-fg-white" : "bg-surface-white text-fg-normal pointer-fine:hover:text-fg-loud"}`}
-    >
-      <span className="whitespace-nowrap">{name}</span>
-      {data.length > 1 ? (
-        <span aria-hidden className="block w-11 shrink-0">
-          <LineSparkline
-            data={data}
-            dataKey="value"
-            width={44}
-            height={16}
-            animate={false}
-            interactive={false}
-            padding={2}
-            color={active ? "color-mix(in oklab, white 72%, transparent)" : "var(--fg-soft)"}
-          />
-        </span>
-      ) : null}
-    </button>
   )
 }
 
@@ -701,8 +762,7 @@ function DuelHero({
         {shortWindow && (
           <p className="typo-label-02-medium mt-1 text-data-strong">
             Short window: this strategy needs {s.indicatorWarmup.toLocaleString("en-US")} days of history before it can
-            trade, so only {s.days} are left to compare. Shorten the periods, or widen the window (4Y is the longest
-            loaded).
+            trade, so only {s.days} are left to compare. Shorten the periods, or widen the window.
           </p>
         )}
       </div>
@@ -741,125 +801,109 @@ function Choice({
   )
 }
 
-function TradesFields({ specs, params, setParam, paramError }: {
-  specs: ParamSpec[]
-  params: ParamValues
-  setParam: (name: string, v: number | string | boolean) => void
-  paramError: string | null
-}) {
-  return (
-    <>
-      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-        {specs.map((spec) => (
-          <div key={spec.name}>
-            {spec.kind === "int" || spec.kind === "float" ? (
-              <Slider
-                label={spec.display}
-                display={fmtParam(spec, params[spec.name] ?? spec.default)}
-                min={spec.min ?? 0}
-                max={spec.max ?? 100}
-                step={spec.step ?? 1}
-                value={Number(params[spec.name] ?? spec.default)}
-                onChange={(v) => setParam(spec.name, v)}
-              />
-            ) : spec.kind === "bool" ? (
-              <Choice
-                label={spec.display}
-                value={(params[spec.name] ?? spec.default) === true ? "on" : "off"}
-                options={[
-                  { value: "on", label: "On" },
-                  { value: "off", label: "Off" },
-                ]}
-                onChange={(v) => setParam(spec.name, v === "on")}
-              />
-            ) : (
-              <Choice
-                label={spec.display}
-                value={String(params[spec.name] ?? spec.default)}
-                options={(spec.options ?? []).map((o) => ({ value: o, label: o }))}
-                onChange={(v) => setParam(spec.name, v)}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-      {paramError && <p className="typo-label-02-medium mt-4 text-danger-strong">{paramError}</p>}
-    </>
-  )
-}
-
 function MoneyFields({
+  mode,
+  setMode,
   capital,
   setCapital,
   dca,
   setDca,
   feeBps,
   setFeeBps,
-  baseline,
-  setBaseline,
+  offeredYears,
   periodYears,
   setPeriodYears,
+  contributed,
+  weeklyCount,
+  noisy,
 }: {
+  mode: ContributionMode
+  setMode: (v: ContributionMode) => void
   capital: number
   setCapital: (v: number) => void
   dca: number
   setDca: (v: number) => void
   feeBps: number
   setFeeBps: (v: number) => void
-  baseline: BaselineType
-  setBaseline: (v: BaselineType) => void
+  offeredYears: number[]
   periodYears: number
   setPeriodYears: (v: number) => void
+  /** Everything this plan puts in over the simulated window, or null before the
+   *  candles land. Comes from the engine's own weekly boundaries. */
+  contributed: number | null
+  weeklyCount: number
+  noisy: boolean
 }) {
   return (
-    <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-      <Slider
-        label="Start capital"
-        display={usd(capital)}
-        min={250}
-        max={10000}
-        step={250}
-        value={capital}
-        onChange={setCapital}
-      />
-      <Slider
-        label="Weekly DCA"
-        display={baseline === "LUMP_SUM" ? "— (lump sum)" : `${usd(dca)}/wk`}
-        min={0}
-        max={200}
-        step={5}
-        value={dca}
-        onChange={setDca}
-        disabled={baseline === "LUMP_SUM"}
-      />
-      <Slider
-        label="Fee"
-        display={`${feeBps} bps`}
-        min={0}
-        max={50}
-        step={1}
-        value={feeBps}
-        onChange={setFeeBps}
-      />
-      <Choice
-        label="DCA style"
-        value={baseline}
-        options={[
-          { value: "PURE_DCA", label: "Weekly buy" },
-          { value: "LUMP_SUM", label: "Lump sum" },
-        ]}
-        onChange={(v) => setBaseline(v as BaselineType)}
-      />
-      <Choice
-        label="Window"
-        value={String(periodYears)}
-        options={[
-          { value: "1", label: "1Y" },
-          { value: "2", label: "2Y" },
-          { value: "4", label: "4Y" },
-        ]}
-        onChange={(v) => setPeriodYears(Number(v))}
-      />
+    <div>
+      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        {mode !== "weekly" ? (
+          <Slider
+            label="Start capital"
+            display={usd(capital)}
+            min={250}
+            max={10000}
+            step={250}
+            value={capital}
+            onChange={setCapital}
+          />
+        ) : null}
+        {mode !== "now" ? (
+          <Slider
+            label="Weekly buy"
+            display={`${usd(dca)}/wk`}
+            min={5}
+            max={500}
+            step={5}
+            value={dca}
+            onChange={setDca}
+          />
+        ) : null}
+        <Slider
+          label="Fee"
+          display={`${feeBps} bps`}
+          min={0}
+          max={50}
+          step={1}
+          value={feeBps}
+          onChange={setFeeBps}
+        />
+        <Choice
+          label="Window"
+          value={String(periodYears)}
+          options={offeredYears.map((years) => ({ value: String(years), label: `${years}Y` }))}
+          onChange={(v) => setPeriodYears(Number(v))}
+        />
+      </div>
+
+      <div className="mt-4">
+        <Choice
+          label="How the money goes in"
+          value={mode}
+          options={[
+            { value: "now", label: "Invest now" },
+            { value: "weekly", label: "Invest weekly" },
+            { value: "both", label: "Both" },
+          ]}
+          onChange={(v) => setMode(v as ContributionMode)}
+        />
+      </div>
+
+      <p className="typo-label-01-regular mt-3 text-fg-soft">
+        {contributed === null
+          ? "Counting the deposits the simulation will actually make…"
+          : mode === "now"
+            ? `${usd(contributed)} in on day one, nothing after.`
+            : mode === "weekly"
+              ? `${usd(dca)} a week for ${weeklyCount} weeks: ${usd(contributed)} in total.`
+              : `${usd(capital)} in on day one plus ${usd(dca)} a week for ${weeklyCount} weeks: ${usd(contributed)} in total.`}
+      </p>
+      {noisy ? (
+        <p className="typo-label-02-medium mt-2 text-data-strong">
+          {usd(dca)} a week is under a tenth of the {usd(capital)} you start with: the weekly stream barely moves the
+          result. Raise it, or compare that lump as a single buy instead.
+        </p>
+      ) : null}
     </div>
   )
 }

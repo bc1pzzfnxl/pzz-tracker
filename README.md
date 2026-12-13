@@ -24,13 +24,16 @@ The header switches to a second pane, **Benchmark**, which backtests four
 strategies (Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W
 SMA Valuation — a TS port of the `pzz-bench` Go engine with its param registry)
 against DCA/lump-sum on real daily market data (Binance klines, mempool
-fallback). The pane is a **four-step setup** — Strategy, Trades, Money, Results —
-with a stepper that stays put while the card slides between steps: pick a
-strategy (the step hands over on its own), tune "how it trades", then "money &
-window" (capital, weekly DCA, fee, 1Y/2Y/4Y), and land on the race. Both
-portfolios are simulated over the **same window** — from the strategy's warmup
-boundary — so a long-warmup strategy cannot be judged against a DCA that
-compounded for years while it waited. Drawdown is measured on the
+fallback). The pane is a **three-step setup** — Strategy, Money, Results — with a
+stepper that stays put while the card slides between steps. Strategy is a deck of
+flip cards: the front carries the profile (rule, its own equity, sats alpha, trade
+count), the back carries how it trades, its real parameters, and `Choose`. Money is
+one question — invest now, weekly, or both — and shows what the plan actually
+contributes; the baseline follows from the mode. Both portfolios are simulated
+over the **same window** — from the strategy's warmup boundary — so a long-warmup
+strategy cannot be judged against a DCA that compounded for years while it waited.
+The window options come from the series actually loaded (1,500 daily candles, so
+1Y/2Y/4Y are only offered where they fit). Drawdown is measured on the
 injection-adjusted NAV, not raw equity.
 
 "Curves & metrics" holds four cards: the equity curves (dollars or sats, with the

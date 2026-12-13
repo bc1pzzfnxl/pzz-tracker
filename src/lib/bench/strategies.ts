@@ -225,9 +225,18 @@ export interface ParamSpec {
 
 export type ParamValues = Record<string, number | string | boolean>
 
+/** Copy for the strategy card: what the profile is, in one line, and how it
+ *  actually trades, in the three rows the card's back has room for. */
+export interface StrategyProfile {
+  tag: string
+  rule: string
+  how: Array<{ label: string; text: string }>
+}
+
 export interface StrategyDesc {
   id: string
   name: string
+  profile: StrategyProfile
   specs: ParamSpec[]
   axes: [string, string]
   build(p: ParamValues): Strategy
@@ -252,6 +261,15 @@ export const STRATEGIES: StrategyDesc[] = [
   {
     id: "MA_CROSS",
     name: "Dual MA Crossover",
+    profile: {
+      tag: "Trend",
+      rule: "Buys when the fast average rises through the slow one, sells when it falls back.",
+      how: [
+        { label: "Enter", text: "Fast average crosses above the slow one" },
+        { label: "Exit", text: "Reverse cross, sold back to cash" },
+        { label: "Cash", text: "Sits out while the fast one stays below" },
+      ],
+    },
     specs: [
       { name: "matype", display: "MA Type", kind: "select", options: ["SMA", "EMA"], default: "EMA", axis: false },
       { name: "fast", display: "Fast MA", kind: "int", min: 2, max: 300, step: 1, default: 21, axis: true },
@@ -270,6 +288,15 @@ export const STRATEGIES: StrategyDesc[] = [
   {
     id: "RSI_DCA",
     name: "RSI Dip Accumulator",
+    profile: {
+      tag: "Reversion",
+      rule: "Keeps dry powder and buys harder into oversold dips, with optional profit-taking.",
+      how: [
+        { label: "Enter", text: "RSI under the oversold line takes the whole stack" },
+        { label: "Exit", text: "RSI over the take-profit line, if one is set" },
+        { label: "Cash", text: "Waits in cash, sizing each deposit" },
+      ],
+    },
     specs: [
       { name: "period", display: "RSI Period", kind: "int", min: 2, max: 100, step: 1, default: 14, axis: false },
       { name: "oversold", display: "Oversold", kind: "float", min: 5, max: 50, step: 1, default: 30, axis: true },
@@ -299,6 +326,15 @@ export const STRATEGIES: StrategyDesc[] = [
   {
     id: "MACD_TREND",
     name: "MACD Momentum Trend",
+    profile: {
+      tag: "Momentum",
+      rule: "Rides MACD crossovers, optionally only when they happen above the zero line.",
+      how: [
+        { label: "Enter", text: "MACD crosses above its signal line" },
+        { label: "Exit", text: "Crosses back under the signal line" },
+        { label: "Cash", text: "Stays out between signals" },
+      ],
+    },
     specs: [
       { name: "fast", display: "MACD Fast", kind: "int", min: 2, max: 120, step: 1, default: 12, axis: true },
       { name: "slow", display: "MACD Slow", kind: "int", min: 5, max: 400, step: 1, default: 26, axis: true },
@@ -318,6 +354,15 @@ export const STRATEGIES: StrategyDesc[] = [
   {
     id: "MACRO_200W",
     name: "200W SMA Valuation",
+    profile: {
+      tag: "Valuation",
+      rule: "Accumulates below a multiple of the 200-week average, hoards cash above it.",
+      how: [
+        { label: "Enter", text: "Price at or under the overvalued multiple" },
+        { label: "Exit", text: "Never sells, it only stops buying" },
+        { label: "Cash", text: "Hoards while price is above the multiple" },
+      ],
+    },
     specs: [
       { name: "weeks", display: "Trend SMA (weeks)", kind: "int", min: 20, max: 300, step: 10, default: 200, axis: true },
       { name: "ratio", display: "Overvalued x", kind: "float", min: 1.2, max: 4, step: 0.1, default: 2.5, axis: true },
@@ -349,4 +394,18 @@ export function defaultParams(desc: StrategyDesc): ParamValues {
 
 export function buildStrategy(id: string, p: ParamValues): Strategy {
   return describeStrategy(id).build(p)
+}
+
+/** The two axis settings in one short line, for the card's front: "21 / 55",
+ *  "2.5x / 200w". The card shows the profile, not the whole registry. */
+export function axisSummary(desc: StrategyDesc, p: ParamValues): string {
+  return desc.axes
+    .map((name) => {
+      const spec = desc.specs.find((s) => s.name === name)
+      const raw = p[name] ?? spec?.default ?? ""
+      const n = typeof raw === "number" ? (spec?.kind === "int" ? Math.round(raw) : Math.round(raw * 100) / 100) : raw
+      const unit = name === "weeks" ? "w" : name === "ratio" ? "x" : ""
+      return `${n}${unit}`
+    })
+    .join(" / ")
 }

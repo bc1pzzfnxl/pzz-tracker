@@ -1,5 +1,7 @@
 "use client"
 
+import { useEffect, useState } from "react"
+
 // The theme lives in one place: a class on <html>, a `color-scheme` for the UA
 // chrome, the `theme-color` meta for the browser bar, and a localStorage key so
 // a choice survives a reload. A tiny inline script in the document head does the
@@ -54,4 +56,25 @@ export function applyTheme(theme: Theme) {
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", COLOR[theme])
+}
+
+/**
+ * The theme currently painted, read from the class on <html> (the single source
+ * of truth, also set before first paint). Components that paint their own
+ * colours — the benchmark's canvas art, for one — follow the flip without
+ * needing a provider.
+ */
+export function useTheme(): Theme {
+  const read = (): Theme =>
+    typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "light"
+  const [theme, setTheme] = useState<Theme>(read)
+  useEffect(() => {
+    const root = document.documentElement
+    const sync = () => setTheme(root.classList.contains("dark") ? "dark" : "light")
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] })
+    return () => observer.disconnect()
+  }, [])
+  return theme
 }

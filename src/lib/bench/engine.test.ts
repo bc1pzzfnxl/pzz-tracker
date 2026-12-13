@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { maxDrawdown, runBench, type BenchConfig, type Ohlc } from "./engine"
+import { maxDrawdown, runBench, weeklyDeposits, type BenchConfig, type Ohlc } from "./engine"
 import { ema, macd, rsi, sma } from "./indicators"
 import { buildStrategy, defaultParams, describeStrategy, MacdTrend, Macro200W, MaCross, RsiDca, STRATEGIES } from "./strategies"
 
@@ -97,6 +97,40 @@ describe("window alignment", () => {
     const ma = runBench(candles, cfg, new MaCross("EMA", 21, 55, true))
     expect(w.stats.days).toBe(1600 - 1399)
     expect(ma.stats.days).toBe(1600 - 55)
+  })
+})
+
+describe("contribution modes", () => {
+  const monday = Date.UTC(2024, 0, 1) // a Monday
+
+  test("accepts a weekly plan with no lump sum", () => {
+    const s = () => new MaCross("EMA", 2, 3, true)
+    const res = runBench(flat(70, 100, monday), { ...cfg, initialCapital: 0, weeklyDCA: 100 }, s())
+    expect(res.stats.invested).toBeGreaterThan(0)
+    expect(res.stats.invested).toBeLessThan(1000)
+    expect(res.stats.satsBase).toBeGreaterThan(0)
+  })
+
+  test("refuses a plan that contributes nothing at all", () => {
+    const s = new MaCross("EMA", 2, 3, true)
+    expect(() => runBench(flat(70, 100, monday), { ...cfg, initialCapital: 0, weeklyDCA: 0 }, s)).toThrow(
+      /contributes nothing/,
+    )
+  })
+
+  test("both counts the lump sum and every weekly top-up", () => {
+    const candles = flat(70, 100, monday)
+    const weekly = weeklyDeposits(candles, 3, 100)
+    const res = runBench(candles, { ...cfg, initialCapital: 500, weeklyDCA: 100 }, new MaCross("EMA", 2, 3, true))
+    expect(res.stats.invested).toBeCloseTo(500 + weekly.total, 6)
+  })
+
+  test("weeklyDeposits matches the boundaries the engine injects on", () => {
+    const candles = flat(70, 100, monday)
+    const count = weeklyDeposits(candles, 3, 100)
+    const res = runBench(candles, { ...cfg, initialCapital: 0, weeklyDCA: 100 }, new MaCross("EMA", 2, 3, true))
+    expect(count.total).toBe(res.stats.invested)
+    expect(count.deposits).toBeGreaterThan(8)
   })
 })
 

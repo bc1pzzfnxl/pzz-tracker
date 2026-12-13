@@ -3,28 +3,82 @@
 The Second pane backtests four strategies against DCA over the same window, and
 asks its questions one at a time.
 
-## The four steps
+## The three steps
 
-Strategy → Trades → Money → Results, defined once in
+Strategy → Money → Results, defined once in
 [[src/lib/bench/steps.ts#STEPS]] and shown by the stepper in
 [[src/components/bench/Wizard.tsx#Stepper]].
 
 `BenchBody` ([[src/components/bench/BenchPage.tsx#BenchBody]]) renders only the
-step currently painted: the strategy pills, the strategy's parameter card, the
-money card, or the results. The stepper is always reachable, including while the
-parameters do not build — a dead end would strand the one step that fixes them.
+step currently painted: the strategy deck, the money card, or the results. The
+stepper is always reachable, including while the parameters do not build — a dead
+end would strand the one step that fixes them.
 
 ### Choosing hands over
 
-Picking a strategy is the whole answer to step 1, so that step advances on its
+Choosing a profile is the whole answer to step 1, so that step advances on its
 own 200 ms later; every other step has one forward button, never disabled. The
 pending hand-over is cancelled by any manual step change.
 
 ### A dead end names its exit
 
 When the parameters cannot build, or the window has too little history, the
-Results step says so and offers the step that fixes it (Trades, or Money) rather
+Results step says so and offers the step that fixes it (Strategy, or Money) rather
 than leaving the user on an explanation.
+
+## The strategy deck
+
+Step 1 is a 2×2 grid (one column under 640 px) of flip cards from
+[[src/components/bench/StrategyCard.tsx#StrategyCard]]. The front is the profile;
+the back is how it trades, its parameters, and `Choose`.
+
+The front carries the tag, name, the rule in one sentence, its own equity
+sparkline, sats alpha against DCA, the trade count and the two axis settings.
+
+- One card is open at a time. Opening is inspecting; `Choose` commits the strategy
+  *and* the parameters tuned on that face.
+- The open card owns a draft ([[src/components/bench/BenchPage.tsx#BenchBody]]):
+  tuning one profile never edits another, and closing discards the draft.
+- Only the open card reruns while a slider is dragged, so a pointer move costs one
+  backtest rather than four.
+- A card whose parameters cannot build, or whose warmup cannot fit the window,
+  says why and disables its `Choose`. `windowOptions` and
+  [[src/lib/bench/windows.ts#minWindowYears]] decide what the window can serve.
+- The hidden face is `inert` and `aria-hidden`. Focus moves into the revealed face
+  on open and back to the card on close, and `Esc` closes it.
+
+### The art and the foil
+
+Each card is a generated plate under a holographic foil. `holoArt`
+([[src/components/bench/holo/art.ts#holoArt]]) draws cobalt, ice and cream blobs
+seeded by the strategy id, and memoises the PNG data URL per id and theme.
+
+[[src/components/bench/holo/holo-card.tsx]] is HoloCard vendored from ReactBits
+(MIT): the rainbow ramp is replaced by the brand's cobalt → ice → cream, a
+`children` slot paints the profile above the foil, `idle` is off so four cards do
+not run four RAF loops at rest, and the device pixel ratio is capped at 1.5. With
+no WebGL the generated plate stays visible under a CSS foil.
+
+## The money model
+
+Money asks one question — how does it get in — and the baseline follows from the
+answer ([[src/lib/bench/money.ts#moneyPlan]]):
+
+| Mode | Fields | Engine |
+| --- | --- | --- |
+| Invest now | start capital | `initialCapital > 0`, no weekly, baseline `LUMP_SUM` |
+| Invest weekly | weekly amount | `initialCapital = 0`, weekly, baseline `PURE_DCA` |
+| Both | both | both, baseline `PURE_DCA` |
+
+The step prints what the plan really puts in over the simulated window, counted on
+the same Monday boundaries the engine injects on
+([[src/lib/bench/engine.ts#weeklyDeposits]]), and warns when the weekly stream is
+under a tenth of the lump sum (`isNoisyPlan`).
+
+The window is derived from the series actually loaded
+([[src/lib/bench/windows.ts#windowOptions]]): the candle route serves 1,500 days,
+so only the 1Y/2Y/4Y options those candles can cover are offered, the step opens on
+two years, and a stale choice is reset when a shorter feed lands.
 
 ## The step transition
 

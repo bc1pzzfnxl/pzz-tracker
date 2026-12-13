@@ -1,4 +1,9 @@
-# 0008: The benchmark reads as four steps, not one screen
+# 0008: The benchmark reads as three steps, not one screen
+
+> Amended by [0010](0010-cards-and-money.md): the Trades step no longer exists —
+> its parameters moved onto the back of each strategy card — so the wizard is
+> Strategy → Money → Results. The motion and reachability rules below are
+> unchanged.
 
 ## Context
 
@@ -12,11 +17,10 @@ between the title and the chart.
 It also asked everything at once. "How it trades", "money & window", the fee, the
 window and the baseline were four unrelated questions competing for one glance,
 and on a phone they became a long scroll with the result at neither end.
-
 ## Decision
 
-**Four steps, one card at a time.** Strategy → Trades → Money → Results, with a
-stepper that never moves while the card below it leaves and arrives.
+**Steps, one card at a time.** Strategy → Money → Results, with a stepper that
+never moves while the card below it leaves and arrives.
 
 - **The stepper answers the click, the card follows.** `step` (where the stepper
   points) and `shown` (what is painted) differ for the 110 ms of the exit, and
@@ -30,11 +34,11 @@ stepper that never moves while the card below it leaves and arrives.
 - **The height is measured, not `auto`**: the wrapper animates from the old card's
   height to the new one's over 200 ms, so the page below settles instead of
   jumping under a card that is not there yet.
-- **The strategy step hands over on its own**, 200 ms after the pick — a choice
+- **The strategy step hands over on its own**, 200 ms after `Choose` — a choice
   is the whole answer to that step. Every other step has one explicit forward
   button, never disabled: a slider cannot be "wrong" to type, and a dead button
   is a dead end.
-- **All four steps stay reachable at all times.** The old page carried the rule
+- **Every step stays reachable at all times.** The old page carried the rule
   in a comment ("strategy is always reachable, so an invalid parameter can never
   trap the user"); the stepper makes it structural. When the parameters do not
   build, the Results step says what is wrong and offers the step that fixes it.
@@ -55,6 +59,6 @@ stepper that never moves while the card below it leaves and arrives.
 - `overflow: clip` on the panel wrapper is what makes the card leave the frame;
   it also means nothing inside the panel may overflow it, so a future popover in
   a step has to render outside that wrapper.
-- The Strategy, Trades and Money cards are the four-step shape; Results is a flat
-  section because it is already made of cards. Both come from the same
-  `StepCard`, so a future fifth step costs one entry in `STEPS`.
+- The Strategy and Money cards are the step shape; Results is a flat section
+  because it is already made of cards. Both come from the same `StepCard`, so a
+  future fourth step costs one entry in `STEPS`.

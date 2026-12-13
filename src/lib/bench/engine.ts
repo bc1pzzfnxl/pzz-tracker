@@ -77,9 +77,30 @@ function mondayWeek(tMs: number): number {
   return Math.floor((Math.floor(tMs / 86_400_000) + 3) / 7)
 }
 
+/**
+ * How many weekly top-ups the simulation actually makes from `startIndex`, and
+ * their total. Shared by the engine's loop and the money summary so the number
+ * the screen promises is the number it simulates.
+ */
+export function weeklyDeposits(
+  candles: Ohlc[],
+  startIndex: number,
+  weekly: number,
+): { deposits: number; total: number } {
+  let deposits = 0
+  if (weekly > 0) {
+    for (let i = Math.max(1, startIndex + 1); i < candles.length; i++) {
+      if (mondayWeek(candles[i].time) !== mondayWeek(candles[i - 1].time)) deposits++
+    }
+  }
+  return { deposits, total: deposits * weekly }
+}
+
 export function validateConfig(cfg: BenchConfig): void {
-  if (!(cfg.initialCapital > 0)) throw new Error("initial capital must be positive")
+  if (!(cfg.initialCapital >= 0)) throw new Error("initial capital must be >= 0")
   if (!(cfg.weeklyDCA >= 0)) throw new Error("weekly DCA must be >= 0")
+  // One of the two has to put money in, or there is nothing to compare.
+  if (cfg.initialCapital <= 0 && cfg.weeklyDCA <= 0) throw new Error("the plan contributes nothing")
   if (!(cfg.feeRate >= 0) || cfg.feeRate >= 0.5) throw new Error("fee rate out of range")
   if (!(cfg.slippageRate >= 0) || cfg.slippageRate >= 0.5) throw new Error("slippage out of range")
   if (cfg.baseline !== "PURE_DCA" && cfg.baseline !== "LUMP_SUM") throw new Error("unknown baseline")

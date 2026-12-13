@@ -96,11 +96,23 @@ dessinée.
 _Éviter_ : page transition, wipe, reveal.
 
 **Step** :
-Une des quatre questions du Benchmark - Strategy, Trades, Money, Results -
-affichée seule dans sa carte. Le stepper dit où l'on est et permet d'y revenir
-sans condition ; le résultat est la destination du parcours, pas un aperçu
-permanent des réglages.
+Une des trois questions du Benchmark - Strategy, Money, Results - affichée seule
+dans sa carte. Le stepper dit où l'on est et permet d'y revenir sans condition ;
+le résultat est la destination du parcours, pas un aperçu permanent des réglages.
 _Éviter_ : tab, écran, wizard (c'est le parcours entier, pas l'étape).
+
+**Profile Card** :
+La carte retournable d'une stratégie : la face avant dit ce qu'elle est (tag,
+règle, courbe, sats alpha, nombre de trades), la face arrière dit comment elle
+trade et porte ses vrais réglages, plus `Choose`. Une seule carte est ouverte à la
+fois ; l'ouvrir c'est inspecter, `Choose` c'est décider.
+_Éviter_ : strategy pill, flip tile, preset.
+
+**Money mode** :
+La seule question du modèle monétaire - Invest now, Invest weekly, Both. La
+baseline en découle (`LUMP_SUM` pour un achat unique, `PURE_DCA` dès qu'il y a des
+dépôts hebdomadaires), donc il n'y a plus de « DCA style » séparé.
+_Éviter_ : lump sum toggle, contribution type.
 
 **Chart Chrome** :
 Tout ce qu'une Tile possède autour de son Plot : titre, chiffre-clé et sa variation
