@@ -45,11 +45,13 @@ function paramText(spec: ParamSpec, value: number | string | boolean): string {
 /**
  * One strategy profile as a flip card (ReactBits FlipCard, vendored in
  * ./flip-card). The front is the profile — tag, rule, its own equity, sats
- * alpha, trade count — on the kit's ChartCard surface. The back is how it
- * trades, with the parameters that make it trade differently, and the choice
- * itself. Flipping is inspecting, not deciding: only Choose commits and hands
- * over to money. The hidden face is inert inside FlipCard, so keyboard focus
- * can only land on the face that is showing.
+ * alpha, trade count — on the kit's ChartCard surface with a cobalt→cream
+ * gradient edge: the holographic cue lives on the border and in the front-only
+ * tilt/glare springs, never behind the text. The back is how it trades, with
+ * the parameters that make it trade differently, and the choice itself.
+ * Flipping is inspecting, not deciding: only Choose commits and hands over to
+ * money. The hidden face is inert inside FlipCard, so keyboard focus can only
+ * land on the face that is showing.
  */
 export function StrategyCard({
   profile,
@@ -89,7 +91,17 @@ export function StrategyCard({
   }
 
   const front = (
-    <ChartCard className="h-full border border-border-soft">
+    <ChartCard
+      className="h-full border border-transparent"
+      style={{
+        // Gradient edge only: the first layer paints the solid surface inside the
+        // padding box, the brand ramp shows through the transparent border.
+        backgroundImage:
+          "linear-gradient(var(--surface-white), var(--surface-white)), linear-gradient(135deg, rgba(49,87,213,0.55), rgba(163,194,255,0.35) 45%, rgba(255,244,214,0.55))",
+        backgroundOrigin: "border-box",
+        backgroundClip: "padding-box, border-box",
+      }}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <span className="typo-label-02-semibold uppercase tracking-[0.14em] text-fg-soft">{desc.profile.tag}</span>
         <span className="typo-label-02-medium tabular-nums text-fg-soft">
@@ -105,7 +117,7 @@ export function StrategyCard({
       <div className="mt-6">
         <p className="typo-label-02-medium text-fg-soft">Equity over the window</p>
         {data.length > 1 ? (
-          <div className="mt-2 rounded-2xl bg-surface-soft px-3 py-2">
+          <div className="mt-2 rounded-2xl border border-border-sub bg-surface-soft px-3 py-2">
             <LineSparkline
               data={data}
               dataKey="value"
@@ -114,17 +126,17 @@ export function StrategyCard({
               interactive={false}
               endDot
               padding={{ top: 6, right: 6, bottom: 6, left: 6 }}
-              color="var(--fg-normal)"
+              color="var(--fg-loud)"
             />
           </div>
         ) : (
-          <div className="mt-2 flex h-[136px] items-center justify-center rounded-2xl bg-surface-soft px-4 text-center">
+          <div className="mt-2 flex h-[136px] items-center justify-center rounded-2xl border border-border-sub bg-surface-soft px-4 text-center">
             <span className="typo-label-02-medium text-data-strong">{reason ?? "Needs more history"}</span>
           </div>
         )}
       </div>
 
-      <div className="mt-auto flex items-end justify-between gap-3 border-t border-border-soft pt-4">
+      <div className="mt-auto flex items-end justify-between gap-3 border-t border-border-sub pt-4">
         <div className="min-w-0">
           <p className={cn("typo-heading-03-semibold tabular-nums", alphaNegative ? "text-danger-strong" : "text-positive-strong")}>
             {alphaText}
@@ -140,7 +152,7 @@ export function StrategyCard({
   )
 
   const back = (
-    <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-border-soft bg-surface-white">
+    <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-border-sub bg-surface-white">
       <div className="flex items-start justify-between gap-3 px-5 pt-5">
         <div className="min-w-0">
           <span className="typo-label-02-semibold uppercase tracking-[0.14em] text-fg-soft">{desc.profile.tag}</span>
@@ -254,11 +266,16 @@ export function StrategyCard({
         height={440}
         radius={24}
         background="transparent"
-        tilt={false}
-        glare={false}
+        tilt
+        tiltMax={6}
+        glare
+        glareOpacity={0.12}
         draggable={false}
-        hoverScale={1}
-        shadow={false}
+        hoverScale={1.01}
+        shadow
+        shadowOpacity={0.16}
+        stiffness={300}
+        damping={30}
         ariaLabel={`${desc.name}: inspect and tune`}
         className="focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
       />

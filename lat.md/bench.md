@@ -55,10 +55,12 @@ The flip itself is ReactBits FlipCard, vendored in
 Patches against the upstream component: width and height accept CSS lengths so
 the card fills its grid cell, pointer handling ignores presses that start on an
 interactive element (the back face hosts sliders, segmented controls and a
-scroll region), and a click flips front → back only — the back closes through
-its ✕ button or `Esc`. Tilt, glare and drag are off, and there is no generated
-art: the front is the kit `ChartCard`, the back a bordered `bg-surface-white`
-panel.
+scroll region), a click flips front → back only — the back closes through its
+✕ button or `Esc` — and the decorative pointer motion is springed, gated to
+fine pointers, and front-only, so the card never tilts under the controls being
+tuned on its back. The flip runs on a crisp 300/30 spring; the front carries a
+cobalt → cream gradient on its border (never behind the text) and both faces
+use the stronger `--border-sub` edge.
 
 ## The money model
 

@@ -37,9 +37,14 @@ parameters tuned on that face, then hands over to Money after 200 ms.
   card fills its grid cell, pointer handling ignores presses that start on a
   control (slider, segmented control, scroll region), and a click flips
   front → back only — the back closes through its ✕ or `Esc`, never by accident
-  while tuning. Tilt, glare and drag stay off, and there is no generated art:
-  the faces are plain kit surfaces (the `ChartCard` front, a bordered surface
-  back). An earlier iteration put a generated WebGL plate under the text; on
+  while tuning. The holographic life is restrained and front-only: a cobalt →
+  cream gradient on the front's border, a ≤6° tilt and a faint glare driven by
+  the same springs, a crisp 300/30 flip spring with no overshoot wobble, and a
+  soft shadow for separation. There is no generated art and nothing behind the
+  text: the faces are plain kit surfaces (the `ChartCard` front, a bordered
+  surface back) whose edges use the stronger `--border-sub` token, because
+  `--border-soft` on `surface-white` measured 1.24:1 — the cards dissolved into
+  the panel. An earlier iteration put a generated WebGL plate under the text; on
   screen it read as noise behind the numbers and was removed the same day.
 
 **Money asks one question: how does it get in?**

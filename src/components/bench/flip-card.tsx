@@ -3,8 +3,11 @@
 // Vendored from ReactBits (https://reactbits.dev/micro/flip-card), MIT.
 // pzz patches: width/height also accept a CSS length, pointer handling ignores
 // presses that start on an interactive element (the back face hosts sliders and
-// buttons), and a click only flips the card from its front face — the back
-// closes through its own explicit control, never by accident while tuning.
+// buttons), a click only flips the card from its front face — the back closes
+// through its own explicit control, never by accident while tuning — and the
+// decorative pointer motion (tilt, glare position, hover lift) is springed,
+// gated to fine pointers, and runs on the front face only, so the card never
+// tilts under the controls being tuned on its back.
 
 import React, {
   useEffect,
@@ -115,6 +118,8 @@ const FlipCard: React.FC<FlipCardProps> = ({
   const controlled = flipped !== undefined;
   const [inner, setInner] = useState(defaultFlipped);
   const [dragging, setDragging] = useState(false);
+  // pzz: hover/tilt motion only on real hover devices — touch fires false hovers.
+  const [finePointer, setFinePointer] = useState(false);
   const shown = controlled ? flipped : inner;
   const shownRef = useRef(shown);
   shownRef.current = shown;
@@ -128,8 +133,10 @@ const FlipCard: React.FC<FlipCardProps> = ({
   const tiltY = useSpring(0, TILT_SPRING);
   const lift = useSpring(1, LIFT_SPRING);
   const sheen = useSpring(0, LIFT_SPRING);
-  const gx = useMotionValue(50);
-  const gy = useMotionValue(50);
+  // pzz: the glare position follows the pointer through the same spring as the
+  // tilt — tied directly to the mouse it reads as artificial.
+  const gx = useSpring(50, TILT_SPRING);
+  const gy = useSpring(50, TILT_SPRING);
 
   const sumX = useTransform([turn, tiltX], ([t, x]: number[]) => t + x);
   const sumY = useTransform([turn, tiltY], ([t, y]: number[]) => t + y);
@@ -149,6 +156,14 @@ const FlipCard: React.FC<FlipCardProps> = ({
     const next = isBack(to);
     if (next === shownRef.current) return;
     shownRef.current = next;
+    // pzz: arriving on the back face kills the decorative motion — the back is
+    // a working surface (sliders, scroll), not a hologram.
+    if (next) {
+      tiltX.set(0);
+      tiltY.set(0);
+      sheen.set(0);
+      lift.set(1);
+    }
     if (!controlled) setInner(next);
     onFlipChange?.(next);
   };
@@ -164,10 +179,23 @@ const FlipCard: React.FC<FlipCardProps> = ({
   };
 
   useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const sync = () => setFinePointer(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+  useEffect(() => {
     if (!controlled || isBack(target.current) === flipped) return;
     const base = target.current;
     spin.current?.stop();
     target.current = isBack(base) ? base - 180 : base + 180;
+    if (isBack(target.current)) {
+      tiltX.set(0);
+      tiltY.set(0);
+      sheen.set(0);
+      lift.set(1);
+    }
     if (reduce) turn.jump(target.current);
     else spin.current = animate(turn, target.current, { type: 'spring', stiffness, damping, restDelta: 0.05 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,7 +225,8 @@ const FlipCard: React.FC<FlipCardProps> = ({
       slop: e.pointerType === 'touch' ? SLOP.coarse : SLOP.fine,
       hist: []
     };
-    if (!reduce) lift.set(hoverScale);
+    // pzz: press feedback on the front face only — a small dip under the hover lift.
+    if (!reduce && finePointer && !shownRef.current) lift.set(hoverScale * 0.98);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const g = grip.current;
@@ -219,7 +248,8 @@ const FlipCard: React.FC<FlipCardProps> = ({
       while (g.hist.length > 2 && now - g.hist[0].t > HISTORY_MS) g.hist.shift();
       return;
     }
-    if (!tilt || reduce || disabled || e.pointerType === 'touch') return;
+    // pzz: tilt is front-face only and fine-pointer only.
+    if (!tilt || reduce || disabled || !finePointer || shownRef.current || e.pointerType === 'touch') return;
     const r = e.currentTarget.getBoundingClientRect();
     const px = clamp((e.clientX - r.left) / r.width, 0, 1);
     const py = clamp((e.clientY - r.top) / r.height, 0, 1);
@@ -289,7 +319,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
       onPointerCancel={e => release(e, true)}
       onLostPointerCapture={e => release(e, true)}
       onPointerEnter={e => {
-        if (!reduce && !disabled && e.pointerType !== 'touch') lift.set(hoverScale);
+        if (!reduce && !disabled && finePointer && !shownRef.current && e.pointerType !== 'touch') lift.set(hoverScale);
       }}
       onPointerLeave={() => {
         if (!grip.current) rest();
