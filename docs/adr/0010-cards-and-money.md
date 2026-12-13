@@ -32,16 +32,15 @@ parameters tuned on that face, then hands over to Money after 200 ms.
 - **A card that cannot run says so** and its `Choose` is disabled: either the
   parameters contradict each other (`fast >= slow`, red) or the indicator warmup
   cannot fit the selected window ("Needs 4 years", amber).
-- **The card art is generated, not shipped.** `holoArt(id, theme)` draws a
-  rounded plate of cobalt, ice and cream blobs into a 640×400 canvas, seeded by
-  the strategy id, and memoises the PNG data URL. One per profile and theme: no
-  binary in the repo, no CORS, and WebGL gets exactly the image it wants.
-- **HoloCard is vendored from ReactBits** (MIT, header kept) and patched: the
-  rainbow `hue()` ramp is replaced by the brand's cobalt → ice → cream, a
-  `children` slot paints the profile above the foil, `idle` defaults to false
-  (four cards must not run four RAF loops at rest), the device pixel ratio is
-  capped at 1.5, and the card fills its grid cell instead of a fixed 320 px.
-  Without WebGL the generated plate stays visible and a CSS foil covers it.
+- **FlipCard is vendored from ReactBits** (MIT, header kept), patched only
+  where the back face is interactive: width/height accept CSS lengths so the
+  card fills its grid cell, pointer handling ignores presses that start on a
+  control (slider, segmented control, scroll region), and a click flips
+  front → back only — the back closes through its ✕ or `Esc`, never by accident
+  while tuning. Tilt, glare and drag stay off, and there is no generated art:
+  the faces are plain kit surfaces (the `ChartCard` front, a bordered surface
+  back). An earlier iteration put a generated WebGL plate under the text; on
+  screen it read as noise behind the numbers and was removed the same day.
 
 **Money asks one question: how does it get in?**
 

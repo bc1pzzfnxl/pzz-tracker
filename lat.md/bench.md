@@ -47,17 +47,18 @@ sparkline, sats alpha against DCA, the trade count and the two axis settings.
 - The hidden face is `inert` and `aria-hidden`. Focus moves into the revealed face
   on open and back to the card on close, and `Esc` closes it.
 
-### The art and the foil
+### The flip component
 
-Each card is a generated plate under a holographic foil. `holoArt`
-([[src/components/bench/holo/art.ts#holoArt]]) draws cobalt, ice and cream blobs
-seeded by the strategy id, and memoises the PNG data URL per id and theme.
+The flip itself is ReactBits FlipCard, vendored in
+[[src/components/bench/flip-card.tsx]]; the faces are plain kit surfaces.
 
-[[src/components/bench/holo/holo-card.tsx]] is HoloCard vendored from ReactBits
-(MIT): the rainbow ramp is replaced by the brand's cobalt → ice → cream, a
-`children` slot paints the profile above the foil, `idle` is off so four cards do
-not run four RAF loops at rest, and the device pixel ratio is capped at 1.5. With
-no WebGL the generated plate stays visible under a CSS foil.
+Patches against the upstream component: width and height accept CSS lengths so
+the card fills its grid cell, pointer handling ignores presses that start on an
+interactive element (the back face hosts sliders, segmented controls and a
+scroll region), and a click flips front → back only — the back closes through
+its ✕ button or `Esc`. Tilt, glare and drag are off, and there is no generated
+art: the front is the kit `ChartCard`, the back a bordered `bg-surface-white`
+panel.
 
 ## The money model
 

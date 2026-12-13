@@ -33,7 +33,6 @@ import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money
 import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIndex } from "@/lib/bench/windows"
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
 import type { BenchStep } from "@/lib/bench/steps"
-import { useTheme } from "@/lib/theme"
 import { Slider } from "./Slider"
 import { StrategyCard, type ProfileRun } from "./StrategyCard"
 import { StepCard, Stepper, useStepFlow } from "./Wizard"
@@ -109,7 +108,6 @@ export function BenchBody() {
   )
 
   const { step, shown, go, wrapRef, cardRef, headingRef } = useStepFlow()
-  const theme = useTheme()
 
   // Choosing a profile is the whole answer to step 1, so that step hands over on
   // its own — after a 200 ms beat, so the card is seen closing before the panel
@@ -539,7 +537,6 @@ export function BenchBody() {
                 onOpen={() => openCard(profile.desc.id)}
                 onClose={closeCard}
                 onChoose={chooseStrategy}
-                theme={theme}
               />
             ))}
           </ul>
