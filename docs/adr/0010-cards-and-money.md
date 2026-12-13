@@ -20,9 +20,11 @@ default the step recommended — literally unrepresentable.
 is a 2×2 grid (one column under 640 px). The front is the profile: tag, name, the
 rule in one sentence, its own equity sparkline, sats alpha against DCA, trade
 count, and the two axis settings. The back is "how it trades" in three rows, the
-real parameter controls, and `Choose`. Only one card is open at a time; opening
-is inspecting, `Choose` is deciding, and choosing commits the strategy *and* the
-parameters tuned on that face, then hands over to Money after 200 ms.
+real parameter controls, and `Choose`. Only one card is open at a time — and
+handing over is sequenced: opening a second card first closes the open one,
+then turns the new one over ~220 ms later, so two cards never rotate at once.
+Opening is inspecting, `Choose` is deciding, and choosing commits the strategy
+*and* the parameters tuned on that face, then hands over to Money after 200 ms.
 
 - **The draft is per card.** Turning a card over copies that profile's defaults
   into a draft, so tuning one profile never edits another. Committing copies the
@@ -39,7 +41,8 @@ parameters tuned on that face, then hands over to Money after 200 ms.
   front → back only — the back closes through its ✕ or `Esc`, never by accident
   while tuning. The holographic life is restrained and front-only: a cobalt →
   cream gradient on the front's border, a ≤6° tilt and a faint glare driven by
-  the same springs, a crisp 300/30 flip spring with no overshoot wobble, and a
+  the same springs, a 180/26 flip spring with no overshoot (90% of the turn in
+  ~280 ms), and a
   soft shadow for separation. There is no generated art and nothing behind the
   text: the faces are plain kit surfaces (the `ChartCard` front, a bordered
   surface back) whose edges use the stronger `--border-sub` token, because

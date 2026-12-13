@@ -136,7 +136,7 @@ export function StrategyCard({
         )}
       </div>
 
-      <div className="mt-auto flex items-end justify-between gap-3 border-t border-border-sub pt-4">
+      <div className="mt-auto grid grid-cols-[1fr_auto] items-start gap-3 border-t border-border-sub pt-4">
         <div className="min-w-0">
           <p className={cn("typo-heading-03-semibold tabular-nums", alphaNegative ? "text-danger-strong" : "text-positive-strong")}>
             {alphaText}
@@ -144,7 +144,7 @@ export function StrategyCard({
           <p className="typo-label-01-regular text-fg-soft">sats alpha vs DCA</p>
         </div>
         <div className="text-right">
-          <p className="typo-label-02-medium tabular-nums text-fg-normal">{axisSummary(desc, values)}</p>
+          <p className="typo-heading-03-semibold tabular-nums text-fg-loud">{axisSummary(desc, values)}</p>
           <p className="typo-label-01-regular text-fg-soft">{available ? "Tune →" : (reason ?? error)}</p>
         </div>
       </div>
@@ -166,7 +166,7 @@ export function StrategyCard({
             close()
           }}
           aria-label={`Close ${desc.name}`}
-          className="typo-label-02-medium -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-fg-soft outline-none transition-colors duration-150 hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-label-02-medium flex size-11 shrink-0 items-center justify-center rounded-full text-fg-soft outline-none transition-colors duration-150 hover:bg-surface-soft hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
         >
           ✕
         </button>
@@ -274,8 +274,8 @@ export function StrategyCard({
         hoverScale={1.01}
         shadow
         shadowOpacity={0.16}
-        stiffness={300}
-        damping={30}
+        stiffness={180}
+        damping={26}
         ariaLabel={`${desc.name}: inspect and tune`}
         className="focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
       />

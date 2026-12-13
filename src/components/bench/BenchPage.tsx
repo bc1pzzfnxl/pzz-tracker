@@ -121,12 +121,25 @@ export function BenchBody() {
   }, [])
   React.useEffect(() => clearAuto, [clearAuto])
 
+  // Handing the deck from one open card to another is sequenced: the open card
+  // closes first and the next starts turning only once it is mostly shut — two
+  // cards rotating at the same instant read as chaos, not choreography.
+  const pendingOpenRef = React.useRef<number | null>(null)
+  const clearPendingOpen = React.useCallback(() => {
+    if (pendingOpenRef.current != null) {
+      window.clearTimeout(pendingOpenRef.current)
+      pendingOpenRef.current = null
+    }
+  }, [])
+  React.useEffect(() => clearPendingOpen, [clearPendingOpen])
+
   const goStep = React.useCallback(
     (next: BenchStep) => {
       clearAuto()
+      clearPendingOpen()
       go(next)
     },
-    [clearAuto, go],
+    [clearAuto, clearPendingOpen, go],
   )
 
   const desc = describeStrategy(strategyId)
@@ -181,14 +194,28 @@ export function BenchBody() {
   }, [])
 
   const openCard = (id: string) => {
-    setDraftId(id)
-    // Open on what this profile is actually running with, not on a factory reset:
-    // reopening the chosen card must not silently undo the settings in force.
-    setDraftParams(id === strategyId ? { ...params } : defaultParams(describeStrategy(id)))
-    setPlaying(false)
+    clearPendingOpen()
+    const applyOpen = () => {
+      pendingOpenRef.current = null
+      setDraftId(id)
+      // Open on what this profile is actually running with, not on a factory reset:
+      // reopening the chosen card must not silently undo the settings in force.
+      setDraftParams(id === strategyId ? { ...params } : defaultParams(describeStrategy(id)))
+      setPlaying(false)
+    }
+    // Another card is open: let it close first, then turn this one over.
+    if (draftId && draftId !== id) {
+      setDraftId(null)
+      pendingOpenRef.current = window.setTimeout(applyOpen, 220)
+      return
+    }
+    applyOpen()
   }
 
-  const closeCard = () => setDraftId(null)
+  const closeCard = () => {
+    clearPendingOpen()
+    setDraftId(null)
+  }
 
   const setDraftParam = (name: string, value: number | string | boolean) => {
     setDraftParams((current) => ({ ...current, [name]: value }))
@@ -200,6 +227,7 @@ export function BenchBody() {
    *  after a 200 ms beat so the press is seen before the panel leaves. */
   const chooseStrategy = () => {
     if (!draftId) return
+    clearPendingOpen()
     setStrategyId(draftId)
     setParams(draftParams)
     setDraftId(null)

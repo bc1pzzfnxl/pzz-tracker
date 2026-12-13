@@ -4,7 +4,8 @@
 // pzz patches: width/height also accept a CSS length, pointer handling ignores
 // presses that start on an interactive element (the back face hosts sliders and
 // buttons), a click only flips the card from its front face — the back closes
-// through its own explicit control, never by accident while tuning — and the
+// through its own explicit control, never by accident while tuning — a
+// controlled card only notifies on flip and lets the parent own the timing, and the
 // decorative pointer motion (tilt, glare position, hover lift) is springed,
 // gated to fine pointers, and runs on the front face only, so the card never
 // tilts under the controls being tuned on its back.
@@ -150,9 +151,17 @@ const FlipCard: React.FC<FlipCardProps> = ({
 
   const settle = (to: number, velocity: number, instant: boolean) => {
     spin.current?.stop();
-    target.current = to;
-    if (instant || reduce) turn.jump(to);
-    else spin.current = animate(turn, to, { type: 'spring', stiffness, damping, velocity, restDelta: 0.05 });
+    // pzz: a controlled card only notifies — the parent owns when the turn
+    // actually starts (the bench sequences hand-off between two cards), and
+    // the `flipped` effect below runs the spring when the prop lands. Instant
+    // (keyboard) flips still jump immediately, as before.
+    if (controlled && !instant) {
+      // notify only, below
+    } else {
+      target.current = to;
+      if (instant || reduce) turn.jump(to);
+      else spin.current = animate(turn, to, { type: 'spring', stiffness, damping, velocity, restDelta: 0.05 });
+    }
     const next = isBack(to);
     if (next === shownRef.current) return;
     shownRef.current = next;
@@ -303,7 +312,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
     <div
       ref={rootRef}
       role="button"
-      tabIndex={disabled ? -1 : 0}
+      tabIndex={disabled || shown ? -1 : 0}
       aria-pressed={shown}
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}

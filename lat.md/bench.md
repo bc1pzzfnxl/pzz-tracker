@@ -58,7 +58,9 @@ interactive element (the back face hosts sliders, segmented controls and a
 scroll region), a click flips front → back only — the back closes through its
 ✕ button or `Esc` — and the decorative pointer motion is springed, gated to
 fine pointers, and front-only, so the card never tilts under the controls being
-tuned on its back. The flip runs on a crisp 300/30 spring; the front carries a
+tuned on its back. The flip runs on a 180/26 spring, and opening a second card
+while one is open is sequenced — the open card closes first, the next turns
+over ~220 ms later. The front carries a
 cobalt → cream gradient on its border (never behind the text) and both faces
 use the stronger `--border-sub` edge.
 
