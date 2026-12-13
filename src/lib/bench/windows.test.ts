@@ -24,15 +24,20 @@ describe("bench windows", () => {
   })
 
   test("knows when a warmup cannot fit the window", () => {
-    // 200W needs 1399 days of indicator warmup: fine in 4 years, impossible in 2.
+    // Warmup runs on pre-window candles, so what matters is the simulated days
+    // left after max(window start, warmup): 200W on 1,500 candles simulates
+    // 101 days in any window; on 2,920 it simulates the full window.
+    expect(fitsWindow(1500, 2, 1399)).toBe(true)
     expect(fitsWindow(1500, 4, 1399)).toBe(true)
-    expect(fitsWindow(1500, 2, 1399)).toBe(false)
+    expect(fitsWindow(2920, 1, 1399)).toBe(true)
+    // Fewer than 30 simulated days after the warmup boundary: no fit.
+    expect(fitsWindow(1400, 4, 1399)).toBe(false)
     // 21/55 MA needs 55.
     expect(fitsWindow(800, 2, 55)).toBe(true)
   })
 
   test("names the shortest window a card can run in", () => {
-    expect(minWindowYears(1500, 1399)).toBe(4)
+    expect(minWindowYears(1500, 1399)).toBe(1)
     expect(minWindowYears(1500, 55)).toBe(1)
   })
 

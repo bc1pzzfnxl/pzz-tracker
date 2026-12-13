@@ -32,7 +32,7 @@ one question — invest now, weekly, or both — and shows what the plan actuall
 contributes; the baseline follows from the mode. Both portfolios are simulated
 over the **same window** — from the strategy's warmup boundary — so a long-warmup
 strategy cannot be judged against a DCA that compounded for years while it waited.
-The window options come from the series actually loaded (1,500 daily candles, so
+The window options come from the series actually loaded (2,920 daily candles, so
 1Y/2Y/4Y are only offered where they fit). Drawdown is measured on the
 injection-adjusted NAV, not raw equity.
 

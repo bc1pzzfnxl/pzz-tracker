@@ -376,6 +376,29 @@ describe("metrics guards (audit MET-01/10/16/17)", () => {
     expect(res.stats.trades).toBe(res.trades.length)
   })
 
+  test("a run ending in cash reads -100% sats alpha with a finite equity alpha", () => {
+    // Rise, then a hard fall: the cross-under sells everything and flat prices
+    // never trigger a rebuy, so the run ends holding cash only.
+    const prices = [
+      ...Array.from({ length: 30 }, (_, i) => 100 + i * 4),
+      ...Array.from({ length: 15 }, (_, i) => 216 - i * 12),
+      ...new Array(40).fill(48),
+    ]
+    const candles: Ohlc[] = prices.map((p, i) => ({
+      time: Date.UTC(2024, 0, 1 + i),
+      open: p,
+      high: p,
+      low: p,
+      close: p,
+    }))
+    const res = runBench(candles, cfg, new MaCross("EMA", 2, 3, true))
+    expect(res.points.at(-1)?.stratSats).toBe(0)
+    expect(res.stats.satsAlpha).toBeCloseTo(-100, 6)
+    // The dollar verdict is the honest one here — the card headlines it instead.
+    expect(Number.isFinite(res.stats.equityAlpha)).toBe(true)
+    expect(res.stats.equityAlpha).toBeGreaterThan(-100)
+  })
+
   test("maxDrawdown skips non-finite points instead of poisoning or masking", () => {
     expect(maxDrawdown([1, NaN, 0.5])).toBeCloseTo(-0.5, 9)
     expect(maxDrawdown([NaN, 1, 0.5])).toBeCloseTo(-0.5, 9)

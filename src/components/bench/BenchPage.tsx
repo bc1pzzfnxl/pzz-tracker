@@ -301,6 +301,8 @@ export function BenchBody() {
           values,
           curve: null,
           satsAlpha: null,
+          equityAlpha: null,
+          endsInCash: false,
           trades: null,
           available: false,
           error: error instanceof Error ? error.message : "These parameters cannot build a strategy.",
@@ -314,6 +316,8 @@ export function BenchBody() {
           values,
           curve: null,
           satsAlpha: null,
+          equityAlpha: null,
+          endsInCash: false,
           trades: null,
           available: false,
           error: null,
@@ -327,6 +331,8 @@ export function BenchBody() {
           values,
           curve: ran.points.map((point) => point.stratEquity),
           satsAlpha: ran.stats.satsAlpha,
+          equityAlpha: ran.stats.equityAlpha,
+          endsInCash: (ran.points.at(-1)?.stratSats ?? 0) === 0,
           trades: ran.stats.trades,
           available: true,
           error: null,
@@ -338,6 +344,8 @@ export function BenchBody() {
           values,
           curve: null,
           satsAlpha: null,
+          equityAlpha: null,
+          endsInCash: false,
           trades: null,
           available: false,
           error: error instanceof Error ? error.message : "Could not run this profile.",
@@ -533,6 +541,7 @@ export function BenchBody() {
     ) : (
       <>
         <DuelHero
+          baselineName={plan.baseline === "LUMP_SUM" ? "buy-and-hold" : "DCA"}
           result={result.value}
           frame={frame}
           setFrame={(f) => {
@@ -547,6 +556,7 @@ export function BenchBody() {
         <div role="tabpanel" id={`bench-panel-${tab}`} aria-labelledby={`bench-tab-${tab}`}>
           {tab === "ledger" ? (
             <Ledger
+              baselineName={plan.baseline === "LUMP_SUM" ? "buy-and-hold" : "DCA"}
               result={result.value}
               peloton={peloton}
               unit={curveUnit}
@@ -674,6 +684,7 @@ export function BenchBody() {
 }
 
 function DuelHero({
+  baselineName,
   result,
   frame,
   setFrame,
@@ -681,6 +692,7 @@ function DuelHero({
   setPlaying,
   reduce,
 }: {
+  baselineName: string
   result: NonNullable<ReturnType<typeof runBench>>
   frame: number
   setFrame: (f: number) => void
@@ -731,13 +743,13 @@ function DuelHero({
         <>
           <p className="typo-heading-02-semibold text-fg-loud">Dead heat in sats (within 0.1%)</p>
           <p className="typo-description-02-medium mt-1 max-w-2xl text-fg-soft">
-            Timing and DCA stacked the same BTC here. Equity alpha compares dollars left ({pct(s.equityAlpha)}).
+            Timing and {baselineName} stacked the same BTC here. Equity alpha compares dollars left ({pct(s.equityAlpha)}).
           </p>
         </>
       ) : (
         <>
           <p className="typo-heading-02-semibold text-fg-loud">
-            {won ? "Timing beat DCA" : "DCA beat timing"} by {formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats
+            {won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by {formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats
           </p>
           <p className="typo-description-02-medium mt-1 max-w-2xl text-fg-soft">
             Sats alpha compares BTC stacked, equity alpha the dollars left ({pct(s.equityAlpha)}). They disagree when the
@@ -759,7 +771,7 @@ function DuelHero({
           <p className="typo-label-02-medium mt-2 text-fg-normal">{usd(cur.stratEquity)}</p>
         </div>
         <div className="rounded-3xl bg-surface-white p-5">
-          <p className="typo-label-02-medium text-fg-soft">DCA sats</p>
+          <p className="typo-label-02-medium text-fg-soft">{baselineName[0].toUpperCase() + baselineName.slice(1)} sats</p>
           <p className="typo-heading-03-semibold mt-1 text-fg-loud tabular-nums">{sats(cur.baseSats)}</p>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-surface-soft">
             <div
@@ -1084,7 +1096,8 @@ function ViewTabs({ value, onChange }: { value: "ledger" | "lab"; onChange: (v: 
   )
 }
 
-function Ledger({ result, peloton, unit, onUnitChange }: {
+function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
+  baselineName: string
   result: BenchResult
   peloton: BenchPoint[][] | null
   unit: "usd" | "sats"
@@ -1189,7 +1202,7 @@ function Ledger({ result, peloton, unit, onUnitChange }: {
 
       <div className="rounded-3xl bg-surface-white p-5 lg:col-span-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="typo-label-02-medium text-fg-soft">Gap to DCA · dollars</p>
+          <p className="typo-label-02-medium text-fg-soft">Gap to {baselineName} · dollars</p>
           <p className="typo-label-02-semibold tabular-nums text-fg-loud">{formatSignedUsd(gap)}</p>
         </div>
         <GapCurves points={pts} labels={labels} />

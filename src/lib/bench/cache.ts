@@ -1,7 +1,7 @@
 // In-memory cache for the bench candle series. Prefetched while the wallet is
 // idle so the first switch to Benchmark renders instantly instead of showing a
 // loading card: the whole point of the in-place tab shell is that it never
-// waits. Bounded to one entry (the series is ~1500 daily candles).
+// waits. Bounded to one entry (the series is ~2920 daily candles).
 
 import type { Ohlc } from "./engine-types"
 import { fetchBenchCandles } from "./api"
@@ -28,7 +28,7 @@ export function loadBenchCandles(signal?: AbortSignal): Promise<CacheEntry | nul
   const hit = cachedBenchCandles()
   if (hit) return Promise.resolve(hit)
   if (inflight) return inflight
-  inflight = fetchBenchCandles(1500, signal)
+  inflight = fetchBenchCandles(2920, signal)
     .then((res) => {
       entry = { source: res.source, candles: res.candles, at: Date.now() }
       return entry

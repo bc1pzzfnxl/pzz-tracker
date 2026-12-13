@@ -83,9 +83,11 @@ the same Monday boundaries the engine injects on
 under a tenth of the lump sum (`isNoisyPlan`).
 
 The window is derived from the series actually loaded
-([[src/lib/bench/windows.ts#windowOptions]]): the candle route serves 1,500 days,
+([[src/lib/bench/windows.ts#windowOptions]]): the candle route serves 2,920 days,
 so only the 1Y/2Y/4Y options those candles can cover are offered, the step opens on
-two years, and a stale choice is reset when a shorter feed lands.
+two years, and a stale choice is reset when a shorter feed lands. At 1,500 candles
+the 200-week profile had only ~100 simulated days even in 4Y; 2,920 gives it a
+real window everywhere, and the mempool fallback is resampled to one close per day.
 
 ## The step transition
 

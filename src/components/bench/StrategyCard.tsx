@@ -19,6 +19,11 @@ export interface ProfileRun {
   values: ParamValues
   curve: number[] | null
   satsAlpha: number | null
+  /** Dollar alpha vs the baseline: the honest headline when a run ends in cash,
+   *  where satsAlpha can only read −100% however well the exit timed. */
+  equityAlpha: number | null
+  /** True when the run ends holding no BTC (sold out, or never bought). */
+  endsInCash: boolean
   trades: number | null
   /** False when the parameters cannot build a strategy, or the warmup cannot fit
    *  the window: the card then explains itself and its Choose button is dead. */
@@ -71,7 +76,7 @@ export function StrategyCard({
   onClose: () => void
   onChoose: () => void
 }) {
-  const { desc, values, curve, satsAlpha, trades, available, error, reason } = profile
+  const { desc, values, curve, satsAlpha, equityAlpha, endsInCash, trades, available, error, reason } = profile
   const itemRef = React.useRef<HTMLLIElement | null>(null)
   const closeRef = React.useRef<HTMLButtonElement | null>(null)
   // The glimm sweep is scoped to this card alone: the band crosses the card as
@@ -90,8 +95,12 @@ export function StrategyCard({
   }, [])
   const sparkHeight = compact ? 96 : 120
   const data = React.useMemo(() => (curve ?? []).map((value) => ({ value })), [curve])
-  const alphaText = satsAlpha === null || !Number.isFinite(satsAlpha) ? "—" : formatSignedPct(satsAlpha, 1)
-  const alphaNegative = satsAlpha !== null && Number.isFinite(satsAlpha) && satsAlpha < 0
+  // A run that ends in cash reads −100% in sats however well it timed: headline
+  // the dollar alpha there, and say so in the caption.
+  const shownAlpha = available && endsInCash ? equityAlpha : satsAlpha
+  const alphaText = shownAlpha === null || !Number.isFinite(shownAlpha) ? "—" : formatSignedPct(shownAlpha, 1)
+  const alphaNegative = shownAlpha !== null && Number.isFinite(shownAlpha) && shownAlpha < 0
+  const alphaCaption = endsInCash && available ? (trades === 0 ? "equity · never bought" : "equity · ended in cash") : "sats alpha vs baseline"
 
   // Opening moves focus into the face that just arrived, so a keyboard user is
   // not left on a card front they can no longer see.
@@ -160,7 +169,7 @@ export function StrategyCard({
           <p className={cn("typo-heading-03-semibold tabular-nums", alphaNegative ? "text-danger-strong" : "text-positive-strong")}>
             {alphaText}
           </p>
-          <p className="typo-label-01-regular text-fg-soft">sats alpha vs DCA</p>
+          <p className="typo-label-01-regular text-fg-soft">{alphaCaption}</p>
         </div>
         <div className="text-end">
           <p className="typo-heading-03-semibold tabular-nums text-fg-loud">{axisSummary(desc, values)}</p>

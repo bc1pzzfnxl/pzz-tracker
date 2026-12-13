@@ -1,10 +1,14 @@
 import type { APIRoute } from "astro"
 import { withEdgeCache } from "@/lib/net/edge-cache"
 
-const BINANCE_ORIGIN = "https://api.binance.com"
+// The vision mirror: api.binance.com geo-blocks many egress IPs (Cloudflare
+// included), which silently dropped the bench onto the mempool fallback.
+const BINANCE_ORIGIN = "https://data-api.binance.vision"
 const MEMPOOL_ORIGIN = "https://mempool.space"
 
-const MAX_DAYS = 1500
+// ~8 years: the 200W average needs 1,399 days of warmup, so 4Y of simulation
+// needs ~2,860 candles before the window itself is honest.
+const MAX_DAYS = 2920
 const BATCH = 1000
 const DAY_MS = 86_400_000
 
@@ -56,21 +60,28 @@ async function mempoolDaily(days: number) {
   const payload = await res.json()
   const prices: Array<{ time: number; USD?: number }> = Array.isArray(payload) ? payload : payload.prices
   if (!Array.isArray(prices)) throw new Error("upstream shape changed")
-  const rows = prices
-    .filter((p) => typeof p.USD === "number")
-    .sort((a, b) => a.time - b.time)
+  // Mempool's tail is HOURLY points, not daily candles: bucket by UTC day and
+  // keep each day's last close. Slicing raw points used to label ~62 days of
+  // hours as "4 years" of daily candles, corrupting every indicator.
+  const byDay = new Map<number, number>()
+  for (const p of [...prices].sort((a, b) => a.time - b.time)) {
+    if (typeof p.USD !== "number" || !Number.isFinite(p.USD) || p.USD <= 0) continue
+    byDay.set(Math.floor((p.time * 1000) / DAY_MS), p.USD)
+  }
+  const rows = [...byDay.entries()]
+    .sort((a, b) => a[0] - b[0])
     .slice(-days)
   if (rows.length < 30) throw new Error("too few mempool points")
   // Mempool only ships closes: flat OHLC, never invented wicks.
-  return rows.map((p) => ({ time: p.time * 1000, open: p.USD!, high: p.USD!, low: p.USD!, close: p.USD! }))
+  return rows.map(([day, usd]) => ({ time: day * DAY_MS, open: usd, high: usd, low: usd, close: usd }))
 }
 
-/** GET /api/v1/bench/candles?days=730 — daily BTC OHLC oldest-first, time in ms.
+/** GET /api/v1/bench/candles?days=2920 — daily BTC OHLC oldest-first, time in ms.
     Binance klines first (real wicks), mempool closes as flat-OHLC fallback.
-    Bounded to 1500 daily candles so a large window cannot hammer upstream. */
+    Bounded to 2920 daily candles so a large window cannot hammer upstream. */
 export const GET: APIRoute = async (ctx) => {
   const url = new URL(ctx.request.url)
-  const days = Math.min(MAX_DAYS, Math.max(30, Number(url.searchParams.get("days") ?? 730) || 730))
+  const days = Math.min(MAX_DAYS, Math.max(30, Number(url.searchParams.get("days") ?? 2920) || 2920))
 
   return withEdgeCache(
     ctx.request,

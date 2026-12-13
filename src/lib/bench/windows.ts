@@ -1,5 +1,5 @@
 // Window options honest about the series actually loaded. The candle route is
-// bounded to 1,500 days, so a hardcoded "4Y" used to validate a two-year window
+// bounded to 2,920 days, so a hardcoded "4Y" used to validate a two-year window
 // whenever the feed returned less history (mempool fallback, edge cache hit).
 
 export const WINDOW_YEARS = [1, 2, 4] as const
@@ -26,11 +26,13 @@ export function defaultWindow(candleCount: number): WindowYears {
   return offered[offered.length - 1] ?? 1
 }
 
-/** Whether a strategy's indicator warmup fits in this window, with a minimum of
- *  30 simulated days. The card says "needs 4 years" instead of letting the user
- *  pick a profile that can only fail. */
+/** Whether a strategy can actually simulate in this window: at least 30 days
+ *  after BOTH the window start and its warmup boundary, whichever is later.
+ *  Warmup candles before the window are fine — that is what the loaded series
+ *  is for — so the old `window >= warmup + 30` check wrongly hid the 200W
+ *  profile (1,399 days of warmup) in every window under 4 years. */
 export function fitsWindow(candleCount: number, years: number, warmup: number): boolean {
-  return candleCount - windowStartIndex(candleCount, years) >= warmup + 30
+  return candleCount - Math.max(windowStartIndex(candleCount, years), warmup) >= 30
 }
 
 /** The shortest offered window that fits this warmup, or null when no offered

@@ -68,10 +68,12 @@ contributes nothing at all. The day-one baseline buy is skipped when there is no
 lump to buy with.
 
 **The window is derived from the series actually loaded.** The candle route asks
-for 1,500 days; the UI offers only the 1Y/2Y/4Y options that many candles can
-serve (`windowOptions`), opens on 2 years, and resets a stale choice when a
-shorter feed lands. The 200-week average needs 1,399 days of warmup, so it is
-only offered where it fits.
+for 2,920 days (~8 years); the UI offers only the 1Y/2Y/4Y options that many
+candles can serve (`windowOptions`), opens on 2 years, and resets a stale choice
+when a shorter feed lands. The 200-week average needs 1,399 days of warmup, so
+at 1,500 candles it only ever had ~100 simulated days even in 4Y — near-zero
+stats on a card that looked broken. 2,920 candles give it a full simulated
+window at every option, and any window it still cannot serve says why.
 
 ## Consequences
 
@@ -84,5 +86,7 @@ only offered where it fits.
   face on open and back to the card on close.
 - `initialCapital = 0` makes "invest weekly" honest, and the noise warning makes
   the old 10 000/10 pairing visible instead of silently lopsided.
-- 1,500 daily candles is a 3 s request the first time; the idle prefetch already
-  loads it before the benchmark tab is opened.
+- 2,920 daily candles is a few-second request the first time; the idle prefetch
+  already loads it before the benchmark tab is opened. The mempool fallback
+  resamples its hourly tail to one close per UTC day — treating those points as
+  daily candles labeled ~62 days as "4 years" and corrupted every indicator.
