@@ -86,10 +86,11 @@ export function BenchBody() {
   const [candles, setCandles] = React.useState<Ohlc[]>([])
   const [strategyId, setStrategyId] = React.useState("MA_CROSS")
   const [params, setParams] = React.useState<ParamValues>(() => defaultParams(describeStrategy("MA_CROSS")))
-  // The card that is turned over owns the parameter draft, so tuning one profile
-  // never edits another. Committing (`Choose`) copies it into the run.
-  const [draftId, setDraftId] = React.useState<string | null>(null)
-  const [draftParams, setDraftParams] = React.useState<ParamValues>({})
+  // Cards are independent: each turned-over card owns its open state and its
+  // parameter draft, so flipping one never flips another. Committing (`Choose`)
+  // copies that card's draft into the run and closes only that card.
+  const [openIds, setOpenIds] = React.useState<ReadonlySet<string>>(() => new Set())
+  const [drafts, setDrafts] = React.useState<Record<string, ParamValues>>({})
   const [mode, setMode] = React.useState<ContributionMode>("weekly")
   const [feeBps, setFeeBps] = React.useState(10)
   const [dca, setDca] = React.useState(50)
@@ -121,25 +122,12 @@ export function BenchBody() {
   }, [])
   React.useEffect(() => clearAuto, [clearAuto])
 
-  // Handing the deck from one open card to another is sequenced: the open card
-  // closes first and the next starts turning only once it is mostly shut — two
-  // cards rotating at the same instant read as chaos, not choreography.
-  const pendingOpenRef = React.useRef<number | null>(null)
-  const clearPendingOpen = React.useCallback(() => {
-    if (pendingOpenRef.current != null) {
-      window.clearTimeout(pendingOpenRef.current)
-      pendingOpenRef.current = null
-    }
-  }, [])
-  React.useEffect(() => clearPendingOpen, [clearPendingOpen])
-
   const goStep = React.useCallback(
     (next: BenchStep) => {
       clearAuto()
-      clearPendingOpen()
       go(next)
     },
-    [clearAuto, clearPendingOpen, go],
+    [clearAuto, go],
   )
 
   const desc = describeStrategy(strategyId)
@@ -194,43 +182,54 @@ export function BenchBody() {
   }, [])
 
   const openCard = (id: string) => {
-    clearPendingOpen()
-    const applyOpen = () => {
-      pendingOpenRef.current = null
-      setDraftId(id)
-      // Open on what this profile is actually running with, not on a factory reset:
-      // reopening the chosen card must not silently undo the settings in force.
-      setDraftParams(id === strategyId ? { ...params } : defaultParams(describeStrategy(id)))
-      setPlaying(false)
-    }
-    // Another card is open: let it close first, then turn this one over.
-    if (draftId && draftId !== id) {
-      setDraftId(null)
-      pendingOpenRef.current = window.setTimeout(applyOpen, 220)
-      return
-    }
-    applyOpen()
+    setOpenIds((prev) => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev)
+      next.add(id)
+      return next
+    })
+    // Open on what this profile is actually running with, not on a factory reset:
+    // reopening the chosen card must not silently undo the settings in force.
+    setDrafts((prev) =>
+      prev[id] ? prev : { ...prev, [id]: id === strategyId ? { ...params } : defaultParams(describeStrategy(id)) },
+    )
+    setPlaying(false)
   }
 
-  const closeCard = () => {
-    clearPendingOpen()
-    setDraftId(null)
+  const closeCard = (id: string) => {
+    setOpenIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+    // Closing throws this card's draft away; other open cards keep theirs.
+    setDrafts((prev) => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
   }
 
-  const setDraftParam = (name: string, value: number | string | boolean) => {
-    setDraftParams((current) => ({ ...current, [name]: value }))
+  const setDraftParam = (id: string, name: string, value: number | string | boolean) => {
+    setDrafts((prev) => {
+      const current = prev[id]
+      if (!current) return prev
+      return { ...prev, [id]: { ...current, [name]: value } }
+    })
     setPlaying(false)
   }
 
   /** The card's back is the second step of the wizard: choosing commits the
    *  strategy AND the parameters tuned on that face, then hands over to money
    *  after a 200 ms beat so the press is seen before the panel leaves. */
-  const chooseStrategy = () => {
-    if (!draftId) return
-    clearPendingOpen()
-    setStrategyId(draftId)
-    setParams(draftParams)
-    setDraftId(null)
+  const chooseStrategy = (id: string) => {
+    const draft = drafts[id]
+    if (!draft) return
+    setStrategyId(id)
+    setParams(draft)
+    closeCard(id)
     setPlaying(false)
     clearAuto()
     autoRef.current = window.setTimeout(() => {
@@ -357,16 +356,41 @@ export function BenchBody() {
     return STRATEGIES.map((s) => profileFor(s, s.id === strategyId ? params : defaultParams(s)))
   }, [shown, candles.length, profileFor, strategyId, params])
 
-  // Turning a card over tunes a draft, and only that card reruns: dragging a
-  // slider must not re-run the other three backtests on every pointer move.
-  const draftProfile = React.useMemo<ProfileRun | null>(() => {
-    if (!draftId || candles.length === 0) return null
-    return profileFor(describeStrategy(draftId), draftParams)
-  }, [draftId, draftParams, candles.length, profileFor])
+  // Turning a card over tunes its own draft, and only that card reruns: cached by
+  // parameter signature, so dragging one card's slider never re-runs another
+  // open card's backtest on the same pointer move.
+  const profileCacheRef = React.useRef(new Map<string, ProfileRun>())
+  const cachedProfile = React.useCallback(
+    (desc: StrategyDesc, values: ParamValues) => {
+      const key = [
+        desc.id,
+        candles.length,
+        candles[0]?.time ?? 0,
+        candles[candles.length - 1]?.time ?? 0,
+        moneyCfg.initialCapital,
+        moneyCfg.weeklyDCA,
+        moneyCfg.feeRate,
+        periodYears,
+        windowStart,
+        JSON.stringify(values),
+      ].join("|")
+      const hit = profileCacheRef.current.get(key)
+      if (hit) return hit
+      const run = profileFor(desc, values)
+      if (profileCacheRef.current.size > 64) profileCacheRef.current.clear()
+      profileCacheRef.current.set(key, run)
+      return run
+    },
+    [candles, moneyCfg, periodYears, windowStart, profileFor],
+  )
 
   const profiles = React.useMemo(
-    () => deck.map((run) => (run.desc.id === draftId && draftProfile ? draftProfile : run)),
-    [deck, draftId, draftProfile],
+    () =>
+      deck.map((run) => {
+        const draft = openIds.has(run.desc.id) ? drafts[run.desc.id] : undefined
+        return draft ? cachedProfile(run.desc, draft) : run
+      }),
+    [deck, drafts, openIds, cachedProfile],
   )
 
   /** What the plan really puts in over the simulated window, from the same weekly
@@ -559,12 +583,12 @@ export function BenchBody() {
               <StrategyCard
                 key={profile.desc.id}
                 profile={profile}
-                open={draftId === profile.desc.id}
+                open={openIds.has(profile.desc.id)}
                 selected={strategyId === profile.desc.id}
-                onParam={setDraftParam}
+                onParam={(name, value) => setDraftParam(profile.desc.id, name, value)}
                 onOpen={() => openCard(profile.desc.id)}
-                onClose={closeCard}
-                onChoose={chooseStrategy}
+                onClose={() => closeCard(profile.desc.id)}
+                onChoose={() => chooseStrategy(profile.desc.id)}
               />
             ))}
           </ul>

@@ -20,17 +20,16 @@ default the step recommended — literally unrepresentable.
 is a 2×2 grid (one column under 640 px). The front is the profile: tag, name, the
 rule in one sentence, its own equity sparkline, sats alpha against DCA, trade
 count, and the two axis settings. The back is "how it trades" in three rows, the
-real parameter controls, and `Choose`. Only one card is open at a time — and
-handing over is sequenced: opening a second card first closes the open one,
-then turns the new one over ~220 ms later, so two cards never rotate at once.
-Opening is inspecting, `Choose` is deciding, and choosing commits the strategy
+real parameter controls, and `Choose`. Cards are independent: several can be
+open at once, and turning one over never flips another back. Opening is
+inspecting, `Choose` is deciding, and choosing commits the strategy
 *and* the parameters tuned on that face, then hands over to Money after 200 ms.
 
 - **The draft is per card.** Turning a card over copies that profile's defaults
   into a draft, so tuning one profile never edits another. Committing copies the
   draft into the run; closing throws it away.
-- **Only the open card reruns while dragging a slider.** The other three cards
-  keep their committed runs, so a pointer move costs one backtest, not four.
+- **Only the dragged card reruns while dragging a slider.** Open-card runs are
+  cached by parameter signature, so a pointer move costs one backtest, not four.
 - **A card that cannot run says so** and its `Choose` is disabled: either the
   parameters contradict each other (`fast >= slow`, red) or the indicator warmup
   cannot fit the selected window ("Needs 4 years", amber).
@@ -42,7 +41,7 @@ Opening is inspecting, `Choose` is deciding, and choosing commits the strategy
   while tuning. The holographic life is restrained and front-only: a cobalt →
   cream gradient on the front's border, a ≤6° tilt and a faint glare driven by
   the same springs, a 180/26 flip spring with no overshoot (90% of the turn in
-  ~280 ms), and a
+  ~280 ms), a glimm band scoped to the turning card alone, and a
   soft shadow for separation. There is no generated art and nothing behind the
   text: the faces are plain kit surfaces (the `ChartCard` front, a bordered
   surface back) whose edges use the stronger `--border-sub` token, because

@@ -35,12 +35,13 @@ the back is how it trades, its parameters, and `Choose`.
 The front carries the tag, name, the rule in one sentence, its own equity
 sparkline, sats alpha against DCA, the trade count and the two axis settings.
 
-- One card is open at a time. Opening is inspecting; `Choose` commits the strategy
-  *and* the parameters tuned on that face.
-- The open card owns a draft ([[src/components/bench/BenchPage.tsx#BenchBody]]):
-  tuning one profile never edits another, and closing discards the draft.
-- Only the open card reruns while a slider is dragged, so a pointer move costs one
-  backtest rather than four.
+- Cards are independent: several can be open at once, and flipping one never
+  flips another. Opening is inspecting; `Choose` commits the strategy *and* the
+  parameters tuned on that face, then closes only that card.
+- Each open card owns its draft ([[src/components/bench/BenchPage.tsx#BenchBody]]):
+  tuning one profile never edits another, and closing discards only its draft.
+- Only the card being dragged reruns its backtest (results are cached by
+  parameter signature), so a pointer move costs one backtest rather than four.
 - A card whose parameters cannot build, or whose warmup cannot fit the window,
   says why and disables its `Choose`. `windowOptions` and
   [[src/lib/bench/windows.ts#minWindowYears]] decide what the window can serve.
@@ -58,9 +59,10 @@ interactive element (the back face hosts sliders, segmented controls and a
 scroll region), a click flips front → back only — the back closes through its
 ✕ button or `Esc` — and the decorative pointer motion is springed, gated to
 fine pointers, and front-only, so the card never tilts under the controls being
-tuned on its back. The flip runs on a 180/26 spring, and opening a second card
-while one is open is sequenced — the open card closes first, the next turns
-over ~220 ms later. The front carries a
+tuned on its back. The flip runs on a 180/26 spring, and turning a card over
+plays a glimm sweep scoped to that card alone (`GlimmScope` inside
+[[src/components/bench/StrategyCard.tsx#StrategyCard]], band only — nothing
+outside the card is captured or distorted). The front carries a
 cobalt → cream gradient on its border (never behind the text) and both faces
 use the stronger `--border-sub` edge.
 

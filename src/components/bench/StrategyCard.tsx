@@ -7,6 +7,7 @@ import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { formatSignedPct } from "@/lib/bench/format"
 import { axisSummary, type ParamSpec, type ParamValues, type StrategyDesc } from "@/lib/bench/strategies"
 import { cn } from "@/lib/utils"
+import { brandPalette, GlimmScope, type GlimmScopeHandle } from "glimm/react"
 import FlipCard from "./flip-card"
 import { Slider } from "./Slider"
 
@@ -73,6 +74,21 @@ export function StrategyCard({
   const { desc, values, curve, satsAlpha, trades, available, error, reason } = profile
   const itemRef = React.useRef<HTMLLIElement | null>(null)
   const closeRef = React.useRef<HTMLButtonElement | null>(null)
+  // The glimm sweep is scoped to this card alone: the band crosses the card as
+  // its back lands, and nothing outside the card moves.
+  const scopeRef = React.useRef<GlimmScopeHandle | null>(null)
+  const flipPalette = React.useMemo(() => brandPalette(["#3157D5", "#A3C2FF", "#FFF4D6"]) ?? "ember", [])
+  // Under 400px the wrapped title/rule need the room the sparkline gives back,
+  // or the footer clips at the card's fixed height (measured at 320px).
+  const [compact, setCompact] = React.useState(false)
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 399px)")
+    const sync = () => setCompact(mq.matches)
+    sync()
+    mq.addEventListener("change", sync)
+    return () => mq.removeEventListener("change", sync)
+  }, [])
+  const sparkHeight = compact ? 96 : 120
   const data = React.useMemo(() => (curve ?? []).map((value) => ({ value })), [curve])
   const alphaText = satsAlpha === null || !Number.isFinite(satsAlpha) ? "—" : formatSignedPct(satsAlpha, 1)
   const alphaNegative = satsAlpha !== null && Number.isFinite(satsAlpha) && satsAlpha < 0
@@ -114,14 +130,14 @@ export function StrategyCard({
         <p className="typo-description-02-medium mt-1 text-fg-normal">{desc.profile.rule}</p>
       </div>
 
-      <div className="mt-6">
+      <div>
         <p className="typo-label-02-medium text-fg-soft">Equity over the window</p>
         {data.length > 1 ? (
           <div className="mt-2 rounded-2xl border border-border-sub bg-surface-soft px-3 py-2">
             <LineSparkline
               data={data}
               dataKey="value"
-              height={120}
+              height={sparkHeight}
               animate={false}
               interactive={false}
               endDot
@@ -130,7 +146,10 @@ export function StrategyCard({
             />
           </div>
         ) : (
-          <div className="mt-2 flex h-[136px] items-center justify-center rounded-2xl border border-border-sub bg-surface-soft px-4 text-center">
+          <div
+            className="mt-2 flex items-center justify-center rounded-2xl border border-border-sub bg-surface-soft px-4 text-center"
+            style={{ height: sparkHeight + 16 }}
+          >
             <span className="typo-label-02-medium text-data-strong">{reason ?? "Needs more history"}</span>
           </div>
         )}
@@ -143,9 +162,11 @@ export function StrategyCard({
           </p>
           <p className="typo-label-01-regular text-fg-soft">sats alpha vs DCA</p>
         </div>
-        <div className="text-right">
+        <div className="text-end">
           <p className="typo-heading-03-semibold tabular-nums text-fg-loud">{axisSummary(desc, values)}</p>
-          <p className="typo-label-01-regular text-fg-soft">{available ? "Tune →" : (reason ?? error)}</p>
+          <p className={available ? "typo-label-02-medium text-fg-normal" : "typo-label-01-regular text-fg-soft"}>
+            {available ? "Tune →" : (reason ?? error)}
+          </p>
         </div>
       </div>
     </ChartCard>
@@ -168,11 +189,14 @@ export function StrategyCard({
           aria-label={`Close ${desc.name}`}
           className="typo-label-02-medium flex size-11 shrink-0 items-center justify-center rounded-full text-fg-soft outline-none transition-colors duration-150 hover:bg-surface-soft hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
         >
-          ✕
+          <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M4 4 L12 12 M12 4 L4 12" />
+          </svg>
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3" data-no-flip>
+      <div className="relative min-h-0 flex-1">
+        <div className="h-full overflow-y-auto overscroll-contain px-5 pb-3" data-no-flip>
         <dl className="mt-3 space-y-1.5">
           {desc.profile.how.map((row) => (
             <div key={row.label} className="flex gap-3">
@@ -219,6 +243,9 @@ export function StrategyCard({
             </div>
           ))}
         </div>
+        </div>
+        {/* Hidden-content cue: the scroll region fades into the pinned footer. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-surface-white" />
       </div>
 
       <div className="px-5 pb-5">
@@ -254,13 +281,21 @@ export function StrategyCard({
         }
       }}
     >
+      {/* The scope canvas is square; the card is not — clip its corners to the card radius. */}
+      <div className="[&_canvas]:rounded-[24px]">
+      <GlimmScope ref={scopeRef} origin={[0.5, 0.5]} direction="origin" sweepMs={450} palette={flipPalette} pageEffect={false}>
       <FlipCard
         front={front}
         back={back}
         flipped={open}
         onFlipChange={(flipped) => {
-          if (flipped) onOpen()
-          else onClose()
+          if (!flipped) {
+            onClose()
+            return
+          }
+          const scope = scopeRef.current
+          if (!scope) onOpen()
+          else scope.play({ change: onOpen })
         }}
         width="100%"
         height={440}
@@ -279,6 +314,8 @@ export function StrategyCard({
         ariaLabel={`${desc.name}: inspect and tune`}
         className="focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
       />
+      </GlimmScope>
+      </div>
     </li>
   )
 }
