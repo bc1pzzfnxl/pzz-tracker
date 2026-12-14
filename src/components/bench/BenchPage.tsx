@@ -34,7 +34,7 @@ import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIn
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
 import type { BenchStep } from "@/lib/bench/steps"
 import { Slider } from "./Slider"
-import { StrategyRow, type ProfileRun } from "./StrategyRow"
+import { StrategyRow, STRATEGY_ROW_GRID, type ProfileRun } from "./StrategyRow"
 import { StepCard, Stepper, useStepFlow } from "./Wizard"
 
 type Status = "loading" | "ready" | "error"
@@ -583,12 +583,23 @@ export function BenchBody() {
       <StepCard
         headingRef={headingRef}
         title="Pick a profile"
-        description="Each row is one way to trade this window: the rule, its own equity, and how many sats it stacked against the baseline. Open one to tune it."
+        description="Each row is one way to trade this window. Open one to see its equity curve and tune the parameters."
       >
         {status === "loading" || profiles.length === 0 ? (
           <Notice title="Loading market data…" muted />
         ) : (
           <div className="overflow-hidden rounded-2xl border border-border-sub">
+            <div
+              aria-hidden
+              className={`hidden border-b border-border-sub bg-surface-soft/40 px-5 py-3 ${STRATEGY_ROW_GRID}`}
+            >
+              <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Profile</span>
+              <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Equity</span>
+              <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Alpha vs baseline</span>
+              <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Trades</span>
+              <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Settings</span>
+              <span />
+            </div>
             {profiles.map((profile) => (
               <StrategyRow
                 key={profile.desc.id}
@@ -638,8 +649,8 @@ export function BenchBody() {
   return (
     <div ref={rootRef} className="mt-8">
       <div className="mb-4">
-        <h1 className="typo-heading-01-semibold text-fg-loud">Benchmark</h1>
-        <p className="typo-label-01-medium mt-1 text-fg-soft">
+        <h1 className="typo-heading-02-semibold leading-tight text-fg-loud">Benchmark</h1>
+        <p className="typo-label-02-regular mt-1.5 leading-5 text-fg-soft">
           {status === "ready" && source ? (
             <>live · {source} daily · {candles.length} candles · USD</>
           ) : status === "error" ? (
@@ -674,7 +685,7 @@ export function BenchBody() {
             </div>
           </main>
 
-          <p className="typo-label-01-regular mt-4 text-center text-fg-soft">
+          <p className="typo-label-01-regular mt-6 text-center leading-5 text-fg-soft">
             Backtest, not advice · zero look-ahead (signals fill at next open) · fees + slippage included · optimizer is in-sample
           </p>
         </>

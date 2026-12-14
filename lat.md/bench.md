@@ -28,14 +28,21 @@ than leaving the user on an explanation.
 
 ## The strategy rows
 
-Step 1 is a database-style list of expandable rows from
-[[src/components/bench/StrategyRow.tsx#StrategyRow]]. A closed row is the
+Step 1 is a database table of expandable rows from
+[[src/components/bench/StrategyRow.tsx#StrategyRow]], with a column header at
+`xl`: Profile, Equity, Alpha vs baseline, Trades, Settings. A closed row is the
 profile at a glance; the expanded panel is how it trades, its parameters, and
 `Choose`.
 
-The row carries the tag, name, the rule in one sentence, headline alpha
-(equity when the run ends in cash), the trade count and the two axis settings.
-The panel adds its own equity sparkline and the real parameter controls.
+The row carries the tag, a `Current` chip on the chosen profile, the name, the
+rule in one sentence, a compact equity sparkline, headline alpha (equity when
+the run ends in cash), the trade count and the axis settings as labelled pairs
+(`Fast 21`, `Slow 55`). The shared column template
+([[src/components/bench/StrategyRow.tsx#STRATEGY_ROW_GRID]]) keeps the header
+labels over their values. The panel adds the full equity curve and the real
+parameter controls. Below `xl` the row falls back to a compact summary (tag,
+name, alpha, chevron) and the panel carries the rest; below `md` the panel also
+restates the rule the row drops.
 
 - Rows are independent: several can be open at once, and expanding one never
   disturbs another. Expanding is inspecting; `Choose` commits the strategy

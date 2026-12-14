@@ -85,17 +85,17 @@ export function StepCard({
   children: React.ReactNode
 }) {
   const head = (
-    <header className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+    <header className="mb-6 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
       <div className="min-w-0">
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="typo-label-02-semibold rounded-sm text-fg-loud outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-heading-01-semibold rounded-sm leading-tight text-fg-loud outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {title}
         </h2>
         {description ? (
-          <p className="typo-label-01-regular mt-1 text-fg-soft">{description}</p>
+          <p className="typo-description-02-medium mt-2 max-w-2xl leading-relaxed text-fg-soft">{description}</p>
         ) : null}
       </div>
       {action}
@@ -103,7 +103,7 @@ export function StepCard({
   )
 
   return bordered ? (
-    <section className="rounded-3xl bg-surface-white p-5">
+    <section className="rounded-3xl bg-surface-white p-6 sm:p-8">
       {head}
       {children}
     </section>

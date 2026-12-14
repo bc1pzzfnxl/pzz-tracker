@@ -17,14 +17,24 @@ default the step recommended — literally unrepresentable.
 ## Decision
 
 **One expandable row per profile, parameters in its panel.** The Strategy step
-is a database-style list: each row is the profile at a glance (chevron, name,
-tag, rule, headline alpha — sats, or equity when the run ends in cash — trade
-count, axis settings). Expanding a row reveals its equity sparkline, "how it
-trades" in three rows, the real parameter controls, and `Choose`. Rows are
-independent: several can be open at once, and expanding one never disturbs
-another. Expanding is inspecting, `Choose` is deciding, and choosing commits
-the strategy *and* the parameters tuned in that panel, then hands over to
-Money after 200 ms.
+is a database-style table at `xl` (column header: Profile, Equity, Alpha vs
+baseline, Trades, Settings), each row the profile at a glance (tag, `Current`
+chip on the chosen one, name, rule, a compact equity sparkline, headline alpha
+— sats, or equity when the run ends in cash — trade count, axis settings as
+labelled pairs such as `Fast 21`). Below `xl` the row is a compact summary of
+tag, name, alpha and chevron. Expanding a row reveals the full equity curve,
+"how it trades" in three rows, the real parameter controls, and `Choose`. Rows
+are independent: several can be open at once, and expanding one never disturbs
+another. Expanding is inspecting, `Choose` is deciding, and choosing commits the
+strategy *and* the parameters tuned in that panel, then hands over to Money
+after 200 ms.
+
+- **Readable type over a fixed column grid.** The name, alpha and headings use
+  the heading tokens with `leading-tight`; descriptions, rules and captions use
+  14 px/1.5–1.6 and 12 px/5, never line-height 1 on wrapped text. `Current` is
+  visible text, not a lone check glyph that reads as a checkbox on the tag.
+  A shared grid template (`STRATEGY_ROW_GRID`) aligns the header labels and
+  every row's cells; `axisPairs` replaces the unlabelled `21 / 55` string.
 
 - **The draft is per row.** Expanding a row copies that profile's defaults
   (or its settings in force, for the chosen one) into a draft, so tuning one

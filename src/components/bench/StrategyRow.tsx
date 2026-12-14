@@ -2,11 +2,12 @@
 
 import * as React from "react"
 import { LineSparkline } from "@/components/charts/sparkline"
+import { decimateTimeSeries } from "@/components/charts/decimate-time-series"
 import { Slider } from "@/components/bench/Slider"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { formatSignedPct } from "@/lib/bench/format"
-import { axisSummary, type ParamSpec, type ParamValues, type StrategyDesc } from "@/lib/bench/strategies"
+import { axisPairs, type ParamSpec, type ParamValues, type StrategyDesc } from "@/lib/bench/strategies"
 import { cn } from "@/lib/utils"
 import { Check, ChevronDown } from "lucide-react"
 
@@ -33,6 +34,12 @@ export interface ProfileRun {
   reason: string | null
 }
 
+/** The column template shared by the header row and every closed row, so each
+ *  label sits over the values it describes. Below xl the row falls back to a
+ *  compact summary (name + alpha) and the panel carries the rest. */
+export const STRATEGY_ROW_GRID =
+  "xl:grid xl:grid-cols-[minmax(0,1fr)_112px_168px_64px_132px_20px] xl:items-center xl:gap-5"
+
 function unitFor(name: string): string {
   if (name === "baseBuy" || name === "dipBuy" || name === "takeProfit") return "%"
   if (name === "ratio") return "x"
@@ -47,14 +54,20 @@ function paramText(spec: ParamSpec, value: number | string | boolean): string {
   return `${rounded}${unitFor(spec.name)}`
 }
 
+function tradesText(trades: number | null): string {
+  if (trades === null) return "—"
+  return `${trades} ${trades === 1 ? "trade" : "trades"}`
+}
+
 /**
  * One strategy profile as a database-style row (Panelo Collapsible, vendored
- * in @/components/ui/collapsible). Closed, the row is the summary: name, tag,
- * rule, headline alpha, trades and axis settings. Open, it carries the equity
- * sparkline, how it trades, the real parameter controls, and the choice.
- * Expanding is inspecting, not deciding: only Choose commits and hands over
- * to money. Rows are independent — several can be open at once, each keeping
- * its own draft; collapsing keeps the draft, choosing discards it.
+ * in @/components/ui/collapsible). Closed, the row is a table line: profile
+ * (tag, Current, name, rule), equity sparkline, headline alpha, trades and
+ * labelled axis settings. Open, it carries the full equity curve, how it
+ * trades, the real parameter controls, and the choice. Expanding is inspecting,
+ * not deciding: only Choose commits and hands over to money. Rows are
+ * independent — several can be open at once, each keeping its own draft;
+ * collapsing keeps the draft, choosing discards it.
  */
 export function StrategyRow({
   profile,
@@ -87,6 +100,8 @@ export function StrategyRow({
   }, [])
   const sparkHeight = compact ? 96 : 120
   const data = React.useMemo(() => (curve ?? []).map((value) => ({ value })), [curve])
+  // A 112px summary sparkline needs the shape, not all 2,920 points.
+  const rowData = React.useMemo(() => decimateTimeSeries(data, 100), [data])
 
   // A run that ends in cash reads −100% in sats however well it timed: headline
   // the dollar alpha there, and say so in the caption.
@@ -123,50 +138,86 @@ export function StrategyRow({
           <button
             ref={triggerRef}
             type="button"
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-4 text-left outline-none transition-colors duration-150 hover:bg-surface-soft/60 focus-visible:ring-2 focus-visible:ring-focus"
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl px-4 py-5 text-left outline-none transition-colors duration-150 hover:bg-surface-soft/60 focus-visible:ring-2 focus-visible:ring-focus xl:gap-5 xl:px-5",
+              STRATEGY_ROW_GRID,
+            )}
           >
-            <span className="flex min-w-0 flex-1 items-center gap-3">
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="typo-heading-01-semibold min-w-0 flex-1 truncate text-fg-loud">{desc.name}</span>
-                  {/* The tag yields to the name on narrow screens — the name is the identifier. */}
-                  <span className="typo-label-02-medium hidden shrink-0 items-center rounded-full bg-surface-soft px-2 py-0.5 uppercase tracking-[0.08em] text-fg-soft min-[480px]:inline-flex">
-                    {desc.profile.tag}
+            <span className="min-w-0 flex-1 xl:flex-none">
+              <span className={cn("mb-1.5 flex flex-wrap items-center gap-2", !selected && "hidden min-[480px]:flex")}>
+                <span className="typo-label-01-semibold hidden shrink-0 items-center rounded-full bg-surface-soft px-2 py-0.5 uppercase tracking-[0.08em] text-fg-soft min-[480px]:inline-flex">
+                  {desc.profile.tag}
+                </span>
+                {selected ? (
+                  <span className="typo-label-02-medium inline-flex shrink-0 items-center gap-1 text-positive-strong">
+                    <Check aria-hidden size={13} strokeWidth={2.5} />
+                    Current
                   </span>
-                  {selected ? (
-                    <span className="flex shrink-0 items-center gap-1 text-positive-strong">
-                      <Check aria-hidden size={14} strokeWidth={2.25} />
-                      <span className="sr-only">current profile</span>
-                    </span>
-                  ) : null}
-                </span>
-                <span className="typo-label-01-regular mt-1 hidden leading-5 text-fg-soft md:block">{desc.profile.rule}</span>
+                ) : null}
               </span>
-              <span className="shrink-0 text-end">
-                <span className={cn("typo-heading-01-semibold block tabular-nums", !available ? "text-fg-disable" : alphaNegative ? "text-danger-strong" : "text-positive-strong")}>{alphaText}</span>
-                <span className="typo-label-01-regular mt-0.5 hidden leading-5 text-fg-soft min-[480px]:block">{alphaCaption}</span>
+              <span className="typo-heading-01-semibold block leading-tight text-fg-loud xl:typo-heading-02-semibold">{desc.name}</span>
+              <span className="typo-description-02-medium mt-1.5 hidden max-w-[52ch] leading-relaxed text-fg-soft md:block">{desc.profile.rule}</span>
+            </span>
+
+            <span className="hidden xl:block">
+              {rowData.length > 1 ? (
+                <LineSparkline
+                  data={rowData}
+                  dataKey="value"
+                  height={44}
+                  animate={false}
+                  interactive={false}
+                  endDot
+                  padding={{ top: 2, right: 2, bottom: 2, left: 2 }}
+                  color="var(--fg-soft)"
+                />
+              ) : (
+                <span className="typo-label-01-regular leading-5 text-fg-soft">{reason ?? "—"}</span>
+              )}
+            </span>
+
+            <span className="shrink-0 text-end xl:text-start">
+              <span
+                className={cn(
+                  "typo-heading-01-semibold block leading-tight tabular-nums xl:typo-heading-02-semibold",
+                  !available ? "text-fg-disable" : alphaNegative ? "text-danger-strong" : "text-positive-strong",
+                )}
+              >
+                {alphaText}
               </span>
-              <span className="hidden shrink-0 text-end tabular-nums text-fg-soft sm:block">
-                <span className="typo-label-01-regular block leading-5">
-                  {trades === null ? "—" : `${trades} ${trades === 1 ? "trade" : "trades"}`}
-                </span>
-                <span className="typo-label-01-medium block leading-5 text-fg-normal">{axisSummary(desc, values)}</span>
+              <span className="typo-label-01-regular mt-1 hidden leading-5 text-fg-soft min-[480px]:block">{alphaCaption}</span>
+            </span>
+
+            <span className="hidden xl:block">
+              <span className="typo-label-03-semibold block tabular-nums text-fg-loud">
+                {trades === null ? "—" : trades}
               </span>
             </span>
+
+            <span className="hidden xl:block">
+              {axisPairs(desc, values).map((axis) => (
+                <span key={axis.label} className="flex items-baseline gap-1.5 leading-5 whitespace-nowrap">
+                  <span className="typo-label-01-regular text-fg-soft">{axis.label}</span>
+                  <span className="typo-label-02-medium tabular-nums text-fg-normal">{axis.value}</span>
+                </span>
+              ))}
+            </span>
+
             <ChevronDown
               aria-hidden
               className={cn("size-4 shrink-0 text-fg-soft transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")}
             />
           </button>
         </CollapsibleTrigger>
-        <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0">
-          <div className="px-4 pb-6 pt-2">
-            <div className="grid gap-6 md:grid-cols-2">
+        <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+          <div className="px-4 pb-8 pt-4 sm:px-5">
+            <div className="grid gap-8 md:grid-cols-2">
               <div className="min-w-0">
-                {/* On narrow screens the closed row truncates the name; the panel restates it in full. */}
-                <h3 className="typo-heading-01-semibold mb-3 text-fg-loud min-[480px]:hidden">{desc.name}</h3>
-                <p className="typo-description-02-medium leading-relaxed text-fg-normal">{desc.profile.rule}</p>
-                <p className="typo-label-02-medium mt-6 text-fg-soft">Equity over the window</p>
+                {/* Below md the closed row hides the rule; the panel carries it. */}
+                <div className="mb-5 md:hidden">
+                  <p className="typo-description-02-medium max-w-[60ch] leading-relaxed text-fg-normal">{desc.profile.rule}</p>
+                </div>
+                <p className="typo-label-02-medium text-fg-soft">Equity over the window · {tradesText(trades)}</p>
                 {data.length > 1 ? (
                   <div className="mt-3 rounded-2xl border border-border-sub bg-surface-soft px-3 py-2">
                     <LineSparkline
@@ -188,52 +239,56 @@ export function StrategyRow({
                     <span className="typo-label-02-medium text-data-strong">{reason ?? "Needs more history"}</span>
                   </div>
                 )}
-                <dl className="mt-6 space-y-2">
+                <p className="typo-label-02-medium mt-6 text-fg-soft">How it trades</p>
+                <dl className="mt-3 space-y-2.5">
                   {desc.profile.how.map((row) => (
                     <div key={row.label} className="flex gap-3">
-                      <dt className="typo-label-02-semibold w-12 shrink-0 text-fg-soft">{row.label}</dt>
-                      <dd className="typo-label-02-regular leading-5 text-fg-normal">{row.text}</dd>
+                      <dt className="typo-label-02-semibold w-12 shrink-0 leading-6 text-fg-soft">{row.label}</dt>
+                      <dd className="typo-label-02-regular leading-6 text-fg-normal">{row.text}</dd>
                     </div>
                   ))}
                 </dl>
               </div>
-              <div className="grid content-start gap-x-5 gap-y-4">
-                {error ? <p className="typo-label-02-medium text-danger-strong">{error}</p> : null}
-                {desc.specs.map((spec) => (
-                  <div key={spec.name}>
-                    {spec.kind === "int" || spec.kind === "float" ? (
-                      <Slider
-                        label={spec.display}
-                        display={paramText(spec, values[spec.name] ?? spec.default)}
-                        min={spec.min ?? 0}
-                        max={spec.max ?? 100}
-                        step={spec.step ?? 1}
-                        value={Number(values[spec.name] ?? spec.default)}
-                        onChange={(value) => onParam(spec.name, value)}
-                      />
-                    ) : spec.kind === "bool" ? (
-                      <ParamChoice
-                        label={spec.display}
-                        value={(values[spec.name] ?? spec.default) === true ? "on" : "off"}
-                        options={[
-                          { value: "on", label: "On" },
-                          { value: "off", label: "Off" },
-                        ]}
-                        onChange={(value) => onParam(spec.name, value === "on")}
-                      />
-                    ) : (
-                      <ParamChoice
-                        label={spec.display}
-                        value={String(values[spec.name] ?? spec.default)}
-                        options={(spec.options ?? []).map((option) => ({ value: option, label: option }))}
-                        onChange={(value) => onParam(spec.name, value)}
-                      />
-                    )}
-                  </div>
-                ))}
+              <div>
+                <p className="typo-label-02-medium text-fg-soft">Parameters</p>
+                <div className="mt-4 grid content-start gap-x-5 gap-y-5">
+                  {error ? <p className="typo-label-02-medium text-danger-strong">{error}</p> : null}
+                  {desc.specs.map((spec) => (
+                    <div key={spec.name}>
+                      {spec.kind === "int" || spec.kind === "float" ? (
+                        <Slider
+                          label={spec.display}
+                          display={paramText(spec, values[spec.name] ?? spec.default)}
+                          min={spec.min ?? 0}
+                          max={spec.max ?? 100}
+                          step={spec.step ?? 1}
+                          value={Number(values[spec.name] ?? spec.default)}
+                          onChange={(value) => onParam(spec.name, value)}
+                        />
+                      ) : spec.kind === "bool" ? (
+                        <ParamChoice
+                          label={spec.display}
+                          value={(values[spec.name] ?? spec.default) === true ? "on" : "off"}
+                          options={[
+                            { value: "on", label: "On" },
+                            { value: "off", label: "Off" },
+                          ]}
+                          onChange={(value) => onParam(spec.name, value === "on")}
+                        />
+                      ) : (
+                        <ParamChoice
+                          label={spec.display}
+                          value={String(values[spec.name] ?? spec.default)}
+                          options={(spec.options ?? []).map((option) => ({ value: option, label: option }))}
+                          onChange={(value) => onParam(spec.name, value)}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={!available}
