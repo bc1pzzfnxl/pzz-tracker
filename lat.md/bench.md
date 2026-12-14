@@ -10,7 +10,7 @@ Strategy → Money → Results, defined once in
 [[src/components/bench/Wizard.tsx#Stepper]].
 
 `BenchBody` ([[src/components/bench/BenchPage.tsx#BenchBody]]) renders only the
-step currently painted: the strategy deck, the money card, or the results. The
+step currently painted: the strategy rows, the money card, or the results. The
 stepper is always reachable, including while the parameters do not build — a dead
 end would strand the one step that fixes them.
 
@@ -26,45 +26,37 @@ When the parameters cannot build, or the window has too little history, the
 Results step says so and offers the step that fixes it (Strategy, or Money) rather
 than leaving the user on an explanation.
 
-## The strategy deck
+## The strategy rows
 
-Step 1 is a 2×2 grid (one column under 640 px) of flip cards from
-[[src/components/bench/StrategyCard.tsx#StrategyCard]]. The front is the profile;
-the back is how it trades, its parameters, and `Choose`.
+Step 1 is a database-style list of expandable rows from
+[[src/components/bench/StrategyRow.tsx#StrategyRow]]. A closed row is the
+profile at a glance; the expanded panel is how it trades, its parameters, and
+`Choose`.
 
-The front carries the tag, name, the rule in one sentence, its own equity
-sparkline, sats alpha against DCA, the trade count and the two axis settings.
+The row carries the tag, name, the rule in one sentence, headline alpha
+(equity when the run ends in cash), the trade count and the two axis settings.
+The panel adds its own equity sparkline and the real parameter controls.
 
-- Cards are independent: several can be open at once, and flipping one never
-  flips another. Opening is inspecting; `Choose` commits the strategy *and* the
-  parameters tuned on that face, then closes only that card.
-- Each open card owns its draft ([[src/components/bench/BenchPage.tsx#BenchBody]]):
-  tuning one profile never edits another, and closing discards only its draft.
-- Only the card being dragged reruns its backtest (results are cached by
+- Rows are independent: several can be open at once, and expanding one never
+  disturbs another. Expanding is inspecting; `Choose` commits the strategy
+  *and* the parameters tuned in that panel, then collapses only that row.
+- Each open row owns its draft ([[src/components/bench/BenchPage.tsx#BenchBody]]):
+  tuning one profile never edits another, and collapsing keeps the draft.
+- Only the row being dragged reruns its backtest (results are cached by
   parameter signature), so a pointer move costs one backtest rather than four.
-- A card whose parameters cannot build, or whose warmup cannot fit the window,
+- A row whose parameters cannot build, or whose warmup cannot fit the window,
   says why and disables its `Choose`. `windowOptions` and
   [[src/lib/bench/windows.ts#minWindowYears]] decide what the window can serve.
-- The hidden face is `inert` and `aria-hidden`. Focus moves into the revealed face
-  on open and back to the card on close, and `Esc` closes it.
+- `Esc` collapses the open row and returns focus to its trigger.
 
-### The flip component
+### The collapsible component
 
-The flip itself is ReactBits FlipCard, vendored in
-[[src/components/bench/flip-card.tsx]]; the faces are plain kit surfaces.
+Expansion is Panelo's Collapsible over the UI SDK primitive; the panel
+animates its measured height over 200 ms.
 
-Patches against the upstream component: width and height accept CSS lengths so
-the card fills its grid cell, pointer handling ignores presses that start on an
-interactive element (the back face hosts sliders, segmented controls and a
-scroll region), a click flips front → back only — the back closes through its
-✕ button or `Esc` — and the decorative pointer motion is springed, gated to
-fine pointers, and front-only, so the card never tilts under the controls being
-tuned on its back. The flip runs on a 180/26 spring, and turning a card over
-plays a glimm sweep scoped to that card alone (`GlimmScope` inside
-[[src/components/bench/StrategyCard.tsx#StrategyCard]], band only — nothing
-outside the card is captured or distorted). The front carries a
-cobalt → cream gradient on its border (never behind the text) and both faces
-use the stronger `--border-sub` edge.
+Rows size to their content — no fixed height, so nothing clips at 320 px —
+the panel is hidden until expanded, and edges use the stronger
+`--border-sub` token. Vendored in [[src/components/ui/collapsible.tsx]].
 
 ## The money model
 

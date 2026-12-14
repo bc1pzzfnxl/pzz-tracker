@@ -25,9 +25,10 @@ strategies (Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W
 SMA Valuation — a TS port of the `pzz-bench` Go engine with its param registry)
 against DCA/lump-sum on real daily market data (Binance klines, mempool
 fallback). The pane is a **three-step setup** — Strategy, Money, Results — with a
-stepper that stays put while the card slides between steps. Strategy is a deck of
-flip cards: the front carries the profile (rule, its own equity, sats alpha, trade
-count), the back carries how it trades, its real parameters, and `Choose`. Money is
+stepper that stays put while the card slides between steps. Strategy is a list of
+expandable rows: each row carries the profile at a glance (rule, headline alpha,
+trade count) and expands to its equity curve, how it trades, its real parameters,
+and `Choose`. Money is
 one question — invest now, weekly, or both — and shows what the plan actually
 contributes; the baseline follows from the mode. Both portfolios are simulated
 over the **same window** — from the strategy's warmup boundary — so a long-warmup

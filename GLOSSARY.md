@@ -101,12 +101,13 @@ dans sa carte. Le stepper dit où l'on est et permet d'y revenir sans condition 
 le résultat est la destination du parcours, pas un aperçu permanent des réglages.
 _Éviter_ : tab, écran, wizard (c'est le parcours entier, pas l'étape).
 
-**Profile Card** :
-La carte retournable d'une stratégie : la face avant dit ce qu'elle est (tag,
-règle, courbe, sats alpha, nombre de trades), la face arrière dit comment elle
-trade et porte ses vrais réglages, plus `Choose`. Une seule carte est ouverte à la
-fois ; l'ouvrir c'est inspecter, `Choose` c'est décider.
-_Éviter_ : strategy pill, flip tile, preset.
+**Profile Row** :
+La ligne dépliable d'une stratégie façon database view : fermée, elle dit ce
+qu'elle est (tag, règle, alpha, nombre de trades) ; dépliée, elle montre sa
+courbe, comment elle trade et porte ses vrais réglages, plus `Choose`. Plusieurs
+lignes peuvent être ouvertes à la fois ; déplier c'est inspecter, `Choose` c'est
+décider.
+_Éviter_ : strategy pill, flip tile, preset, card.
 
 **Money mode** :
 La seule question du modèle monétaire - Invest now, Invest weekly, Both. La

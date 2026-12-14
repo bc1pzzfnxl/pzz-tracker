@@ -16,38 +16,33 @@ default the step recommended — literally unrepresentable.
 
 ## Decision
 
-**One flip card per profile, and the parameters on its back.** The Strategy step
-is a 2×2 grid (one column under 640 px). The front is the profile: tag, name, the
-rule in one sentence, its own equity sparkline, sats alpha against DCA, trade
-count, and the two axis settings. The back is "how it trades" in three rows, the
-real parameter controls, and `Choose`. Cards are independent: several can be
-open at once, and turning one over never flips another back. Opening is
-inspecting, `Choose` is deciding, and choosing commits the strategy
-*and* the parameters tuned on that face, then hands over to Money after 200 ms.
+**One expandable row per profile, parameters in its panel.** The Strategy step
+is a database-style list: each row is the profile at a glance (chevron, name,
+tag, rule, headline alpha — sats, or equity when the run ends in cash — trade
+count, axis settings). Expanding a row reveals its equity sparkline, "how it
+trades" in three rows, the real parameter controls, and `Choose`. Rows are
+independent: several can be open at once, and expanding one never disturbs
+another. Expanding is inspecting, `Choose` is deciding, and choosing commits
+the strategy *and* the parameters tuned in that panel, then hands over to
+Money after 200 ms.
 
-- **The draft is per card.** Turning a card over copies that profile's defaults
-  into a draft, so tuning one profile never edits another. Committing copies the
-  draft into the run; closing throws it away.
-- **Only the dragged card reruns while dragging a slider.** Open-card runs are
+- **The draft is per row.** Expanding a row copies that profile's defaults
+  (or its settings in force, for the chosen one) into a draft, so tuning one
+  profile never edits another. Collapsing keeps the draft; committing copies
+  it into the run and discards it.
+- **Only the dragged row reruns while dragging a slider.** Open-row runs are
   cached by parameter signature, so a pointer move costs one backtest, not four.
-- **A card that cannot run says so** and its `Choose` is disabled: either the
+- **A row that cannot run says so** and its `Choose` is disabled: either the
   parameters contradict each other (`fast >= slow`, red) or the indicator warmup
   cannot fit the selected window ("Needs 4 years", amber).
-- **FlipCard is vendored from ReactBits** (MIT, header kept), patched only
-  where the back face is interactive: width/height accept CSS lengths so the
-  card fills its grid cell, pointer handling ignores presses that start on a
-  control (slider, segmented control, scroll region), and a click flips
-  front → back only — the back closes through its ✕ or `Esc`, never by accident
-  while tuning. The holographic life is restrained and front-only: a cobalt →
-  cream gradient on the front's border, a ≤6° tilt and a faint glare driven by
-  the same springs, a 180/26 flip spring with no overshoot (90% of the turn in
-  ~280 ms), a glimm band scoped to the turning card alone, and a
-  soft shadow for separation. There is no generated art and nothing behind the
-  text: the faces are plain kit surfaces (the `ChartCard` front, a bordered
-  surface back) whose edges use the stronger `--border-sub` token, because
-  `--border-soft` on `surface-white` measured 1.24:1 — the cards dissolved into
-  the panel. An earlier iteration put a generated WebGL plate under the text; on
-  screen it read as noise behind the numbers and was removed the same day.
+- **The row is Panelo's Collapsible** (MIT, vendored in `ui/collapsible.tsx`
+  over the UI SDK primitive), chosen over Panelo's Accordion after prototyping
+  both: independent rows beat one-at-a-time when tuning several profiles side
+  by side. This replaces the earlier flip-card + glimm treatment, removed
+  after review — the 3D flip hand-off between cards read as chaos and the
+  fixed-height cards clipped their footers at 320 px. Rows size to content
+  and edges use the stronger `--border-sub` token, because `--border-soft` on
+  `surface-white` measured 1.24:1 — surfaces dissolved into the panel.
 
 **Money asks one question: how does it get in?**
 
@@ -72,18 +67,17 @@ for 2,920 days (~8 years); the UI offers only the 1Y/2Y/4Y options that many
 candles can serve (`windowOptions`), opens on 2 years, and resets a stale choice
 when a shorter feed lands. The 200-week average needs 1,399 days of warmup, so
 at 1,500 candles it only ever had ~100 simulated days even in 4Y — near-zero
-stats on a card that looked broken. 2,920 candles give it a full simulated
+stats on a row that looked broken. 2,920 candles give it a full simulated
 window at every option, and any window it still cannot serve says why.
 
 ## Consequences
 
 - Choosing is a comparison of shapes, not of names, and the parameters are
   visible at the moment of choosing — at the cost of a taller Strategy step
-  (440 px per card) and a back that scrolls internally for the six-parameter RSI
-  profile.
-- A 3D flip cannot animate with `display: none`, so both faces stay in the DOM;
-  the hidden one is `inert` and `aria-hidden`, and focus moves into the revealed
-  face on open and back to the card on close.
+  when several rows are open (the page scrolls; rows size to their content,
+  so nothing clips at 320 px).
+- The collapsed panel is hidden/inert until expanded; `Esc` collapses the
+  open row and returns focus to its trigger.
 - `initialCapital = 0` makes "invest weekly" honest, and the noise warning makes
   the old 10 000/10 pairing visible instead of silently lopsided.
 - 2,920 daily candles is a few-second request the first time; the idle prefetch

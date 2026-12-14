@@ -34,7 +34,7 @@ import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIn
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
 import type { BenchStep } from "@/lib/bench/steps"
 import { Slider } from "./Slider"
-import { StrategyCard, type ProfileRun } from "./StrategyCard"
+import { StrategyRow, type ProfileRun } from "./StrategyRow"
 import { StepCard, Stepper, useStepFlow } from "./Wizard"
 
 type Status = "loading" | "ready" | "error"
@@ -196,18 +196,13 @@ export function BenchBody() {
     setPlaying(false)
   }
 
-  const closeCard = (id: string) => {
+  // Collapsing a row keeps its draft — reopening shows the tuning as left.
+  // Only choosing discards it (below), once the run has been committed.
+  const collapseCard = (id: string) => {
     setOpenIds((prev) => {
       if (!prev.has(id)) return prev
       const next = new Set(prev)
       next.delete(id)
-      return next
-    })
-    // Closing throws this card's draft away; other open cards keep theirs.
-    setDrafts((prev) => {
-      if (!(id in prev)) return prev
-      const next = { ...prev }
-      delete next[id]
       return next
     })
   }
@@ -221,15 +216,20 @@ export function BenchBody() {
     setPlaying(false)
   }
 
-  /** The card's back is the second step of the wizard: choosing commits the
-   *  strategy AND the parameters tuned on that face, then hands over to money
+  /** The expanded row is where the choice happens: choosing commits the
+   *  strategy AND the parameters tuned in that panel, then hands over to money
    *  after a 200 ms beat so the press is seen before the panel leaves. */
   const chooseStrategy = (id: string) => {
     const draft = drafts[id]
     if (!draft) return
     setStrategyId(id)
     setParams(draft)
-    closeCard(id)
+    collapseCard(id)
+    setDrafts((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
     setPlaying(false)
     clearAuto()
     autoRef.current = window.setTimeout(() => {
@@ -583,25 +583,25 @@ export function BenchBody() {
       <StepCard
         headingRef={headingRef}
         title="Pick a profile"
-        description="Each card is one way to trade this window: the rule, its own equity, and how many sats it stacked against DCA. Turn one over to tune it."
+        description="Each row is one way to trade this window: the rule, its own equity, and how many sats it stacked against the baseline. Open one to tune it."
       >
         {status === "loading" || profiles.length === 0 ? (
           <Notice title="Loading market data…" muted />
         ) : (
-          <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
+          <div className="overflow-hidden rounded-2xl border border-border-sub">
             {profiles.map((profile) => (
-              <StrategyCard
+              <StrategyRow
                 key={profile.desc.id}
                 profile={profile}
                 open={openIds.has(profile.desc.id)}
                 selected={strategyId === profile.desc.id}
                 onParam={(name, value) => setDraftParam(profile.desc.id, name, value)}
                 onOpen={() => openCard(profile.desc.id)}
-                onClose={() => closeCard(profile.desc.id)}
+                onClose={() => collapseCard(profile.desc.id)}
                 onChoose={() => chooseStrategy(profile.desc.id)}
               />
             ))}
-          </ul>
+          </div>
         )}
       </StepCard>
     ) : shown === "money" ? (
