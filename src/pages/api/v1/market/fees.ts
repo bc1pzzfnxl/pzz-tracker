@@ -63,7 +63,7 @@ export const GET: APIRoute = async (ctx) => {
         const mempool = mempoolRes.ok ? ((await mempoolRes.json()) as { count: number }) : undefined
         return Response.json(fromEstimates(estimates, mempool?.count ?? null))
       } catch {
-        return Response.json({ error: "fees unavailable upstream" }, { status: 502 })
+        return Response.json({ error: "Couldn't fetch fee estimates right now. Try again in a moment." }, { status: 502 })
       }
     },
     30,

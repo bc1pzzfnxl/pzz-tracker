@@ -39,7 +39,7 @@ describe("validateDescriptor", () => {
     const tpub = toVersion(BIP84_XPUB, [0x04, 0x35, 0x87, 0xcf])
     const t = validateDescriptor(tpub)
     expect(t.kind).toBe("error")
-    if (t.kind === "error") expect(t.reason).toContain("testnet")
+    if (t.kind === "error") expect(t.reason).toMatch(/testnet/i)
   })
   test("rejects garbage and private keys by name", () => {
     expect(validateDescriptor("hello").kind).toBe("error")

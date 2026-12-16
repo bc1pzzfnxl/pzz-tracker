@@ -14,7 +14,7 @@ export type AppPage = "wallet" | "bench"
 
 const TITLES: Record<AppPage, string> = {
   wallet: "pzz-tracker — BTC wallet tracker",
-  bench: "Benchmark — BTC strategies vs DCA",
+  bench: "Benchmark — backtest BTC strategies",
 }
 
 /** Memoised so switching tabs never re-renders the eight wallet tiles. */

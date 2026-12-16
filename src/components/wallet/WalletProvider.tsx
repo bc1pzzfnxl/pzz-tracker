@@ -14,6 +14,7 @@ import {
 } from "@/lib/api"
 import { ACTIVITY_MAX_PAGES, activityFromTxs, mergeActivity, needsOlderPage, pageCursor, type ActivityEntry, type MempoolTx } from "@/lib/btc/activity"
 import { validateDescriptor } from "@/lib/btc/descriptor"
+import { formatCount, plural } from "@/lib/locale"
 import { runGapScan } from "@/lib/btc/gap-scan"
 import { saveHdCache } from "@/lib/btc/scan-cache"
 import { computePnl, priceLookup, type PnlResult, type Utxo } from "@/lib/btc/pnl"
@@ -224,9 +225,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         )
         setActivity(mergeActivity(txLists.map((history, index) => activityFromTxs(feedAddresses[index], history.txs))))
         setActivityStatus(feedAddresses.length === 0 || txLists.some((history) => !history.failed) ? "ready" : "failed")
-      } catch (cause) {
+      } catch {
         if (!alive) return
-        setError(cause instanceof Error ? cause.message : "refresh failed")
+        setError("Couldn't refresh the wallet. Check your connection and try again.")
         setStatus("error")
       }
     }
@@ -291,7 +292,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       setScanning(
         isDescriptor
           ? `Scanning the descriptor (${standard})…`
-          : "Scanning the extkey (BIP-84 → 44 → 49 → 86)…",
+          : "Locking the extkey to its account type (BIP-84, 44, 49 or 86)…",
       )
       try {
         const scan = await runGapScan(
@@ -302,8 +303,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           (checked, probed) =>
             setScanning(
               isDescriptor
-                ? `Scanning the descriptor — ${checked} addresses checked (${probed})…`
-                : `Scanning the extkey — ${checked} addresses checked (${probed})…`,
+                ? `Scanning the descriptor — ${formatCount(checked)} ${plural(checked, "address")} checked (${probed})…`
+                : `Scanning the extkey — ${formatCount(checked)} ${plural(checked, "address")} checked (${probed})…`,
             ),
         )
         if (!scan || scan.activeAddresses.length === 0) {
@@ -311,7 +312,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             ok: false,
             error: isDescriptor
               ? `No activity found for this descriptor (${standard}).`
-              : "No activity found for this extkey (probed BIP-84, 44, 49 and 86).",
+              : "No activity found for this extkey. It checked the BIP-84, 44, 49 and 86 account paths.",
           }
         }
         saveHdCache(descriptor.extkey, scan)
@@ -330,8 +331,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         }
         setVault((state) => upsertSource(state, source))
         return { ok: true }
-      } catch (cause) {
-        return { ok: false, error: cause instanceof Error ? cause.message : "scan failed" }
+      } catch {
+        return { ok: false, error: "The scan could not finish. Check your connection and try again." }
       } finally {
         setScanning(null)
       }

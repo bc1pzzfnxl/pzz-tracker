@@ -40,7 +40,7 @@ export const GET: APIRoute = async (ctx) => {
         try {
           return Response.json(await fallbackSpot())
         } catch {
-          return Response.json({ error: "spot unavailable upstream" }, { status: 502 })
+          return Response.json({ error: "Couldn't fetch the BTC spot price right now. Try again in a moment." }, { status: 502 })
         }
       }
     },

@@ -8,7 +8,7 @@ import type { TxDetail } from "@/lib/btc/tx"
 const BATCH_LIMIT = 64
 
 async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error((await res.json().catch(() => ({ error: res.statusText }))).error ?? res.statusText)
+  if (!res.ok) throw new Error("The feed did not answer. Check your connection and try again.")
   return (await res.json()) as T
 }
 

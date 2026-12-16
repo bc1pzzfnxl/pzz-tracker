@@ -112,7 +112,7 @@ The bench reads four more primitives than the tiles: a range band, a signed line
 | Plot | Component | Question |
 |---|---|---|
 | Others' envelope | `Band` | Was this pick a read, or did the whole field do the same? |
-| Gap to DCA | `ProfitLossLine` | By how much, and from when? |
+| Gap to baseline | `ProfitLossLine` | By how much, and from when? |
 | Where the money came from | `Bar` with `baseKey` + `waterfallData` | Own dollars, market, fees |
 | Spread per row | `boxPlotData` + `BarWhisker` + `BarTick` | Is this setting robust or lucky? |
 

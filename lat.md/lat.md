@@ -9,6 +9,14 @@ This directory defines the high-level concepts, business logic, and architecture
 - [[loading]] - static boot skeleton, measured skeletons, and the `client:only` shell choice.
 - [[theme]] - the two-tier token table, the vivid bench scope, the transition-free flip and the sweep.
 
+## Copy and locale
+
+The interface speaks one voice: plain sentences addressed to you, sentence case, and verbs that name the action.
+
+Headings, labels and buttons use sentence case. Errors say what failed and how to recover, destructive actions name the object and its consequence before confirming, empty states point to the next step, and a missing value never renders as zero.
+
+`src/lib/locale.ts` owns `APP_LOCALE` (`en-US`); all date, number, plural and list formatting goes through `Intl` helpers built on it (`plural`, `formatList`, `formatCount`), with formatters in [[src/lib/btc/portfolio.ts]] and [[src/lib/chart-format.ts]] defaulting to the same locale.
+
 ## Deployment
 
 The Worker is built and deployed with the Cloudflare CLI (`cf`), configured by [[cloudflare.config.ts]].

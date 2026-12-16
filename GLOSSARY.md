@@ -104,7 +104,7 @@ backtest ouvre Results, et changer d'avis ramène au panneau précédent.
 _Éviter_ : wizard, stepper, onglets.
 
 **Profile Row** :
-Une ligne de la liste des profils du Workbench : tag, nom, méta (trades, `ends
+Une ligne de la liste des profils du Workbench : tag, nom, méta (trades, `Ends
 in cash`), pastille d'alpha signée et flèche. La ligne choisie prend
 `bg-accent-tint` et une coche accent ; ses paramètres se règlent dans le
 panneau Money, sous `Profile parameters`. Les autres profils restent à leurs
@@ -163,7 +163,7 @@ _Éviter_ : marker, badge, annotation, event.
 
 **Consolidation** :
 Le coût estimé pour balayer tous les coins confirmés en N sorties, au taux choisi
-(vsize par type de script, fee, net conservé, part du sweep). Répond à « est-ce le
+(vsize par type de script, fee, net conservé, part du coût). Répond à « est-ce le
 moment de consolider ? », avec avertissements dust et propriété commune. Toujours
 une simulation : rien n'est construit ni diffusé.
 _Éviter_ : sweep (terme d'exchange), batching.

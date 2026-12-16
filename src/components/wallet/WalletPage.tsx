@@ -110,14 +110,15 @@ export function WalletScope({
           </div>
         </div>
       ) : status === "error" ? (
-        <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-3xl bg-surface-white">
-          <p className="typo-label-02-medium text-fg-soft">Feeds unavailable.</p>
+        <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white px-6 text-center">
+          <p className="typo-label-02-medium text-fg-loud">Couldn't load your wallet feeds.</p>
+          <p className="typo-label-02-regular max-w-sm text-fg-soft">Check your connection, then try again. Your tracked sources stay in this browser.</p>
           <button
             type="button"
             onClick={() => refresh()}
-            className="typo-label-02-medium h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+            className="typo-label-02-medium mt-1 h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Retry
+            Retry loading
           </button>
         </div>
       ) : (
@@ -182,13 +183,13 @@ export function WalletScope({
       </main>
 
       <p className="typo-label-01-regular mt-4 text-center text-fg-soft">
-        Watch-only · addresses are sent to mempool.space / Blockstream / Coinbase through proxied feeds · never any private key ·{" "}
+        Watch-only: addresses go to mempool.space, Blockstream and Coinbase through proxied feeds. Never paste a private key.{" "}
         <button
           type="button"
           onClick={() => onNavigate("bench")}
           className="underline underline-offset-2 outline-none hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
         >
-          Benchmark strategies vs DCA
+          Compare strategies in the benchmark
         </button>
       </p>
       <SourcePanel open={sourcesOpen} onClose={onCloseSources} />
@@ -225,28 +226,27 @@ function EmptyHero({ onSources }: { onSources: () => void }) {
     <div className="flex h-full min-h-[520px] flex-col justify-between rounded-3xl bg-surface-white p-5">
       <div>
         <p className="typo-label-02-medium text-fg-soft">Portfolio value</p>
-        <p className="typo-heading-05-semibold mt-2 text-fg-loud">$0.00</p>
-        <p className="typo-label-02-regular mt-1 text-fg-soft">0.00000000 BTC</p>
+        <p className="typo-heading-04-semibold mt-2 text-fg-soft">No source tracked yet</p>
       </div>
       <div className="mt-6">
-        <h2 className="typo-heading-02-semibold text-fg-loud">Track your first wallet</h2>
+        <h2 className="typo-heading-02-semibold text-fg-loud">Track your first source</h2>
         <p className="typo-description-02-medium mt-2 max-w-md text-fg-soft">
-          Paste a Bitcoin address or an extended pubkey (xpub / ypub / zpub). The xpub is gap-scanned for its active
-          addresses — no keys, no login, everything stays in this browser.
+          Paste a Bitcoin address or an extended pubkey (xpub, ypub or zpub). We check its addresses up to the last one
+          that has activity. No keys, no login; everything stays in this browser.
         </p>
         <button
           type="button"
           onClick={onSources}
           className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-accent px-5 text-accent-on outline-none transition-[transform,background-color] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          Add a wallet
+          Add a source
         </button>
       </div>
       <div className="mt-6 grid gap-2 sm:grid-cols-3">
         {["Allocation", "PnL", "Activity"].map((label) => (
           <div key={label} className="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
             <p className="typo-label-02-medium text-fg-normal">{label}</p>
-            <p className="typo-label-01-regular mt-1 text-fg-soft">fills once a source is tracked</p>
+            <p className="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
           </div>
         ))}
       </div>

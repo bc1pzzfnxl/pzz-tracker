@@ -5,6 +5,7 @@ import { Loading } from "@/components/ui/loading"
 import { fetchTx, type TxResponse } from "@/lib/api"
 import { summarizeTx, type TxParty } from "@/lib/btc/tx"
 import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { APP_LOCALE, formatCount, plural } from "@/lib/locale"
 import type { SpotCurrency } from "@/lib/mempool"
 import { watchedAddresses } from "@/lib/vault"
 import { Modal } from "./Modal"
@@ -30,8 +31,8 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
     setCopied(false)
     fetchTx(txid, controller.signal)
       .then(setData)
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "transaction unavailable")
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Couldn't load this transaction. Retry to try again.")
       })
     return () => controller.abort()
   }, [txid, attempt])
@@ -73,7 +74,11 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
                 : "typo-label-01-medium whitespace-nowrap rounded-full bg-positive-soft px-2 py-0.5 tabular-nums text-positive-strong"
             }
           >
-            {summary.pending ? "pending" : summary.confirmations != null ? `${summary.confirmations.toLocaleString("en-US")} confirmations` : "confirmed"}
+            {summary.pending
+              ? "Pending"
+              : summary.confirmations != null
+                ? `${formatCount(summary.confirmations)} ${plural(summary.confirmations, "confirmation")}`
+                : "Confirmed"}
           </span>
         ) : null
       }
@@ -85,7 +90,7 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
           onClick={() => void copy()}
           className="typo-label-01-medium h-8 shrink-0 select-none rounded-full border border-border-soft bg-surface-white px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+          <span aria-live="polite">{copied ? "Copied" : "Copy transaction ID"}</span>
         </button>
       </div>
 
@@ -97,7 +102,7 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
             onClick={() => setAttempt((n) => n + 1)}
             className="typo-label-02-medium mt-2 h-8 select-none rounded-full bg-surface-white px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-danger"
           >
-            Retry
+            Retry loading
           </button>
         </div>
       )}
@@ -110,8 +115,8 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
               <Stat label="Size" value={`${formatSats(summary.vsize)} vB`} />
               <Stat
                 label="Block time"
-                value={summary.timeMs != null ? new Date(summary.timeMs).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "in mempool"}
-                hint={summary.timeMs != null ? new Date(summary.timeMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : undefined}
+                value={summary.timeMs != null ? new Date(summary.timeMs).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" }) : "In mempool"}
+                hint={summary.timeMs != null ? new Date(summary.timeMs).toLocaleTimeString(APP_LOCALE, { hour: "2-digit", minute: "2-digit" }) : undefined}
               />
               <Stat
                 label="Net to you"
@@ -136,7 +141,7 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
         aria-label={`View transaction ${txid} on mempool.space (opens in a new tab)`}
         className="typo-label-02-medium mt-4 inline-flex h-9 select-none items-center rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
       >
-        View on mempool.space ↗
+        Open on mempool.space
       </a>
     </Modal>
   )
@@ -207,10 +212,10 @@ function PartyList({ title, parties, price, currency }: { title: string; parties
           <li key={party.index} className="rounded-2xl border border-border-soft p-3">
             <div className="flex items-start gap-2">
               <p className="typo-label-01-regular min-w-0 flex-1 break-all font-mono text-fg-normal">
-                {party.address ?? "coinbase · newly minted"}
+                {party.address ?? "Coinbase (newly minted)"}
               </p>
               {party.ours && (
-                <span className="typo-label-01-medium shrink-0 whitespace-nowrap rounded-full bg-positive-soft px-2 py-0.5 text-positive-strong">yours</span>
+                <span className="typo-label-01-medium shrink-0 whitespace-nowrap rounded-full bg-positive-soft px-2 py-0.5 text-positive-strong">Yours</span>
               )}
             </div>
             <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">

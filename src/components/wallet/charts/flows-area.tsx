@@ -18,16 +18,17 @@ import type { FlowPoint } from "@/lib/present"
 import { cn } from "@/lib/utils"
 import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, TileHeading } from "./parts"
+import { APP_LOCALE } from "@/lib/locale"
 
 type FlowsAreaProps = Omit<React.ComponentProps<"div">, "children"> & {
   title?: string
   description?: string
   totalLabel?: string
-  /** The window's net flow, in the card's currency. */
-  total: number
+  /** The window's net flow, in the card's currency; omitted when there is no activity to total. */
+  total?: number
   changeLabel?: string
-  /** The newest day's net flow. */
-  change: number
+  /** The newest day's net flow; omitted when there is no activity to total. */
+  change?: number
   /** One point per day, oldest first. */
   data: FlowPoint[]
   currency: string
@@ -43,7 +44,7 @@ function FlowsArea({
   change,
   data,
   currency,
-  locale = "en-US",
+  locale = APP_LOCALE,
   className,
   ...props
 }: FlowsAreaProps) {
@@ -70,11 +71,15 @@ function FlowsArea({
     <ChartCard className={cn("h-full gap-4", className)} {...props}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <TileHeading title={title} description={description} />
-        <div className="text-right">
-          <p className="typo-label-01-regular text-fg-soft">{totalLabel}</p>
-          <p className="typo-heading-03-semibold mt-1 tabular-nums text-fg-loud">{money(total)}</p>
-          <ChangeNote className="mt-1" amount={change} label={changeLabel} currency={currency} locale={locale} />
-        </div>
+        {total != null ? (
+          <div className="text-right">
+            <p className="typo-label-01-regular text-fg-soft">{totalLabel}</p>
+            <p className="typo-heading-03-semibold mt-1 tabular-nums text-fg-loud">{money(total)}</p>
+            {change != null ? (
+              <ChangeNote className="mt-1" amount={change} label={changeLabel} currency={currency} locale={locale} />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="min-h-[168px] flex-1" aria-hidden {...(useSampleMode() ? SKULLET_BLOCK : {})}>
@@ -96,10 +101,12 @@ function FlowsArea({
         </AreaChart>
       </div>
 
-      <p className="sr-only">
-        Net flow over the last year, {money(points[0]?.value ?? 0)} at the start of the window and {money(total)} now,
-        between {new Date(first).toISOString().slice(0, 10)} and {new Date(last).toISOString().slice(0, 10)}.
-      </p>
+      {total != null ? (
+        <p className="sr-only">
+          Net flow over the last year, {money(points[0]?.value ?? 0)} at the start of the window and {money(total)} now,
+          between {new Date(first).toISOString().slice(0, 10)} and {new Date(last).toISOString().slice(0, 10)}.
+        </p>
+      ) : null}
     </ChartCard>
   )
 }

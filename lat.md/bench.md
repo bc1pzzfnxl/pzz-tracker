@@ -56,6 +56,10 @@ and `Start over` resets the profile, money and pane.
 Money asks one question — how does it get in — and the baseline follows from the
 answer ([[src/lib/bench/money.ts#moneyPlan]]):
 
+The baseline's name in the copy follows the plan: `DCA` for weekly plans and
+`Buy and hold` when everything goes in on day one. The verdict, the gap chart and
+the metrics table all read that one label.
+
 | Mode | Fields | Engine |
 | --- | --- | --- |
 | Invest now | start capital | `initialCapital > 0`, no weekly, baseline `LUMP_SUM` |

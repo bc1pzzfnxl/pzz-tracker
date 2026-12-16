@@ -15,6 +15,7 @@ import { formatPercent } from "@/lib/chart-format"
 import type { SpotCurrency } from "@/lib/mempool"
 import { cn } from "@/lib/utils"
 import { TileHeading } from "./parts"
+import { APP_LOCALE } from "@/lib/locale"
 
 /** One source and what it is worth, in the card's currency. */
 type AllocationClass = {
@@ -42,7 +43,7 @@ function AllocationBreakdown({
   description,
   classes = [],
   currency,
-  locale = "en-US",
+  locale = APP_LOCALE,
   className,
   ...props
 }: AllocationBreakdownProps) {
@@ -70,7 +71,7 @@ function AllocationBreakdown({
 
       {classes.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
-          No confirmed coins yet.
+          No confirmed coins yet. They appear here once a tracked source confirms a transaction.
         </p>
       ) : (
         <>

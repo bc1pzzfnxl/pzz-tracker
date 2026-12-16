@@ -24,6 +24,7 @@ import type { SpotMarker } from "@/lib/present"
 import { cn } from "@/lib/utils"
 import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, TileHeading } from "./parts"
+import { APP_LOCALE } from "@/lib/locale"
 
 /** A transaction pinned to the candle that contains it. */
 type PinnedMark = { index: number; time: number; direction: "in" | "out"; sats: number }
@@ -102,7 +103,7 @@ function SpotCandles({
   stats = [],
   markers = [],
   currency,
-  locale = "en-US",
+  locale = APP_LOCALE,
   className,
   ...props
 }: SpotCandlesProps) {

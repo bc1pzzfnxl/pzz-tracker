@@ -78,8 +78,7 @@ export function SiteHeader({
         <button
           type="button"
           onClick={toggle}
-          aria-pressed={theme === "dark"}
-          aria-label="Dark theme"
+          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           className="flex size-9 shrink-0 select-none items-center justify-center rounded-full border border-border-soft text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:size-11 focus-visible:ring-2 focus-visible:ring-focus"
         >

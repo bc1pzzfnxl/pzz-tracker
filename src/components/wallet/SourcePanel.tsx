@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { formatCount, plural } from "@/lib/locale"
 import type { Spot, SpotCurrency } from "@/lib/mempool"
 import { shortLabel, type Invested, type VaultSource } from "@/lib/vault"
 import { Modal } from "./Modal"
@@ -12,14 +13,14 @@ const PILL =
 
 /** Modal panel listing tracked Sources and the add form. No login, no sync. */
 export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { vault, addSource, forgetSource, flipSource, setInvested, scanning, error, totals, spot, currency } = useWallet()
+  const { vault, addSource, forgetSource, flipSource, setInvested, scanning, error, totals, spot, currency, status } = useWallet()
   const [value, setValue] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [confirmId, setConfirmId] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
-  // Reopening always starts from a clean form and two-step Remove state.
+  // Reopening always starts from a clean form and disarmed removal state.
   React.useEffect(() => {
     if (open) {
       setConfirmId(null)
@@ -28,7 +29,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
     }
   }, [open])
 
-  // An armed Remove disarms itself: the confirmation shouldn't wait forever.
+  // An armed removal disarms itself: the confirmation shouldn't wait forever.
   React.useEffect(() => {
     if (!confirmId) return
     const timer = window.setTimeout(() => setConfirmId(null), 4000)
@@ -75,7 +76,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
       title="Sources"
       badge={
         <span className="typo-label-01-medium rounded-full bg-surface-soft px-2 py-0.5 tabular-nums text-fg-normal">
-          {vault.sources.length}
+          {formatCount(vault.sources.length)} {plural(vault.sources.length, "source")}
         </span>
       }
     >
@@ -90,7 +91,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
             value={value}
             onChange={(event) => setValue(event.target.value)}
             name="descriptor"
-            placeholder="bc1q…, xpub… or wpkh(…)"
+            placeholder="bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
             autoComplete="off"
             autoCapitalize="off"
             autoCorrect="off"
@@ -104,7 +105,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
             disabled={busy}
             className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-accent px-4 text-accent-on outline-none transition-[transform,background-color,opacity] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            {busy ? "Adding…" : "Add wallet"}
+            {busy ? "Adding source…" : "Add source"}
           </button>
         </div>
         <p role="status" className={scanning ? "typo-label-02-regular mt-2 text-fg-soft" : "sr-only"}>
@@ -121,15 +122,15 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
           </p>
         )}
         <p id="descriptor-help" className="typo-description-01-medium mt-2 text-fg-soft">
-          Watch-only: an xpub reveals every address and balance of that account — never paste a seed or a private key.
-          Single-sig descriptors (wpkh, sh(wpkh), pkh, tr) are accepted; multisig descriptors are not supported yet.
+          Watch-only: an xpub reveals every address and balance of that account, so never paste a seed or a private key.
+          Single-sig descriptors (wpkh, sh(wpkh), pkh, tr) work; multisig descriptors are not supported yet.
         </p>
       </form>
 
       <ul className="flex flex-col gap-2">
         {vault.sources.length === 0 && (
           <li className="typo-label-02-regular rounded-xl bg-surface-soft p-4 text-fg-soft">
-            Nothing tracked yet. Paste an address to start.
+            No sources yet. Paste an address or an extended pubkey above to start tracking.
           </li>
         )}
         {vault.sources.map((source) => {
@@ -137,7 +138,14 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
           const confirming = confirmId === source.id
           // The hero no longer lists per-source balances; this is where they live.
           const balance = totals.bySource.find((total) => total.descriptor === source.descriptor)
-          const sats = balance ? balance.confirmedSats + balance.pendingSats : 0
+          const sats = balance ? balance.confirmedSats + balance.pendingSats : null
+          const balanceText = !source.enabled
+            ? "Paused"
+            : status !== "ready" || sats == null
+              ? "Loading balance…"
+              : spot
+                ? `${formatSats(sats)} sats · ${formatFiat(satsToFiat(sats, spot[currency]), currency)}`
+                : `${formatSats(sats)} sats`
           return (
             <li key={source.id} className="flex flex-col gap-3 rounded-2xl border border-border-soft p-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
@@ -146,45 +154,63 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                     to its own line, still right-aligned. */}
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <p className="typo-label-02-semibold min-w-0 truncate text-fg-loud">{source.label}</p>
-                  <p className="typo-label-01-medium ml-auto shrink-0 tabular-nums text-fg-soft">
-                    {source.enabled
-                      ? `${formatSats(sats)} sats · ${formatFiat(satsToFiat(sats, spot ? spot[currency] : 0), currency)}`
-                      : "paused"}
-                  </p>
+                  <p className="typo-label-01-medium ml-auto shrink-0 tabular-nums text-fg-soft">{balanceText}</p>
                 </div>
                 <p className="typo-label-01-regular mt-1 truncate font-mono text-fg-soft">
                   {shortLabel(source.descriptor)} ·{" "}
                   {source.kind === "extkey"
-                    ? `${addresses} active ${addresses === 1 ? "address" : "addresses"} · ${source.standard ?? ""}`
+                    ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
                     : (source.standard ?? "address")}
                 </p>
+                {confirming && (
+                  <p className="typo-label-01-regular mt-1 text-danger-strong">
+                    This forgets {source.label} and its invested amount from this browser. Funds stay on-chain.
+                  </p>
+                )}
                 <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => setInvested(source.id, invested)} />
               </div>
               <div className="flex shrink-0 items-center justify-end gap-1">
-              <button
-                type="button"
-                onClick={() => flipSource(source.id)}
-                className={
-                  source.enabled
-                    ? `${PILL} bg-positive-soft text-positive-strong hover:opacity-80`
-                    : `${PILL} bg-surface-soft text-fg-soft hover:text-fg-normal`
-                }
-                aria-pressed={source.enabled}
-                aria-label={`${source.label} ${source.enabled ? "On" : "Off"}`}
-              >
-                {source.enabled ? "On" : "Off"}
-              </button>
-              <button
-                type="button"
-                onClick={() => remove(source.id)}
-                className={
-                  confirming
-                    ? `${PILL} bg-danger-soft text-danger-strong focus-visible:ring-danger`
-                    : `${PILL} px-2 text-fg-soft hover:text-danger-strong`
-                }
-              >
-                {confirming ? "Confirm" : "Remove"}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => flipSource(source.id)}
+                  className={
+                    source.enabled
+                      ? `${PILL} bg-positive-soft text-positive-strong hover:opacity-80`
+                      : `${PILL} bg-surface-soft text-fg-soft hover:text-fg-normal`
+                  }
+                  aria-pressed={source.enabled}
+                  aria-label={`Include ${source.label} in balances and activity`}
+                >
+                  {source.enabled ? "Tracked" : "Paused"}
+                </button>
+                {confirming ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => remove(source.id)}
+                      className={`${PILL} bg-danger-soft text-danger-strong focus-visible:ring-danger`}
+                      aria-label={`Remove source ${source.label} from this browser`}
+                    >
+                      Remove source
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmId(null)}
+                      className={`${PILL} px-2 text-fg-soft hover:text-fg-loud`}
+                    >
+                      Keep
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => remove(source.id)}
+                    className={`${PILL} px-2 text-fg-soft hover:text-danger-strong`}
+                    aria-label={`Remove source ${source.label}`}
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             </li>
           )
@@ -192,8 +218,8 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
       </ul>
 
       <p className="typo-description-01-medium mt-3 text-fg-soft">
-        Invested is optional: what you actually put in for that source's coins. Left empty, the cost basis is estimated
-        from each coin's first-seen price.
+        Invested is optional: what you paid for this source's coins. Left empty, the cost basis uses each coin's
+        first-seen price.
       </p>
     </Modal>
   )
@@ -245,7 +271,7 @@ function InvestedField({
         min="0"
         step="any"
         value={value}
-        placeholder="auto"
+        placeholder="Auto"
         onChange={(event) => setValue(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
@@ -269,7 +295,7 @@ function InvestedField({
           }}
           className="typo-label-01-regular select-none rounded-full px-2 py-0.5 text-fg-soft outline-none transition-[transform,color] duration-150 ease-out hover:text-danger-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          Clear
+          Clear invested
         </button>
       )}
     </div>

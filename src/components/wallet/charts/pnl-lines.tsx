@@ -18,6 +18,7 @@ import type { PnlPoint } from "@/lib/present"
 import { cn } from "@/lib/utils"
 import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, PlotLegend, TileHeading } from "./parts"
+import { APP_LOCALE } from "@/lib/locale"
 
 /** One line: the key it reads in each point's `values`, its name, its colour. */
 type PnlSeries = { key: string; label: string; color: string }
@@ -47,7 +48,7 @@ function PnlLines({
   series = [],
   data,
   currency,
-  locale = "en-US",
+  locale = APP_LOCALE,
   className,
   ...props
 }: PnlLinesProps) {

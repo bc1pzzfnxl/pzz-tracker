@@ -12,7 +12,7 @@ export const prerender = false
 export const GET: APIRoute = async (ctx) => {
   const url = new URL(ctx.request.url)
   const address = (url.searchParams.get("address") ?? "").trim()
-  if (!isLikelyAddress(address)) return Response.json({ error: "unknown address" }, { status: 400 })
+  if (!isLikelyAddress(address)) return Response.json({ error: "Enter a valid Bitcoin address." }, { status: 400 })
 
   return withEdgeCache(
     ctx.request,
@@ -26,7 +26,7 @@ export const GET: APIRoute = async (ctx) => {
           continue
         }
       }
-      return Response.json({ error: "utxos unavailable upstream" }, { status: 502 })
+      return Response.json({ error: "Couldn't fetch balances right now. Try again in a moment." }, { status: 502 })
     },
     45,
   )

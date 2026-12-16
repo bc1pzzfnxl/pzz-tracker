@@ -64,7 +64,7 @@ export const GET: APIRoute = async (ctx) => {
         try {
           return Response.json({ currency, series: await fallbackHistory(currency) })
         } catch {
-          return Response.json({ error: "history unavailable upstream" }, { status: 502 })
+          return Response.json({ error: "Couldn't fetch price history right now. Try again in a moment." }, { status: 502 })
         }
       }
     },

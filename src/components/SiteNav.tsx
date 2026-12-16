@@ -13,7 +13,7 @@ export function SiteNav({ active, onNavigate }: { active: "wallet" | "bench"; on
       variant="rounded"
       size="fit"
       duration={200}
-      aria-label="Primary"
+      aria-label="Main sections"
       items={[
         { value: "wallet", label: "Wallet" },
         { value: "bench", label: "Benchmark" },

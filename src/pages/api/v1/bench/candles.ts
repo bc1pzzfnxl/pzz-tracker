@@ -94,7 +94,7 @@ export const GET: APIRoute = async (ctx) => {
           const candles = await mempoolDaily(days)
           return Response.json({ source: "mempool", days: candles.length, candles })
         } catch {
-          return Response.json({ error: "bench candles unavailable upstream" }, { status: 502 })
+          return Response.json({ error: "Couldn't fetch benchmark price history right now. Try again in a moment." }, { status: 502 })
         }
       }
     },

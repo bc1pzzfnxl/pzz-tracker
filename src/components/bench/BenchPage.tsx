@@ -35,6 +35,7 @@ import {
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
 import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIndex } from "@/lib/bench/windows"
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
+import { APP_LOCALE, formatCount, plural } from "@/lib/locale"
 import { Slider } from "./Slider"
 import type { ProfileRun } from "./StrategyRow"
 import { cn } from "@/lib/utils"
@@ -46,7 +47,7 @@ type Pane = "empty" | "money" | "results"
 type FieldRun = { id: string; points: BenchPoint[] }
 
 const shortDay = (t: number) =>
-  new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
 
 const usd = formatUsd
 const sats = formatSats
@@ -270,7 +271,7 @@ export function BenchBody() {
           endsInCash: false,
           trades: null,
           available: false,
-          error: error instanceof Error ? error.message : "These parameters cannot build a strategy.",
+          error: error instanceof Error ? error.message : "These parameters do not build a valid strategy.",
           reason: null,
         }
       }
@@ -286,7 +287,7 @@ export function BenchBody() {
           trades: null,
           available: false,
           error: null,
-          reason: need === null ? "Needs more history" : `Needs ${need} ${need === 1 ? "year" : "years"}`,
+          reason: need === null ? "Needs more history" : `Needs ${need} ${plural(need, "year")}`,
         }
       }
       try {
@@ -313,7 +314,7 @@ export function BenchBody() {
           endsInCash: false,
           trades: null,
           available: false,
-          error: error instanceof Error ? error.message : "Could not run this profile.",
+          error: error instanceof Error ? error.message : "Couldn't run this profile on this window.",
           reason: null,
         }
       }
@@ -353,7 +354,7 @@ export function BenchBody() {
     try {
       return { ok: true as const, value: runBench(candles, runCfg, built) }
     } catch (e) {
-      return { ok: false as const, error: e instanceof Error ? e.message : "engine error" }
+      return { ok: false as const, error: e instanceof Error ? e.message : "Couldn't run the backtest on this window." }
     }
   }, [candles, runCfg, built])
 
@@ -471,19 +472,19 @@ export function BenchBody() {
     [field, strategyId],
   )
 
-  const baseline = plan.baseline === "LUMP_SUM" ? "buy-and-hold" : "DCA"
+  const baseline = plan.baseline === "LUMP_SUM" ? "buy and hold" : "DCA"
 
   const results = !built ? (
     <Notice
       title="Fix the parameters"
-      body="The selected profile's parameters cannot build a strategy. Go back to the profile and tune it."
-      action={<BackStep onClick={() => setPane("money")}>Back to the profile</BackStep>}
+      body="These parameters do not build a strategy. Go back to the profile and adjust them."
+      action={<BackStep onClick={() => setPane("money")}>Adjust profile settings</BackStep>}
     />
   ) : !result ? null : !result.ok ? (
       <Notice
         title="Not enough history"
         body={result.error}
-        hint="Lower the warmup or widen the window, then run it again."
+        hint="Shorten the periods or choose a longer window, then run the backtest again."
         action={<BackStep onClick={() => setPane("money")}>Change the window</BackStep>}
       />
     ) : (
@@ -518,6 +519,7 @@ export function BenchBody() {
               best={bestHeat}
               metric={metric}
               setMetric={setMetric}
+              baselineName={baseline}
               params={params}
               setParam={setParam}
             />
@@ -532,9 +534,11 @@ export function BenchBody() {
         <h1 className="typo-heading-02-semibold leading-tight text-fg-loud">Benchmark</h1>
         <p className="typo-label-02-regular mt-1.5 leading-5 text-fg-soft">
           {status === "ready" && source ? (
-            <>live · {source} daily · {candles.length} candles · USD</>
+            <>
+              Live: {source} daily, {formatCount(candles.length)} {plural(candles.length, "candle")}, USD
+            </>
           ) : status === "error" ? (
-            "feeds unavailable"
+            "Couldn't load price history"
           ) : (
             <span aria-hidden className="boot-skeleton inline-block h-3 w-56 align-middle" />
           )}
@@ -542,14 +546,15 @@ export function BenchBody() {
       </div>
 
       {status === "error" ? (
-        <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-3xl bg-surface-white">
-          <p className="typo-label-02-medium text-fg-soft">Bench feeds unavailable.</p>
+        <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white px-6 text-center">
+          <p className="typo-label-02-medium text-fg-loud">Couldn't load the benchmark price history.</p>
+          <p className="typo-label-02-regular max-w-sm text-fg-soft">Check your connection, then retry.</p>
           <button
             type="button"
             onClick={() => load()}
-            className="typo-label-02-medium h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out pointer-fine:hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+            className="typo-label-02-medium mt-1 h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out pointer-fine:hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Retry
+            Retry loading
           </button>
         </div>
       ) : (
@@ -565,7 +570,7 @@ export function BenchBody() {
                 Profiles
               </h2>
               <p className="typo-label-02-regular mt-2 leading-6 text-fg-soft">
-                Pick one to compare against the baseline. Every number on the right answers this choice.
+                Select a profile to compare against the baseline. Every figure on the right reflects this choice.
               </p>
               <div className="mt-4 flex flex-col gap-1.5">
                 {profiles.map((profile) => {
@@ -574,10 +579,12 @@ export function BenchBody() {
                     const hasAlpha = profile.available && alpha !== null && Number.isFinite(alpha)
                     const negative = hasAlpha && (alpha as number) < 0
                     const meta = profile.available
-                      ? `${profile.endsInCash ? "ends in cash · " : ""}${
-                          profile.trades !== null ? `${profile.trades} ${profile.trades === 1 ? "trade" : "trades"}` : "—"
+                      ? `${profile.endsInCash ? "Ends in cash · " : ""}${
+                          profile.trades !== null
+                            ? `${formatCount(profile.trades)} ${plural(profile.trades, "trade")}`
+                            : "—"
                         }`
-                      : (profile.reason ?? profile.error ?? "Not available")
+                      : (profile.reason ?? profile.error ?? "Unavailable on this window")
                     return (
                       <button
                         key={profile.desc.id}
@@ -662,7 +669,7 @@ export function BenchBody() {
                   </span>
                   <p className="typo-heading-01-semibold mt-4 text-fg-loud">Pick a profile</p>
                   <p className="typo-description-02-medium mx-auto mt-2 max-w-md leading-relaxed text-fg-normal">
-                    The money question comes next, then the result. Nothing to skip: each answer fills this pane.
+                    Choose a money plan and a window, then run the backtest. Each answer fills this pane.
                   </p>
                 </div>
               ) : pane === "money" ? (
@@ -677,7 +684,7 @@ export function BenchBody() {
                       {desc.name}
                     </h2>
                     <p className="typo-description-02-medium mt-2 leading-relaxed text-fg-soft">
-                      What this profile gets to trade with. Same money into both sides, only the timing differs.
+                      Set what this profile trades with. Both sides receive the same money; only the timing differs.
                     </p>
                   </header>
                   <MoneyFields
@@ -707,7 +714,7 @@ export function BenchBody() {
                       <TextLink onClick={() => setPane("empty")}>Change profile</TextLink>
                       <ResetLink onClick={resetMoney}>Reset money</ResetLink>
                     </div>
-                    <PrimaryButton onClick={() => setPane("results")}>Run the backtest →</PrimaryButton>
+                    <PrimaryButton onClick={() => setPane("results")}>Run the backtest</PrimaryButton>
                   </div>
                 </section>
               ) : (
@@ -734,7 +741,8 @@ export function BenchBody() {
           </div>
 
           <p className="typo-label-01-regular mt-8 text-center leading-5 text-fg-soft">
-            Backtest, not advice · zero look-ahead (signals fill at next open) · fees + slippage included · optimizer is in-sample
+            Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and
+            the optimizer is in-sample.
           </p>
         </>
         </Loading>
@@ -751,7 +759,7 @@ function unitFor(name: string): string {
 }
 
 function paramText(spec: ParamSpec, value: number | string | boolean): string {
-  if (typeof value === "boolean") return value ? "On" : "Off"
+  if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "string") return value
   const rounded = spec.kind === "int" ? Math.round(value) : Math.round(value * 100) / 100
   return `${rounded}${unitFor(spec.name)}`
@@ -786,8 +794,8 @@ function StrategyParams({
               label={spec.display}
               value={(values[spec.name] ?? spec.default) === true ? "on" : "off"}
               options={[
-                { value: "on", label: "On" },
-                { value: "off", label: "Off" },
+                { value: "on", label: "Yes" },
+                { value: "off", label: "No" },
               ]}
               onChange={(value) => onParam(spec.name, value === "on")}
             />
@@ -859,7 +867,7 @@ function DuelHero({
   const tied = !Number.isFinite(s.satsAlpha) || Math.abs(s.satsAlpha) < 0.05
   const won = s.satsAlpha > 0
   const pct = (v: number) => formatSignedPct(v, 1)
-  const day = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  const day = (t: number) => new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
   const shortWindow = s.days < 180
 
   const outcome = neverBought
@@ -897,8 +905,8 @@ function DuelHero({
             The strategy never bought: {pct(s.equityAlpha)} in dollars, 0 sats
           </p>
           <p className="typo-description-02-medium mt-1 max-w-2xl text-fg-soft">
-            Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods, or check the
-            entry thresholds.
+            Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the
+            entry thresholds, then run the backtest again.
           </p>
         </>
       ) : endsInCash ? (
@@ -993,14 +1001,15 @@ function DuelHero({
           {atStart
             ? "Start of the simulation: the strategy still holds cash, the baseline has already bought."
             : `Values above are for ${day(cur.t)}.`}{" "}
-          Simulated {s.days.toLocaleString("en-US")} days from {day(result.points[0].t)} · {s.warmup.toLocaleString("en-US")}{" "}
-          candles skipped before the window ({s.indicatorWarmup.toLocaleString("en-US")} of them indicator warmup) ·{" "}
-          {usd(s.invested)} contributed · {s.trades} trades
+          Simulated {formatCount(s.days)} days from {day(result.points[0].t)} · {formatCount(s.warmup)} candles skipped before
+          the window ({formatCount(s.indicatorWarmup)} of them indicator warmup) · {usd(s.invested)} contributed ·{" "}
+          {formatCount(s.trades)} {plural(s.trades, "trade")}
         </p>
         {shortWindow && (
           <p className="typo-label-02-medium mt-1 text-data-strong">
-            Short window: this strategy needs {s.indicatorWarmup.toLocaleString("en-US")} days of history before it can
-            trade, so only {s.days} are left to compare. Shorten the periods, or widen the window.
+            Short window: this strategy needs {formatCount(s.indicatorWarmup)} days of history before it can trade,
+            leaving only {formatCount(s.days)} to compare. Shorten the periods or choose a longer window, then run the
+            backtest again.
           </p>
         )}
       </div>
@@ -1135,14 +1144,14 @@ function MoneyFields({
             : mode === "now"
               ? `${usd(contributed)} in on day one, nothing after.`
               : mode === "weekly"
-                ? `${usd(dca)} a week for ${weeklyCount} weeks: ${usd(contributed)} in total.`
-                : `${usd(capital)} in on day one plus ${usd(dca)} a week for ${weeklyCount} weeks: ${usd(contributed)} in total.`}
+                ? `${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`
+                : `${usd(capital)} in on day one plus ${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`}
         </span>
       </p>
       {noisy ? (
         <p className="typo-label-02-medium mt-2 text-data-strong">
-          {usd(dca)} a week is under a tenth of the {usd(capital)} you start with: the weekly stream barely moves the
-          result. Raise it, or compare that lump as a single buy instead.
+          {usd(dca)} a week is under a tenth of the {usd(capital)} you start with, so the weekly buys barely move the
+          result. Raise the weekly buy, or choose Invest now to test the lump sum on its own.
         </p>
       ) : null}
     </div>
@@ -1281,14 +1290,14 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
   }, [pts])
   const labels = React.useMemo(
     () =>
-      pts.map((point) => new Date(point.t).toLocaleDateString("en-US", { month: "short", year: "2-digit" })),
+      pts.map((point) => new Date(point.t).toLocaleDateString(APP_LOCALE, { month: "short", year: "2-digit" })),
     [pts],
   )
   const rows: Array<[string, string, string]> = [
     ["Final equity", usd(s.finalStrat), usd(s.finalBase)],
     ["Sats stacked", sats(s.satsStrat), sats(s.satsBase)],
     ["Max drawdown", formatMdd(s.mddStrat), formatMdd(s.mddBase)],
-    ["Trades / fees", `${s.trades} · ${usd(s.fees)}`, "buy & hold"],
+    ["Trades / fees", `${formatCount(s.trades)} · ${usd(s.fees)}`, baselineName],
   ]
   return (
     <div className="mt-3 grid gap-3 lg:grid-cols-5">
@@ -1324,7 +1333,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
               size="text"
               variant="rounded"
               duration={200}
-              aria-label="Curves in"
+              aria-label="Show curves in"
               items={[
                 { value: "usd", label: "Dollars" },
                 { value: "sats", label: "Sats" },
@@ -1336,7 +1345,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
         </div>
         {peloton ? (
           <p className="typo-label-01-regular mt-1 text-fg-soft">
-            The band is the other three strategies, each at its defaults: what the same money did without this pick.
+            The band shows the other strategies, each at its defaults: what the same money did without this pick.
           </p>
         ) : null}
       </div>
@@ -1366,10 +1375,10 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
 
       <div className="rounded-3xl bg-surface-white p-5 lg:col-span-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="typo-label-02-medium text-fg-soft">Gap to {baselineName} · dollars</p>
+          <p className="typo-label-02-medium text-fg-soft">Gap to {baselineName}, dollars</p>
           <p className="typo-label-02-semibold tabular-nums text-fg-loud">{formatSignedUsd(gap)}</p>
         </div>
-        <GapCurves points={pts} labels={labels} />
+        <GapCurves points={pts} labels={labels} baselineName={baselineName} />
         <p className="typo-label-01-regular mt-2 text-fg-soft">
           {gap >= 0 ? "Above" : "Below"} zero the strategy is {gap >= 0 ? "ahead of" : "behind"} the baseline at the end
           of the window. The two curves hide their own margin; this is it.
@@ -1474,7 +1483,7 @@ function EquityCurves({ points, labels, peloton, unit }: {
 /** The gap itself, signed, on its own axis: green while the strategy is ahead.
  *  The hidden `Line` is what registers the series with the y-domain and the
  *  tooltip, since `ProfitLossLine` never drives either. */
-function GapCurves({ points, labels }: { points: BenchPoint[]; labels: string[] }) {
+function GapCurves({ points, labels, baselineName }: { points: BenchPoint[]; labels: string[]; baselineName: string }) {
   const data = React.useMemo(
     () => points.map((point) => ({ date: new Date(point.t), gap: point.stratEquity - point.baseEquity })),
     [points],
@@ -1482,9 +1491,9 @@ function GapCurves({ points, labels }: { points: BenchPoint[]; labels: string[] 
   const rows = React.useCallback(
     (point: Record<string, unknown>) => {
       const value = Number(point.gap)
-      return [{ color: profitLossColor(value), label: "Gap to DCA", value: formatSignedUsd(value) }]
+      return [{ color: profitLossColor(value), label: `Gap to ${baselineName}`, value: formatSignedUsd(value) }]
     },
-    [],
+    [baselineName],
   )
   return (
     <div className="mt-3 h-36" aria-hidden>
@@ -1522,7 +1531,7 @@ function GapSplit({ result }: { result: BenchResult }) {
   )
 
   if (!split) {
-    return <p className="typo-label-02-regular mt-3 text-fg-soft">No result to split on this window.</p>
+    return <p className="typo-label-02-regular mt-3 text-fg-soft">There is no equity result to split on this window.</p>
   }
 
   return (
@@ -1562,13 +1571,14 @@ function GapSplit({ result }: { result: BenchResult }) {
   )
 }
 
-function Lab({ result, grid, axes, best, metric, setMetric, params, setParam }: {
+function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params, setParam }: {
   result: NonNullable<ReturnType<typeof runBench>>
   grid: number[][]
   axes: { xs: number[]; ys: number[]; axName: string; ayName: string; axDisplay: string; ayDisplay: string }
   best: { v: number; x: number; y: number } | null
   metric: "sats" | "equity"
   setMetric: (m: "sats" | "equity") => void
+  baselineName: string
   params: ParamValues
   setParam: (name: string, v: number | string | boolean) => void
 }) {
@@ -1597,7 +1607,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, params, setParam }: 
         <div>
           <h2 className="typo-label-02-semibold text-fg-loud">Try neighbouring settings</h2>
           <p className="typo-label-01-regular mt-1 text-fg-soft">
-            Each cell re-runs the whole backtest on the same window. Tap one to load it.
+            Each cell re-runs the whole backtest on the same window. Click or tap a cell to load its settings.
           </p>
         </div>
         <Choice
@@ -1613,11 +1623,13 @@ function Lab({ result, grid, axes, best, metric, setMetric, params, setParam }: 
 
       {best && best.v > 0.05 ? (
         <p className="typo-label-02-medium mt-3 text-fg-normal">
-          Best here: {axes.axDisplay} {axes.xs[best.x]} · {axes.ayDisplay} {axes.ys[best.y]} →{" "}
+          Best here: {axes.axDisplay} {axes.xs[best.x]} · {axes.ayDisplay} {axes.ys[best.y]},{" "}
           <span className="text-positive-strong">{formatSignedPct(best.v, 1)}</span>
         </p>
       ) : best ? (
-        <p className="typo-label-02-medium mt-3 text-fg-normal">No setting beats the baseline on this window.</p>
+        <p className="typo-label-02-medium mt-3 text-fg-normal">
+          No setting beats the baseline on this window. Try a wider window or other periods.
+        </p>
       ) : null}
 
       <div className="mt-3 overflow-x-auto">
@@ -1625,7 +1637,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, params, setParam }: 
           <thead>
             <tr>
               <th className="typo-label-01-regular w-16 pr-1 text-right align-bottom font-normal text-fg-soft">
-                {axes.ayDisplay} ↓ / {axes.axDisplay} →
+                {axes.ayDisplay} (rows) / {axes.axDisplay} (columns)
               </th>
               {axes.xs.map((xv) => (
                 <th key={xv} className="typo-label-01-medium px-1 pb-1 text-center font-medium text-fg-soft tabular-nums">
@@ -1677,8 +1689,8 @@ function Lab({ result, grid, axes, best, metric, setMetric, params, setParam }: 
         </table>
       </div>
       <p className="typo-label-01-regular mt-2 text-fg-soft">
-        Green = the strategy beats {s.days.toLocaleString("en-US")}-day DCA{metric === "sats" ? " in sats" : " in dollars"}.
-        In-sample, not a prediction.
+        Green means the strategy beat {baselineName} over {formatCount(s.days)} days, measured in{" "}
+        {metric === "sats" ? "sats" : "dollars"}. In-sample result, not a prediction.
       </p>
 
       <Spread rows={spread} axDisplay={axes.axDisplay} ayDisplay={axes.ayDisplay} metric={metric} />
@@ -1751,7 +1763,7 @@ function Spread({ rows, axDisplay, ayDisplay, metric }: {
             </BarChart>
           </div>
           <p className="typo-label-01-regular mt-1 text-fg-soft">
-            Each box is the middle half of the six {axDisplay} runs for one {ayDisplay},{" "}
+            Each box is the middle half of the runs at one {ayDisplay}, across every {axDisplay},{" "}
             {metric === "sats" ? "in sats α" : "in equity α"}; the line across it is the median, the whiskers the rest. A
             box clear of zero is robust, a box straddling it is a coin toss.
           </p>

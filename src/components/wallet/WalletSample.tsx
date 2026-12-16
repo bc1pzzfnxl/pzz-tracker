@@ -13,6 +13,7 @@ import type { ActivityEntry } from "@/lib/btc/activity"
 import { computePnl, priceLookup, type Utxo } from "@/lib/btc/pnl"
 import { allocation, sumSources } from "@/lib/btc/portfolio"
 import { candlesFor } from "@/lib/present"
+import { APP_LOCALE } from "@/lib/locale"
 import type { VaultSource } from "@/lib/vault"
 import type { AddressStats } from "@/lib/mempool"
 
@@ -143,7 +144,7 @@ export function SampleSpotTile() {
       markers={[]}
       stats={[{ label: "Spot", value: price, change: 420, changeLabel: "24 h change", color: "var(--data)" }]}
       currency="USD"
-      locale="en-US"
+      locale={APP_LOCALE}
     />
   )
 }

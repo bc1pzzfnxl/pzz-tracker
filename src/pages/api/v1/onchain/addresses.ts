@@ -49,13 +49,13 @@ export const POST: APIRoute = async (ctx) => {
   try {
     body = await ctx.request.json()
   } catch {
-    return Response.json({ error: "invalid JSON body" }, { status: 400 })
+    return Response.json({ error: "Send a valid JSON body." }, { status: 400 })
   }
   const descriptors = Array.isArray((body as { descriptors?: unknown })?.descriptors)
     ? ((body as { descriptors: unknown[] }).descriptors as unknown[]).map((d) => String(d))
     : []
   if (descriptors.length === 0 || descriptors.length > 64) {
-    return Response.json({ error: "descriptors must be 1–64 strings" }, { status: 400 })
+    return Response.json({ error: "Send between 1 and 64 descriptors." }, { status: 400 })
   }
 
   const unique = [...new Set(descriptors.map((d) => d.trim()))]
@@ -89,7 +89,7 @@ export const POST: APIRoute = async (ctx) => {
           await Promise.all(Array.from({ length: Math.min(6, addresses.length) }, worker))
           return Response.json({ addresses: stats, rejected })
         } catch {
-          return Response.json({ error: "address stats unavailable upstream" }, { status: 502 })
+          return Response.json({ error: "Couldn't fetch balance stats right now. Try again in a moment." }, { status: 502 })
         }
       }
     },

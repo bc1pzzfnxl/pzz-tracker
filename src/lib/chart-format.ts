@@ -1,3 +1,5 @@
+import { APP_LOCALE } from "@/lib/locale"
+
 const cache = new Map<string, Intl.NumberFormat>()
 
 function formatter(locale: string, options: Intl.NumberFormatOptions) {
@@ -22,7 +24,7 @@ export type CurrencyFormatOptions = {
 }
 
 /** 320418.16 → "$320,418.16", -120.62 → "-$120.62". */
-export function formatCurrency(value: number, { locale = "en-US", currency = "USD", signDisplay = "auto", maximumFractionDigits, useGrouping }: CurrencyFormatOptions = {}) {
+export function formatCurrency(value: number, { locale = APP_LOCALE, currency = "USD", signDisplay = "auto", maximumFractionDigits, useGrouping }: CurrencyFormatOptions = {}) {
   return formatter(locale, {
     style: "currency",
     currency,
@@ -38,7 +40,7 @@ export type PercentFormatOptions = Omit<CurrencyFormatOptions, "currency" | "use
 }
 
 /** -1.16 → "-1.16%", 12 → "+12%" with signDisplay "always". The value is in percent, not a fraction. */
-export function formatPercent(value: number, { locale = "en-US", signDisplay = "auto", maximumFractionDigits = 2, minimumFractionDigits }: PercentFormatOptions = {}) {
+export function formatPercent(value: number, { locale = APP_LOCALE, signDisplay = "auto", maximumFractionDigits = 2, minimumFractionDigits }: PercentFormatOptions = {}) {
   return formatter(locale, {
     style: "percent",
     signDisplay,
@@ -57,7 +59,7 @@ export type NumberFormatOptions = {
 }
 
 /** Counts and plain amounts: 1234 → "1,234", 18_800_000 → "18.8M" with notation "compact". */
-export function formatNumber(value: number, { locale = "en-US", signDisplay = "auto", notation = "standard", maximumFractionDigits = notation === "compact" ? 1 : 0, minimumFractionDigits }: NumberFormatOptions = {}) {
+export function formatNumber(value: number, { locale = APP_LOCALE, signDisplay = "auto", notation = "standard", maximumFractionDigits = notation === "compact" ? 1 : 0, minimumFractionDigits }: NumberFormatOptions = {}) {
   return formatter(locale, {
     signDisplay,
     notation,
@@ -70,7 +72,7 @@ export function formatNumber(value: number, { locale = "en-US", signDisplay = "a
  * The currency symbol and the number apart, for totals that draw the symbol smaller ("$" + "320,418.16").
  * `symbolFirst` says which side the symbol goes on in this locale.
  */
-export function formatCurrencyParts(value: number, { locale = "en-US", currency = "USD", maximumFractionDigits }: Omit<CurrencyFormatOptions, "signDisplay" | "useGrouping"> = {}) {
+export function formatCurrencyParts(value: number, { locale = APP_LOCALE, currency = "USD", maximumFractionDigits }: Omit<CurrencyFormatOptions, "signDisplay" | "useGrouping"> = {}) {
   const parts = formatter(locale, {
     style: "currency",
     currency,
@@ -95,7 +97,7 @@ export type CompactCurrencyFormatOptions = Pick<CurrencyFormatOptions, "locale" 
 /** Axis amounts: 25000 → "$25K", 12500 → "$12.5K", 0 → "$0". */
 export function formatCompactCurrency(
   value: number,
-  { locale = "en-US", currency = "USD", signDisplay = "auto", maximumFractionDigits = 1, minimumFractionDigits }: CompactCurrencyFormatOptions = {},
+  { locale = APP_LOCALE, currency = "USD", signDisplay = "auto", maximumFractionDigits = 1, minimumFractionDigits }: CompactCurrencyFormatOptions = {},
 ) {
   return formatter(locale, {
     style: "currency",
@@ -130,7 +132,7 @@ const dateCache = new Map<string, Intl.DateTimeFormat>()
  * A calendar day ("2025-04-17") in the locale, with no time-zone shift: `{ month: "short" }` → "Apr",
  * `{ month: "long" }` → "April". Text that isn't a date comes back unchanged.
  */
-export function formatDay(date: string, options: Intl.DateTimeFormatOptions, locale = "en-US") {
+export function formatDay(date: string, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
   const key = `${locale}|${JSON.stringify(options)}`
   let format = dateCache.get(key)
   if (!format) {
@@ -144,7 +146,7 @@ export function formatDay(date: string, options: Intl.DateTimeFormatOptions, loc
 const timeCache = new Map<string, Intl.DateTimeFormat>()
 
 /** A time (ms) in the locale, read in UTC so the server and the browser print the same: `{ hour: "numeric" }` → "6 PM". */
-export function formatTime(time: number, options: Intl.DateTimeFormatOptions, locale = "en-US") {
+export function formatTime(time: number, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
   const key = `${locale}|${JSON.stringify(options)}`
   let format = timeCache.get(key)
   if (!format) {

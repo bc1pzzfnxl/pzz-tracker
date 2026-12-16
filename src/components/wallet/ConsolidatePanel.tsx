@@ -4,13 +4,14 @@ import * as React from "react"
 import { consolidationPlan } from "@/lib/btc/consolidate"
 import type { ScriptStandard } from "@/lib/btc/descriptor"
 import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { formatCount, plural } from "@/lib/locale"
 import { addressesOf } from "@/lib/vault"
 import { Modal } from "./Modal"
 import { usePrice } from "./Tiles"
 import { useWallet } from "./WalletProvider"
 
 /**
- * The consolidation simulator: what sweeping every confirmed coin into fewer
+ * The consolidation simulator: what consolidating every confirmed coin into fewer
  * outputs costs right now. Watch-only means simulation only — nothing is built
  * or broadcast; the plan is copied to the signing wallet by hand.
  */
@@ -55,7 +56,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
 
   const copy = async () => {
     if (!plan || rate == null) return
-    const text = `Consolidate ${plan.inputs} coins into ${plan.outputs} output(s) at ${rate} sat/vB: ~${plan.vsize} vB, fee ${plan.feeSats} sats, net ${plan.netSats} sats.`
+    const text = `Consolidate ${formatCount(plan.inputs)} coins into ${formatCount(plan.outputs)} ${plural(plan.outputs, "output")} at ${rate} sat/vB: ~${formatCount(plan.vsize)} vB, fee ${formatCount(plan.feeSats)} sats, net ${formatCount(plan.netSats)} sats.`
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
@@ -71,7 +72,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
       labelledBy="consolidate-title"
       className="max-w-xl"
       title="Consolidation simulator"
-      description={`${confirmed.length} confirmed coin${confirmed.length === 1 ? "" : "s"} · simulation only, nothing is broadcast`}
+      description={`${formatCount(confirmed.length)} confirmed ${plural(confirmed.length, "coin")} · simulation only, nothing is broadcast`}
     >
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Fee rate">
         {tiers.map((option) => (
@@ -96,7 +97,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
           min="0"
           step="any"
           value={custom}
-          placeholder="Custom sat/vB"
+          placeholder="e.g. 12"
           aria-label="Custom fee rate in sat per vB"
           onChange={(event) => {
             setCustom(event.target.value)
@@ -120,7 +121,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
           onChange={(event) => setOutputs(Math.min(10, Math.max(1, Math.floor(Number(event.target.value) || 1))))}
           className="typo-label-02-medium h-9 w-20 rounded-xl border border-border-soft bg-surface-soft px-3 text-center tabular-nums text-fg-loud outline-none pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
         />
-        <p className="typo-label-01-regular text-fg-soft">fewer outputs, cheaper sweep</p>
+        <p className="typo-label-01-regular text-fg-soft">Fewer outputs make the consolidation cheaper.</p>
       </div>
 
       {plan ? (
@@ -131,24 +132,27 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
           <PlanStat
             label="Cost"
             value={`${plan.costPct < 0.01 && plan.costPct > 0 ? "<0.01" : plan.costPct.toFixed(2)}%`}
-            hint={plan.costPct < 0.5 ? "cheap — sweep now" : plan.costPct < 2 ? "fair — or wait" : "steep — wait for low fees"}
+            hint={plan.costPct < 0.5 ? "Cheap: good time to consolidate" : plan.costPct < 2 ? "Fair: consider waiting for lower fees" : "Steep: wait for lower fees"}
             tone={plan.costPct < 0.5 ? "in" : plan.costPct < 2 ? undefined : "out"}
           />
         </div>
       ) : (
         <p className="typo-label-02-regular mb-4 text-fg-soft">
-          {confirmed.length === 0 ? "No confirmed coins to sweep." : "Pick a fee rate to price the sweep."}
+          {confirmed.length === 0
+            ? "No confirmed coins to consolidate. Wait for a pending transaction to confirm, then try again."
+            : "Pick a fee rate to price the consolidation."}
         </p>
       )}
 
       {plan?.dusty && (
         <p className="typo-label-01-regular mt-3 rounded-xl bg-danger-soft px-3 py-2 text-danger-strong">
-          The consolidated output would be dust (under 546 sats) — sweeping destroys value.
+          The consolidated output would be dust (under 546 sats), which destroys value. Lower the fee rate or wait for
+          cheaper blocks before consolidating.
         </p>
       )}
       <p className="typo-description-01-medium mt-3 text-fg-soft">
-        Sweeping links these coins on-chain: anyone watching will know one wallet controls them all. Only consolidate what
-        you're comfortable linking — and never paste a seed here, this stays a simulation.
+        Consolidating links these coins on-chain: anyone watching will know one wallet controls them all. Only
+        consolidate coins you are comfortable linking. This is a simulation, so never paste a seed here.
       </p>
 
       {plan && (
@@ -157,7 +161,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
           onClick={() => void copy()}
           className="typo-label-02-medium mt-4 inline-flex h-9 select-none items-center rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <span aria-live="polite">{copied ? "Copied" : "Copy plan"}</span>
+          <span aria-live="polite">{copied ? "Copied" : "Copy consolidation plan"}</span>
         </button>
       )}
     </Modal>

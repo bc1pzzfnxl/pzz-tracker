@@ -10,7 +10,7 @@ import * as React from "react"
 const BLOCK = { "skullet-block": "" } as const
 
 const PROFILES = [
-  { tag: "Trend", name: "Dual MA Crossover", meta: "ends in cash · 10 trades", alpha: "+81.4%" },
+  { tag: "Trend", name: "Dual MA Crossover", meta: "Ends in cash · 10 trades", alpha: "+81.4%" },
   { tag: "Reversion", name: "RSI Dip Accumulator", meta: "104 trades", alpha: "+18.6%" },
   { tag: "Momentum", name: "MACD Momentum Trend", meta: "33 trades", alpha: "+49.9%" },
   { tag: "Valuation", name: "200W SMA Valuation", meta: "104 trades", alpha: "+11.2%" },
@@ -23,7 +23,7 @@ export function BenchSample() {
         <aside className="rounded-3xl bg-surface-white p-5 lg:sticky lg:top-4">
           <h2 className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Profiles</h2>
           <p className="typo-label-02-regular mt-2 leading-6 text-fg-soft">
-            Pick one to compare against the baseline. Every number on the right answers this choice.
+            Select a profile to compare against the baseline. Every figure on the right reflects this choice.
           </p>
           <div className="mt-4 flex flex-col gap-1.5" aria-hidden>
             {PROFILES.map((profile) => (
@@ -48,14 +48,15 @@ export function BenchSample() {
             <span {...BLOCK} className="size-11 shrink-0 rounded-2xl" />
             <p className="typo-heading-01-semibold mt-4 text-fg-loud">Pick a profile</p>
             <p className="typo-description-02-medium mx-auto mt-2 max-w-md leading-relaxed text-fg-normal">
-              The money question comes next, then the result. Nothing to skip: each answer fills this pane.
+              Choose a money plan and a window, then run the backtest. Each answer fills this pane.
             </p>
           </div>
         </div>
       </div>
 
       <p className="typo-label-01-regular mt-8 text-center leading-5 text-fg-soft">
-        Backtest, not advice · zero look-ahead (signals fill at next open) · fees + slippage included · optimizer is in-sample
+        Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and the
+        optimizer is in-sample.
       </p>
     </>
   )

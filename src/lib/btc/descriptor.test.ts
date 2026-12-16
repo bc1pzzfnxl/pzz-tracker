@@ -34,7 +34,7 @@ describe("validateDescriptor", () => {
 
   test("refuses multisig and taproot trees by name", () => {
     const multisig = validateDescriptor(`wsh(sortedmulti(2,${XPUB}/0/*,${XPUB}/1/*))`)
-    expect(multisig.kind === "error" && multisig.reason).toContain("multisig")
+    expect(multisig.kind === "error" && multisig.reason).toMatch(/multisig/i)
     const tree = validateDescriptor(`tr(${XPUB}/0/*,{pk(${XPUB}/1/*)})`)
     expect(tree.kind === "error" && tree.reason).toContain("script trees")
   })

@@ -38,9 +38,9 @@ Samples are fixed-data renders of the real tiles, not hand-drawn copies:
 
 Each feed has its own wrapper. The first paint skeleton covers the whole grid
 until balances are ready; after that a secondary feed (activity, coins, fees)
-shows a skeleton only while it is still empty, then reveals. A failed feed keeps
-its existing unavailable state and Retry button, and a ready wallet with no
-coins or no transactions keeps its empty copy. In [[src/components/bench/BenchPage.tsx#BenchBody]]
+shows a skeleton only while it is still empty, then reveals. A failed feed shows
+an error explaining what could not load and a `Retry loading` button, and a ready
+wallet with no coins or no transactions keeps its empty copy with a next step. In [[src/components/bench/BenchPage.tsx#BenchBody]]
 the whole Workbench is skeletonised until the candle feed settles; its inline
 status line shows a shimmer bar instead of `loading market data…`.
 

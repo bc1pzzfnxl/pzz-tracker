@@ -280,8 +280,8 @@ export const STRATEGIES: StrategyDesc[] = [
     build: (p) => {
       const fast = Math.round(num(p, "fast", 21))
       const slow = Math.round(num(p, "slow", 55))
-      if (!(fast >= 2 && slow >= 3)) throw new Error("MA periods must be at least 2 and 3.")
-      if (fast >= slow) throw new Error(`need fast (${fast}) < slow (${slow})`)
+      if (!(fast >= 2 && slow >= 3)) throw new Error("Fast MA must be at least 2 and slow MA at least 3.")
+      if (fast >= slow) throw new Error(`Fast MA (${fast}) must be shorter than slow MA (${slow}).`)
       return new MaCross(str(p, "matype", "EMA") === "SMA" ? "SMA" : "EMA", fast, slow, bool(p, "exitToFiat", true))
     },
   },
@@ -317,9 +317,11 @@ export const STRATEGIES: StrategyDesc[] = [
       // whose RSI is all NaN, so it silently ran with 0 trades and 0 sats.
       if (!(period >= 2 && period <= 100)) throw new Error("RSI period must be between 2 and 100.")
       if (!(oversold >= 5 && oversold < overbought && overbought <= 95)) {
-        throw new Error("Oversold must stay below Take Profit RSI.")
+        throw new Error("Oversold must be below Take Profit RSI, with Oversold at least 5 and Take Profit RSI at most 95.")
       }
-      if (!(baseBuy > 0) || !(dipBuy > 0) || takeProfit < 0) throw new Error("Buy weights must be positive.")
+      if (!(baseBuy > 0) || !(dipBuy > 0) || takeProfit < 0) {
+        throw new Error("Base buy and dip buy must be above 0, and take profit cannot be negative.")
+      }
       return new RsiDca(period, oversold, overbought, clamp(baseBuy), clamp(dipBuy), clamp(takeProfit))
     },
   },
@@ -346,8 +348,10 @@ export const STRATEGIES: StrategyDesc[] = [
       const fast = Math.round(num(p, "fast", 12))
       const slow = Math.round(num(p, "slow", 26))
       const signal = Math.round(num(p, "signal", 9))
-      if (!(fast >= 2 && slow >= 5 && signal >= 2)) throw new Error("MACD periods must be at least 2/5/2.")
-      if (fast >= slow) throw new Error(`need fast (${fast}) < slow (${slow})`)
+      if (!(fast >= 2 && slow >= 5 && signal >= 2)) {
+        throw new Error("MACD fast must be at least 2, slow at least 5, and signal at least 2.")
+      }
+      if (fast >= slow) throw new Error(`MACD fast (${fast}) must be shorter than slow (${slow}).`)
       return new MacdTrend(fast, slow, signal, bool(p, "zeroLine", true))
     },
   },
@@ -382,7 +386,7 @@ export const STRATEGIES: StrategyDesc[] = [
 
 export function describeStrategy(id: string): StrategyDesc {
   const d = STRATEGIES.find((s) => s.id === id)
-  if (!d) throw new Error(`unknown strategy ${id}`)
+  if (!d) throw new Error(`Unknown strategy: ${id}.`)
   return d
 }
 

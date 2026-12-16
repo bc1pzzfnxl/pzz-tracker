@@ -45,12 +45,12 @@ function keyVersion(raw: string): { version: string } | { error: string } {
   try {
     payload = base58check(sha256).decode(raw)
   } catch {
-    return { error: "not a valid base58check key" }
+    return { error: "This key is not a valid base58check key." }
   }
-  if (payload.length !== 78) return { error: "not an extended key" }
+  if (payload.length !== 78) return { error: "This is not an extended key." }
   const version = bytesToHex(payload.slice(0, 4))
-  if (PRIVATE_VERSIONS[version]) return { error: "never paste a private key — use its xpub instead" }
-  if (TESTNET_VERSIONS[version]) return { error: "testnet keys are out of scope for v1 (mainnet only)" }
+  if (PRIVATE_VERSIONS[version]) return { error: "Never paste a private key. Use its xpub instead." }
+  if (TESTNET_VERSIONS[version]) return { error: "Testnet keys are not supported. Paste a mainnet key instead." }
   return { version }
 }
 
@@ -89,13 +89,13 @@ function bech32Script(address: string): ScriptStandard | "error" {
 
 export function validateDescriptor(raw: string): Descriptor {
   const value = raw.trim()
-  if (!value) return { kind: "error", reason: "empty descriptor" }
+  if (!value) return { kind: "error", reason: "Paste an address, an extended pubkey or a descriptor." }
   if (value.includes("(")) return parseOutputDescriptor(value)
 
   const lower = value.toLowerCase()
   if (lower.startsWith("bc1")) {
     const script = bech32Script(value)
-    if (script === "error") return { kind: "error", reason: "bad bech32 checksum" }
+    if (script === "error") return { kind: "error", reason: "This address checksum does not match. Check for a typo or a missing character." }
     return { kind: "address", address: lower, script }
   }
 
@@ -103,27 +103,27 @@ export function validateDescriptor(raw: string): Descriptor {
     // A WIF private key is base58 and 51–52 characters: refuse it by name before
     // the address length branch can swallow it.
     if (/^[5KLc9][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(value)) {
-      return { kind: "error", reason: "never paste a private key — use an address or xpub" }
+      return { kind: "error", reason: "Never paste a private key. Use its address or xpub instead." }
     }
     // A 78-byte extended key is ~111 characters; addresses are 26–35.
     if (value.length >= 100) {
       const version = keyVersion(value)
       if ("error" in version) return { kind: "error", reason: version.error }
       const known = KEY_VERSIONS.find((k) => k.version === version.version)
-      if (!known) return { kind: "error", reason: "unsupported extended key version" }
+      if (!known) return { kind: "error", reason: "Only mainnet xpub, ypub and zpub keys are supported." }
       return { kind: "extkey", extkey: value, key: known.key }
     }
     const script = base58Script(value)
-    if (script === "error") return { kind: "error", reason: "bad base58 address checksum" }
+    if (script === "error") return { kind: "error", reason: "This address checksum does not match. Check for a typo or a missing character." }
     return { kind: "address", address: value, script }
   }
 
   // WIF private keys are base58 too but shorter than 26 in no valid case; the
   // explicit warning below catches the common K…/L…/5… paste.
   if (/^[5KLc9][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(value)) {
-    return { kind: "error", reason: "never paste a private key — use an address or xpub" }
+    return { kind: "error", reason: "Never paste a private key. Use its address or xpub instead." }
   }
-  return { kind: "error", reason: "not an address or an extended pubkey" }
+  return { kind: "error", reason: "That is not a Bitcoin address or an extended pubkey. Check the value and try again." }
 }
 
 /** The key inside a wrapper: its origin `[fingerprint/84'/0'/0']` stripped and its
@@ -151,7 +151,7 @@ function parseOutputDescriptor(raw: string): Descriptor {
   if (multisig.some((prefix) => lower.startsWith(prefix))) {
     return {
       kind: "error",
-      reason: "multisig / wsh descriptors are not supported yet — paste a single-sig descriptor (wpkh, sh(wpkh), pkh, tr) or its addresses",
+      reason: "Multisig and wsh descriptors are not supported yet. Paste a single-sig descriptor (wpkh, sh(wpkh), pkh, tr) or its addresses instead.",
     }
   }
 
@@ -170,22 +170,22 @@ function parseOutputDescriptor(raw: string): Descriptor {
     standard = "p2tr"
     inner = body.slice(3, -1)
     if (inner.includes(",")) {
-      return { kind: "error", reason: "taproot script trees are not supported — use the key-path descriptor tr(xpub…/0/*)" }
+      return { kind: "error", reason: "Taproot script trees are not supported. Use the key-path descriptor tr(xpub…/0/*)." }
     }
   } else if (lower.startsWith("addr(") && body.endsWith(")")) {
     const parsed = validateDescriptor(body.slice(5, -1).trim())
-    return parsed.kind === "address" ? parsed : { kind: "error", reason: "addr() needs a valid mainnet address" }
+    return parsed.kind === "address" ? parsed : { kind: "error", reason: "addr() needs a valid mainnet address. Check the address inside addr()." }
   } else {
-    return { kind: "error", reason: "unrecognised output descriptor — expected wpkh(…), sh(wpkh(…)), pkh(…) or tr(…)" }
+    return { kind: "error", reason: "Unrecognised descriptor. Use wpkh(…), sh(wpkh(…)), pkh(…) or tr(…)." }
   }
 
   const { extkey, suffix } = unwrapKey(inner)
   if (!suffix || !/^[01]\/\*$/.test(suffix)) {
-    return { kind: "error", reason: "account descriptors must end in /0/* or /1/*" }
+    return { kind: "error", reason: "Account descriptors must end in /0/* or /1/*." }
   }
   const version = keyVersion(extkey)
   if ("error" in version) return { kind: "error", reason: version.error }
   const known = KEY_VERSIONS.find((k) => k.version === version.version)
-  if (!known) return { kind: "error", reason: "unsupported extended key version" }
+  if (!known) return { kind: "error", reason: "Only mainnet xpub, ypub and zpub keys are supported." }
   return { kind: "descriptor", extkey, key: known.key, standard }
 }

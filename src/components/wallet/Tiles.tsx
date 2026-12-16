@@ -9,6 +9,7 @@ import { fetchCandles } from "@/lib/api"
 import { bucketUtxos, expensiveCount } from "@/lib/btc/consolidate"
 import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
 import type { Candle } from "@/lib/candles"
+import { APP_LOCALE, formatCount, formatList, plural } from "@/lib/locale"
 import { candlesFor, heroRanges, netFlow, pnlSeries, spotMarkers, timeLabel, type PortfolioRange } from "@/lib/present"
 import { shortLabel } from "@/lib/vault"
 import { AllocationBreakdown, type AllocationClass } from "./charts/allocation-breakdown"
@@ -96,7 +97,7 @@ export function HeroTile() {
       onRangeChange={setRange}
       ranges={ranges}
       currency={currency}
-      locale="en-US"
+      locale={APP_LOCALE}
     />
   )
 }
@@ -150,17 +151,17 @@ export function SpotTile() {
       return (
         <ChartCard className="h-full items-center justify-center gap-2 text-center">
           <p className="typo-heading-03-semibold text-fg-loud">Bitcoin</p>
-          <p className="typo-label-02-regular max-w-52 text-fg-soft">Spot price unavailable.</p>
+          <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load the BTC price. Retry to fetch a fresh quote.</p>
           <button
             type="button"
             onClick={() => refresh()}
             className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Retry
+            Retry loading
           </button>
         </ChartCard>
       )
-    return <EmptyTile label="Bitcoin" hint="Spot price unavailable." />
+    return <EmptyTile label="Bitcoin" hint="Loading the BTC price…" />
   }
 
   return (
@@ -183,7 +184,7 @@ export function SpotTile() {
         },
       ]}
       currency={currency}
-      locale="en-US"
+      locale={APP_LOCALE}
     />
   )
 }
@@ -198,7 +199,11 @@ export function PnlTile() {
     return (
       <EmptyTile
         label="Unrealized PnL"
-        hint={utxoStatus === "failed" ? "Coins feed unavailable." : "This wallet holds no confirmed coins."}
+        hint={
+          utxoStatus === "failed"
+            ? "Couldn't load your coins. Retry from the Coins tile to see PnL."
+            : "No confirmed coins yet. PnL shows once a tracked source receives BTC."
+        }
       />
     )
   return (
@@ -214,7 +219,7 @@ export function PnlTile() {
       ]}
       data={data}
       currency={currency}
-      locale="en-US"
+      locale={APP_LOCALE}
     />
   )
 }
@@ -242,17 +247,17 @@ export function AllocationTile() {
       return (
         <ChartCard className="h-full items-center justify-center gap-2 text-center">
           <p className="typo-heading-03-semibold text-fg-loud">Allocation</p>
-          <p className="typo-label-02-regular max-w-52 text-fg-soft">Balance feed unavailable.</p>
+          <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load balances. Retry to fetch them.</p>
           <button
             type="button"
             onClick={() => refresh()}
             className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Retry
+            Retry loading
           </button>
         </ChartCard>
       )
-    return <EmptyTile label="Allocation" hint="No tracked balance yet." />
+    return <EmptyTile label="Allocation" hint="No tracked balance yet. Add a source in Sources to see its share here." />
   }
   return (
     <AllocationBreakdown
@@ -261,7 +266,7 @@ export function AllocationTile() {
       description="Share of the portfolio per source"
       classes={classes}
       currency={currency}
-      locale="en-US"
+      locale={APP_LOCALE}
     />
   )
 }
@@ -278,27 +283,30 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
         <div className="min-w-0">
           <h2 className="typo-heading-01-semibold text-fg-loud">Activity</h2>
           <p className="typo-label-01-regular mt-1.5 text-fg-soft">
-            Newest first, pending on top{truncated ? ` · ${feedCoverage.used}/${feedCoverage.total} addresses` : ""}
+            Newest first, pending on top
+            {truncated
+              ? ` · partial feed: ${formatCount(feedCoverage.used)} of ${formatCount(feedCoverage.total)} addresses`
+              : ""}
           </p>
         </div>
         <span className="typo-label-01-medium shrink-0 rounded-full bg-surface-soft px-2.5 py-1 tabular-nums text-fg-normal">
-          {activity.length} txs
+          {formatCount(activity.length)} {plural(activity.length, "tx", "txs")}
         </span>
       </div>
       {activityStatus === "failed" && rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-          <p className="typo-label-02-regular text-fg-soft">Activity feed unavailable.</p>
+          <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load activity. Retry to fetch transactions.</p>
           <button
             type="button"
             onClick={() => refresh()}
             className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Retry
+            Retry loading
           </button>
         </div>
       ) : rows.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
-          No transactions yet.
+          No transactions yet. Activity shows once a tracked source sends or receives BTC.
         </p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col">
@@ -325,7 +333,7 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
                     {entry.direction === "in" ? "Received" : "Sent"}
                     {entry.pending && (
                       <span className="typo-label-01-medium rounded-full bg-data-tint px-2 py-0.5 text-data-strong">
-                        pending
+                        Pending
                       </span>
                     )}
                   </p>
@@ -375,27 +383,30 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
         <div className="min-w-0">
           <h2 className="typo-heading-01-semibold text-fg-loud">Coins</h2>
           <p className="typo-label-01-regular mt-1.5 text-fg-soft">
-            Confirmed UTXOs, oldest first{truncated ? ` · ${feedCoverage.used}/${feedCoverage.total} addresses` : ""}
+            Confirmed UTXOs, oldest first
+            {truncated
+              ? ` · partial feed: ${formatCount(feedCoverage.used)} of ${formatCount(feedCoverage.total)} addresses`
+              : ""}
           </p>
         </div>
         <span className="typo-label-01-medium shrink-0 rounded-full bg-surface-soft px-2.5 py-1 tabular-nums text-fg-normal">
-          {pnl.rows.length} coins
+          {formatCount(pnl.rows.length)} {plural(pnl.rows.length, "coin")}
         </span>
       </div>
       {utxoStatus === "failed" && rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-          <p className="typo-label-02-regular text-fg-soft">Coins feed unavailable.</p>
+          <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load coins. Retry to fetch UTXOs.</p>
           <button
             type="button"
             onClick={() => refresh()}
             className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Retry
+            Retry loading
           </button>
         </div>
       ) : rows.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
-          No confirmed coins.
+          No confirmed coins yet. Coins show once a transaction confirms.
         </p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col">
@@ -413,7 +424,7 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
                   </p>
                   <p className="typo-label-01-regular mt-1 truncate text-fg-soft">
                     {row.firstSeen
-                      ? new Date(row.firstSeen * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                      ? new Date(row.firstSeen * 1000).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
                       : "First seen unknown"}
                   </p>
                 </div>
@@ -425,12 +436,16 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
       )}
       {pending.length > 0 && (
         <p className="typo-label-01-regular rounded-xl bg-data-soft px-3 py-2 text-data-strong">
-          {pending.length} pending coin{pending.length > 1 ? "s" : ""} · {formatSats(pending.reduce((sum, utxo) => sum + utxo.value, 0))} sats (
-          {formatFiat(satsToFiat(pending.reduce((sum, utxo) => sum + utxo.value, 0), price), currency)}) — kept out of the cost basis.
+          {formatCount(pending.length)} {plural(pending.length, "pending coin")} ·{" "}
+          {formatSats(pending.reduce((sum, utxo) => sum + utxo.value, 0))} sats (
+          {formatFiat(satsToFiat(pending.reduce((sum, utxo) => sum + utxo.value, 0), price), currency)}), kept out of
+          the cost basis.
         </p>
       )}
       {pnl.rows.length > rows.length && (
-        <p className="typo-label-01-regular text-fg-soft">+ {pnl.rows.length - rows.length} more confirmed coins</p>
+        <p className="typo-label-01-regular text-fg-soft">
+          + {formatCount(pnl.rows.length - rows.length)} more confirmed {plural(pnl.rows.length - rows.length, "coin")}
+        </p>
       )}
       {pnl.rows.length > 0 && (
         <div className="rounded-2xl bg-surface-soft p-3">
@@ -438,7 +453,7 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
             <p className="typo-label-01-medium text-fg-soft">Coin sizes</p>
             {expensive > 0 && fees?.fastest != null && (
               <p className="typo-label-01-regular text-right text-fg-soft">
-                {expensive} cost{expensive === 1 ? "s" : ""} &gt;half to move now
+                {formatCount(expensive)} {plural(expensive, "coin costs", "coins cost")} over half its value to move now
               </p>
             )}
           </div>
@@ -461,14 +476,19 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
             ))}
           </div>
           <span className="sr-only">
-            {buckets.map((bucket) => `${bucket.count} coins under ${bucket.label} sats`).join(", ")}
+            {formatList(
+              buckets.map(
+                (bucket) =>
+                  `${formatCount(bucket.count)} ${plural(bucket.count, "coin")} under ${bucket.label} sats`,
+              ),
+            )}
           </span>
           <button
             type="button"
             onClick={() => setSimulating(true)}
             className="typo-label-02-medium mt-3 inline-flex h-9 select-none items-center rounded-full border border-border-soft bg-surface-white px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Simulate consolidation →
+            Simulate a consolidation
           </button>
         </div>
       )}
@@ -491,28 +511,31 @@ export function FlowsTile() {
   const flow = React.useMemo(() => netFlow(activity, price), [activity, price])
 
   const description = React.useMemo(() => {
-    if (activityStatus === "failed" && activity.length === 0) return "Activity feed unavailable · retry from the Activity tile"
-    if (activity.length === 0) return "No activity loaded · check sources"
+    if (activityStatus === "failed" && activity.length === 0) {
+      return "Couldn't load activity. Retry from the Activity tile."
+    }
+    if (activity.length === 0) return "No activity loaded. Add a source in Sources to see its flows."
     const cutoff = Date.now() - 365 * DAY
     if (!activity.some((entry) => entry.timeMs >= cutoff)) {
-      return `No activity in the last year · last ${timeLabel(activity[0].timeMs)}`
+      return `No activity in the last year. Last was ${timeLabel(activity[0].timeMs)}.`
     }
     if (flow.sats === 0) return "In and out cancel out over the last year"
-    return "Net sats in and out · last year, at today's rate"
+    return "Net sats in and out over the last year, at today's rate"
   }, [activity, activityStatus, flow.sats])
+  const hasFlow = activity.length > 0
 
   return (
     <FlowsArea
       className="h-full"
       title="Flows"
       description={description}
-      totalLabel="Net flow · 1 y"
-      total={flow.total}
+      totalLabel="Net flow, 1 year"
+      total={hasFlow ? flow.total : undefined}
       changeLabel="Today"
-      change={flow.latest}
+      change={hasFlow ? flow.latest : undefined}
       data={flow.points}
       currency={currency}
-      locale="en-US"
+      locale={APP_LOCALE}
     />
   )
 }
@@ -534,8 +557,9 @@ export function FeesTile() {
         <div className="col-span-2 lg:col-span-1 lg:pr-5">
           <h2 className="typo-heading-01-semibold text-fg-loud">Network</h2>
           <p className="typo-label-01-regular mt-1.5 text-fg-soft">
-            sat/vB · live mempool{fees?.mempoolCount != null ? ` · ${formatSats(fees.mempoolCount)} queued` : ""}
-            {feesStatus === "failed" && fees == null ? " · unavailable" : ""}
+            {feesStatus === "failed" && fees == null
+              ? "Couldn't load live fee estimates."
+              : `Live mempool fee rate in sat/vB${fees?.mempoolCount != null ? ` · ${formatSats(fees.mempoolCount)} queued` : ""}`}
           </p>
           {feesStatus === "failed" && fees == null && (
             <button
@@ -543,7 +567,7 @@ export function FeesTile() {
               onClick={() => refresh()}
               className="typo-label-01-medium mt-2 h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
             >
-              Retry
+              Retry loading
             </button>
           )}
         </div>
@@ -567,7 +591,7 @@ export function FeesTile() {
   )
 }
 
-export function EmptyTile({ label, hint = "Track an address or an xpub to fill this tile." }: { label: string; hint?: string }) {
+export function EmptyTile({ label, hint = "Add a source in Sources to fill this tile." }: { label: string; hint?: string }) {
   return (
     <ChartCard className="h-full min-h-56 items-center justify-center gap-2 text-center">
       <p className="typo-heading-03-semibold text-fg-loud">{label}</p>

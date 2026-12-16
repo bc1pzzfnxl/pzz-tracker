@@ -29,7 +29,7 @@ export const GET: APIRoute = async (ctx) => {
   }
   const currency = currencyParam as SpotCurrency
   const granularity = Number(url.searchParams.get("granularity") ?? 86400)
-  if (!GRANULARITIES.has(granularity)) return Response.json({ error: "unsupported granularity" }, { status: 400 })
+  if (!GRANULARITIES.has(granularity)) return Response.json({ error: "Choose one of the supported granularities." }, { status: 400 })
   const limit = Math.min(300, Math.max(1, Number(url.searchParams.get("limit") ?? 300) || 300))
 
   return withEdgeCache(
@@ -64,7 +64,7 @@ export const GET: APIRoute = async (ctx) => {
         if (candles.length === 0) throw new Error("empty candles")
         return Response.json({ currency, granularity, candles })
       } catch {
-        return Response.json({ error: "candles unavailable upstream" }, { status: 502 })
+        return Response.json({ error: "Couldn't fetch price candles right now. Try again in a moment." }, { status: 502 })
       }
     },
     600,

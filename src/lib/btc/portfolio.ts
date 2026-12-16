@@ -3,6 +3,7 @@
 
 import type { AddressStats, Spot, SpotCurrency } from "@/lib/mempool"
 import { addressBalance } from "@/lib/mempool"
+import { APP_LOCALE } from "@/lib/locale"
 
 export const SATS_PER_BTC = 100_000_000
 
@@ -63,7 +64,7 @@ export function allocation(totals: PortfolioTotals): AllocationRow[] {
   }))
 }
 
-export function formatFiat(value: number, currency: SpotCurrency, locale = "en-US"): string {
+export function formatFiat(value: number, currency: SpotCurrency, locale = APP_LOCALE): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
@@ -71,10 +72,10 @@ export function formatFiat(value: number, currency: SpotCurrency, locale = "en-U
   }).format(value)
 }
 
-export function formatBtc(sats: number, locale = "en-US"): string {
+export function formatBtc(sats: number, locale = APP_LOCALE): string {
   return new Intl.NumberFormat(locale, { minimumFractionDigits: 8, maximumFractionDigits: 8 }).format(btcFromSats(sats))
 }
 
-export function formatSats(sats: number, locale = "en-US"): string {
+export function formatSats(sats: number, locale = APP_LOCALE): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(sats)
 }

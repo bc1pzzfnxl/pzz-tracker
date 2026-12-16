@@ -19,6 +19,7 @@ import { formatCompactCurrency, formatCurrency } from "@/lib/chart-format"
 import { cn } from "@/lib/utils"
 import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, TileHeading } from "./parts"
+import { APP_LOCALE } from "@/lib/locale"
 
 type HeroBarsProps = Omit<React.ComponentProps<"div">, "children"> & {
   title?: string
@@ -43,7 +44,7 @@ function HeroBars({
   defaultRange,
   onRangeChange,
   currency,
-  locale = "en-US",
+  locale = APP_LOCALE,
   className,
   ...props
 }: HeroBarsProps) {

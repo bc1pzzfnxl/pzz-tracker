@@ -8,6 +8,7 @@ import * as React from "react"
 
 import { formatCurrency, formatPercent } from "@/lib/chart-format"
 import { cn } from "@/lib/utils"
+import { APP_LOCALE } from "@/lib/locale"
 
 type TileHeadingProps = {
   title: string
@@ -54,7 +55,7 @@ type ChangeNoteProps = {
  * The signed change under a total: the amount, its percentage when there is
  * one, and the span it covers. Green up, red down, never `-0`.
  */
-function ChangeNote({ amount, percent, label, currency, locale = "en-US", className }: ChangeNoteProps) {
+function ChangeNote({ amount, percent, label, currency, locale = APP_LOCALE, className }: ChangeNoteProps) {
   const value = amount ?? percent
   if (value == null) return null
   const up = value > 0
