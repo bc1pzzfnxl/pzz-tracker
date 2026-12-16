@@ -1,8 +1,10 @@
 "use client"
 
 import * as React from "react"
+import { Loading } from "@/components/ui/loading"
 import { SPOT_CURRENCIES } from "@/lib/mempool"
-import { useWallet, WalletProvider } from "./WalletProvider"
+import { useWallet } from "./WalletProvider"
+import { SampleSpotTile, SampleWallet } from "./WalletSample"
 import { SourcePanel } from "./SourcePanel"
 import { TxPanel } from "./TxPanel"
 import {
@@ -54,10 +56,18 @@ export function WalletTitle() {
   return <h1 className="sr-only">pzz-tracker</h1>
 }
 
+/** Samples only measure the hidden skeleton; their controls do nothing. */
+const noop = () => {}
+
 /**
  * The wallet body (tile grid, footer, panels). Always mounted by the
  * shell and toggled with `hidden`, so switching tabs never loses its state.
  * Must render under WalletProvider.
+ *
+ * Every tile is wrapped in a measured skeleton: while the wallet or one of its
+ * feeds is loading, the tile's own layout is rendered from the sample data in
+ * WalletSample and drawn as a skeleton, so the grid never collapses to a
+ * loading message and nothing shifts when the numbers arrive.
  */
 export function WalletScope({
   sourcesOpen,
@@ -70,9 +80,14 @@ export function WalletScope({
   onCloseSources: () => void
   onNavigate: (page: "wallet" | "bench") => void
 }) {
-  const { vault, status, refresh } = useWallet()
+  const { vault, status, refresh, pnl, utxos, activity, fees, feesStatus, activityStatus, utxoStatus, spot } = useWallet()
   const [txid, setTxid] = React.useState<string | null>(null)
   const empty = vault.sources.length === 0
+  const boot = status !== "ready"
+  const activityLoading = boot || (activityStatus === "loading" && activity.length === 0)
+  const utxoLoading = boot || (utxoStatus === "loading" && utxos.length === 0)
+  const pnlLoading = boot || (utxoStatus === "loading" && pnl.rows.length === 0)
+  const feesLoading = feesStatus === "loading" && fees == null && status !== "error"
 
   return (
     <>
@@ -84,52 +99,83 @@ export function WalletScope({
             <EmptyHero onSources={onSources} />
           </div>
           <div className="md:col-span-2 xl:col-span-4">
-            <SpotTile />
+            <Loading fill loading={!spot && status !== "error"} label="Loading spot price" sample={<SampleSpotTile />}>
+              <SpotTile />
+            </Loading>
           </div>
           <div className="md:col-span-2 xl:col-span-12">
-            <FeesTile />
+            <Loading loading={feesLoading} label="Loading network fees" sample={<SampleWallet><FeesTile /></SampleWallet>}>
+              <FeesTile />
+            </Loading>
           </div>
         </div>
-      ) : status !== "ready" ? (
+      ) : status === "error" ? (
         <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-3xl bg-surface-white">
-          <p className="typo-label-02-medium text-fg-soft">
-            {status === "error" ? "Feeds unavailable." : "Loading your wallet…"}
-          </p>
-          {status === "error" && (
-            <button
-              type="button"
-              onClick={() => refresh()}
-              className="typo-label-02-medium h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              Retry
-            </button>
-          )}
+          <p className="typo-label-02-medium text-fg-soft">Feeds unavailable.</p>
+          <button
+            type="button"
+            onClick={() => refresh()}
+            className="typo-label-02-medium h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Retry
+          </button>
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12 xl:gap-4">
           <div className="md:col-span-2 xl:col-span-8">
-            <HeroTile />
+            <Loading fill loading={boot} label="Loading portfolio value" sample={<SampleWallet><HeroTile /></SampleWallet>}>
+              <HeroTile />
+            </Loading>
           </div>
           <div className="xl:col-span-4">
-            <ActivityTile onOpenTx={setTxid} />
+            <Loading
+              fill
+              loading={activityLoading}
+              label="Loading activity"
+              sample={<SampleWallet><ActivityTile onOpenTx={noop} /></SampleWallet>}
+            >
+              <ActivityTile onOpenTx={setTxid} />
+            </Loading>
           </div>
           <div className="xl:col-span-7">
-            <PnlTile />
+            <Loading
+              fill
+              loading={pnlLoading}
+              label="Loading unrealized PnL"
+              sample={<SampleWallet><PnlTile /></SampleWallet>}
+            >
+              <PnlTile />
+            </Loading>
           </div>
           <div className="md:col-span-2 xl:col-span-5">
-            <UtxoTile onOpenTx={setTxid} />
+            <Loading
+              fill
+              loading={utxoLoading}
+              label="Loading coins"
+              sample={<SampleWallet><UtxoTile onOpenTx={noop} /></SampleWallet>}
+            >
+              <UtxoTile onOpenTx={setTxid} />
+            </Loading>
           </div>
           <div className="xl:col-span-7">
-            <SpotTile />
+            <Loading fill loading={boot} label="Loading Bitcoin spot chart" sample={<SampleSpotTile />}>
+              <SpotTile />
+            </Loading>
           </div>
           <div className="xl:col-span-5">
-            <AllocationTile />
+            <Loading fill loading={boot} label="Loading allocation" sample={<SampleWallet><AllocationTile /></SampleWallet>}>
+              <AllocationTile />
+            </Loading>
           </div>
           <div className="md:col-span-2 xl:col-span-12">
-            <FlowsTile />
+            <Loading fill loading={activityLoading} label="Loading net flows" sample={<SampleWallet><FlowsTile /></SampleWallet>}>
+              <FlowsTile />
+            </Loading>
           </div>
           <div className="md:col-span-2 xl:col-span-12">
-            <FeesTile />
+            <Loading fill loading={feesLoading} label="Loading network fees" sample={<SampleWallet><FeesTile /></SampleWallet>}>
+              <FeesTile />
+            </Loading>
           </div>
         </div>
       )}
@@ -191,7 +237,7 @@ function EmptyHero({ onSources }: { onSources: () => void }) {
         <button
           type="button"
           onClick={onSources}
-          className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-positive px-5 text-positive-on outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-accent px-5 text-accent-on outline-none transition-[transform,background-color] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
           Add a wallet
         </button>

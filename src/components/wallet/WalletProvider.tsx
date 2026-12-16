@@ -105,7 +105,8 @@ export type WalletApi = {
   refresh: () => void
 }
 
-const WalletContext = React.createContext<WalletApi | null>(null)
+/** Exported so a loading sample can render the real tiles against fixed data. */
+export const WalletContext = React.createContext<WalletApi | null>(null)
 
 export function useWallet(): WalletApi {
   const ctx = React.useContext(WalletContext)

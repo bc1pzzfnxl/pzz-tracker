@@ -1,5 +1,9 @@
 # 0006: Three accents, one cool neutral
 
+> Amended by [0011](0011-vivid-bench-palette.md): the accent and status ramps
+> are now vivid, built in OKLCH, and shared globally; the hue meanings and the
+> neutral ramp below still hold.
+
 ## Context
 
 The palette had five accent hues — orange, green, purple, blue, yellow — plus a

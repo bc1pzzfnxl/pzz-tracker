@@ -3,7 +3,7 @@
 // Vendored from Panelo UI (templates/panelo-admin/src/components/ui/slider.tsx), MIT.
 // Adaptations: cn from @/lib/utils, an `aria-label` prop forwarded to the thumb
 // (the bench labels every slider), surface tokens mapped to this project's
-// (track bg-surface-subdued, fill bg-positive, thumb ring-focus), and the
+// (track bg-surface-subdued, fill bg-accent, thumb ring-focus), and the
 // template's `data-horizontal:` classes made explicit — this SDK version sets
 // `data-orientation`, not `data-horizontal`, so those utilities never applied
 // and the track collapsed to zero size. Horizontal only, our only use.
@@ -50,7 +50,7 @@ function Slider({
             the range moves to an inner box of the same size. */}
         <SliderTrack data-slot="slider-track" className="relative h-1.5 w-full grow rounded-full bg-surface-subdued">
           <div className="absolute inset-0 overflow-hidden rounded-full">
-            <SliderIndicator className="absolute h-full bg-positive select-none" render={<div data-slot="slider-range" />} />
+            <SliderIndicator className="absolute h-full bg-accent select-none" render={<div data-slot="slider-range" />} />
           </div>
           {Array.from({ length: _values.length }, (_, index) => (
             <SliderThumb

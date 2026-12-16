@@ -17,6 +17,7 @@ import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import type { PortfolioRange } from "@/lib/present"
 import { formatCompactCurrency, formatCurrency } from "@/lib/chart-format"
 import { cn } from "@/lib/utils"
+import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, TileHeading } from "./parts"
 
 type HeroBarsProps = Omit<React.ComponentProps<"div">, "children"> & {
@@ -47,6 +48,7 @@ function HeroBars({
   ...props
 }: HeroBarsProps) {
   const [range, setRange] = React.useState(rangeProp ?? defaultRange ?? ranges[0]?.value ?? "")
+  const sample = useSampleMode()
   React.useEffect(() => {
     if (rangeProp !== undefined) setRange(rangeProp)
   }, [rangeProp])
@@ -92,7 +94,7 @@ function HeroBars({
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1" aria-hidden>
+      <div className="min-h-0 flex-1" aria-hidden {...(sample ? SKULLET_BLOCK : {})}>
         {data.length === 0 ? (
           <p className="typo-label-02-regular flex h-full items-center justify-center text-center text-fg-soft">
             No closes for this range yet.

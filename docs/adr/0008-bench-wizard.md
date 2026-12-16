@@ -1,5 +1,9 @@
 # 0008: The benchmark reads as three steps, not one screen
 
+> Superseded by the **Workbench** layout: the stepper and `useStepFlow` are gone,
+> profiles stay visible on the left and the right pane moves through empty →
+> Money → Results. See `lat.md/bench.md` and ADR 0011.
+>
 > Amended by [0010](0010-cards-and-money.md): the Trades step no longer exists —
 > its parameters moved onto the back of each strategy card — so the wizard is
 > Strategy → Money → Results. The motion and reachability rules below are

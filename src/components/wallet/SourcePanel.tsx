@@ -102,7 +102,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
           <button
             type="submit"
             disabled={busy}
-            className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-positive px-4 text-positive-on outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus"
+            className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-accent px-4 text-accent-on outline-none transition-[transform,background-color,opacity] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus"
           >
             {busy ? "Adding…" : "Add wallet"}
           </button>

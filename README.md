@@ -93,6 +93,7 @@ their chart tile and the list or strip beside them stretches to match.
 - **Astro 7** with `@astrojs/cloudflare` (SSR on Workers) and **React 19** islands
 - **Tailwind v4** + [Bklit UI](https://bklit.com/docs/components) charts (d3 +
   Motion, installed through the shadcn registry, see below)
+- **skullet** for measured loading skeletons, drawn in the semantic palette
 - **Allo** variable typeface ([`allo-font`](https://allo.joshpuckett.me), OFL-1.1)
   for all text, with system rounded fallbacks
 - **Cloudflare CLI (`cf`) 1.1** for build and deploy; local dev runs in workerd
@@ -131,6 +132,19 @@ behind it — a warm **sunset** (violet, rose, horizon) when dark comes on, a
 the page lands on the new colours in one frame instead of smearing; reduced
 motion gets the instant flip. It is the only sweep in the app - navigation and
 the pane switch do not get one ([ADR 0007](docs/adr/0007-theme-sweep.md)).
+
+## Loading
+
+The page is a `client:only="react"` island, so the HTML ships a static
+`#boot-skeleton` of the header and tile grid; `AppShell` removes it on mount and
+skullet's measured skeletons take over. Each tile wraps its real content in
+`Loading` ([[src/components/ui/loading.tsx]]): while data is absent, skullet
+draws a shimmer in the shape of a fixed-data sample of that tile, then reveals
+the content in the same box. Colours come from `--skullet-base` /
+`--skullet-highlight` in `src/styles/global.css` (both appearances), shapes are
+not persisted across visits, failed feeds keep their Retry states, and reduced
+motion holds the bars still. See [ADR 0012](docs/adr/0012-skeleton-loading.md)
+and `lat.md/loading.md`.
 
 ## Local development
 
@@ -220,7 +234,7 @@ src/lib/present.ts  chart-shaped data (hero bars, candles, PnL and flow series, 
 src/components/AppShell.tsx  the page shell: header, panes, URL sync (ADR 0003)
 src/components/wallet/  wallet pane, provider, sources panel, tx drawer, tiles
 src/components/wallet/charts/  the tile wrappers (hero, PnL, flows, candles, allocation) + shared chrome
-src/components/bench/   benchmark pane: four-step wizard, duel hero, ledger, lab, pill sparklines
+src/components/bench/   benchmark workbench: profile list, money pane, results, lab
 src/components/charts/  Bklit primitives, from the registry; the app's own rug/mark children live beside the tiles
 src/pages/api/v1/   Worker proxy routes
 public/             brand assets: the pzz badge mark (header, favicon, og)

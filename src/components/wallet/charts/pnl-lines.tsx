@@ -16,6 +16,7 @@ import { ChartCard } from "@/components/ui/chart-card"
 import { formatCompactCurrency, formatCurrency, formatDay } from "@/lib/chart-format"
 import type { PnlPoint } from "@/lib/present"
 import { cn } from "@/lib/utils"
+import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, PlotLegend, TileHeading } from "./parts"
 
 /** One line: the key it reads in each point's `values`, its name, its colour. */
@@ -87,7 +88,7 @@ function PnlLines({
         </div>
       </div>
 
-      <div className="min-h-[196px] flex-1" aria-hidden>
+      <div className="min-h-[196px] flex-1" aria-hidden {...(useSampleMode() ? SKULLET_BLOCK : {})}>
         <LineChart data={points} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 14, right: 8, bottom: 38, left: 46 }} animationDuration={600}>
           <Grid horizontal />
           {series.map((line) => (

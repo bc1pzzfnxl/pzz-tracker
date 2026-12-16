@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Loading } from "@/components/ui/loading"
 import { fetchTx, type TxResponse } from "@/lib/api"
 import { summarizeTx, type TxParty } from "@/lib/btc/tx"
 import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
@@ -101,32 +102,32 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
         </div>
       )}
 
-      {!data && !error && <p className="typo-label-02-regular mb-4 text-fg-soft">Loading the transaction…</p>}
+      <Loading loading={!data && !error} label="Loading the transaction" sample={<TxSample />}>
+        {summary && (
+          <>
+            <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Fee" value={summary.feeSats != null ? `${formatSats(summary.feeSats)} sats` : "—"} hint={summary.satPerVb != null ? `${summary.satPerVb.toFixed(1)} sat/vB` : undefined} />
+              <Stat label="Size" value={`${formatSats(summary.vsize)} vB`} />
+              <Stat
+                label="Block time"
+                value={summary.timeMs != null ? new Date(summary.timeMs).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "in mempool"}
+                hint={summary.timeMs != null ? new Date(summary.timeMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : undefined}
+              />
+              <Stat
+                label="Net to you"
+                value={`${summary.netSats > 0 ? "+" : summary.netSats < 0 ? "−" : ""}${formatSats(Math.abs(summary.netSats))} sats`}
+                hint={formatFiat(satsToFiat(Math.abs(summary.netSats), price), currency)}
+                tone={summary.netSats > 0 ? "in" : summary.netSats < 0 ? "out" : undefined}
+              />
+            </div>
 
-      {summary && (
-        <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Fee" value={summary.feeSats != null ? `${formatSats(summary.feeSats)} sats` : "—"} hint={summary.satPerVb != null ? `${summary.satPerVb.toFixed(1)} sat/vB` : undefined} />
-            <Stat label="Size" value={`${formatSats(summary.vsize)} vB`} />
-            <Stat
-              label="Block time"
-              value={summary.timeMs != null ? new Date(summary.timeMs).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "in mempool"}
-              hint={summary.timeMs != null ? new Date(summary.timeMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : undefined}
-            />
-            <Stat
-              label="Net to you"
-              value={`${summary.netSats > 0 ? "+" : summary.netSats < 0 ? "−" : ""}${formatSats(Math.abs(summary.netSats))} sats`}
-              hint={formatFiat(satsToFiat(Math.abs(summary.netSats), price), currency)}
-              tone={summary.netSats > 0 ? "in" : summary.netSats < 0 ? "out" : undefined}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <PartyList title={`Inputs · ${summary.inputs.length}`} parties={summary.inputs} price={price} currency={currency} />
-            <PartyList title={`Outputs · ${summary.outputs.length}`} parties={summary.outputs} price={price} currency={currency} />
-          </div>
-        </>
-      )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PartyList title={`Inputs · ${summary.inputs.length}`} parties={summary.inputs} price={price} currency={currency} />
+              <PartyList title={`Outputs · ${summary.outputs.length}`} parties={summary.outputs} price={price} currency={currency} />
+            </div>
+          </>
+        )}
+      </Loading>
 
       <a
         href={`https://mempool.space/tx/${txid}`}
@@ -138,6 +139,42 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
         View on mempool.space ↗
       </a>
     </Modal>
+  )
+}
+
+/** Measured sample for the summary while the transaction is in flight. */
+function TxSample() {
+  return (
+    <>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {["Fee", "Size", "Block time", "Net to you"].map((label) => (
+          <div key={label} className="rounded-2xl border border-border-soft p-3">
+            <p className="typo-label-01-medium text-fg-soft">{label}</p>
+            <p className="typo-label-02-semibold mt-1 tabular-nums text-fg-loud">0,000,000 sats</p>
+            <p className="typo-label-01-regular mt-0.5 tabular-nums text-fg-soft">0.0 sat/vB</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {["Inputs · 2", "Outputs · 2"].map((title) => (
+          <div key={title}>
+            <h3 className="typo-label-02-semibold mb-2 text-fg-loud">{title}</h3>
+            <ul className="flex flex-col gap-2">
+              {[0, 1].map((row) => (
+                <li key={row} className="rounded-2xl border border-border-soft p-3">
+                  <p className="typo-label-01-regular break-all font-mono text-fg-normal">
+                    bc1q0000000000000000000000000000000000000000
+                  </p>
+                  <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">
+                    0.00000000 <span className="typo-label-01-regular text-fg-soft">sats</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </>
   )
 }
 

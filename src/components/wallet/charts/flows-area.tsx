@@ -16,6 +16,7 @@ import { ChartCard } from "@/components/ui/chart-card"
 import { formatCompactCurrency, formatCurrency, formatDay } from "@/lib/chart-format"
 import type { FlowPoint } from "@/lib/present"
 import { cn } from "@/lib/utils"
+import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, TileHeading } from "./parts"
 
 type FlowsAreaProps = Omit<React.ComponentProps<"div">, "children"> & {
@@ -76,7 +77,7 @@ function FlowsArea({
         </div>
       </div>
 
-      <div className="min-h-[168px] flex-1" aria-hidden>
+      <div className="min-h-[168px] flex-1" aria-hidden {...(useSampleMode() ? SKULLET_BLOCK : {})}>
         <AreaChart
           data={points}
           aspectRatio="auto"

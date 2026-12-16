@@ -75,7 +75,8 @@ Une des trois teintes qui portent du sens : bleu (marque, action, focus), vert
 (positif, accumulation), ambre (données secondaires, PnL). Chacune fournit cinq
 rôles - teinte de cellule, lavis, remplissage, texte, encre sur le remplissage -
 que les composants lisent au lieu d'un nom de teinte. Le rouge est un statut,
-pas un accent.
+pas un accent. Les quatre rampes sont vives (OKLCH) et partagées par tout
+l'écran. Une action pleine utilise le bleu accent ; le vert reste un résultat.
 _Éviter_ : brand color, primary (ambigu), highlight.
 
 **Theme** :
@@ -95,25 +96,51 @@ Sous reduced-motion, le thème change instantanément et aucune bande n'est
 dessinée.
 _Éviter_ : page transition, wipe, reveal.
 
-**Step** :
-Une des trois questions du Benchmark - Strategy, Money, Results - affichée seule
-dans sa carte. Le stepper dit où l'on est et permet d'y revenir sans condition ;
-le résultat est la destination du parcours, pas un aperçu permanent des réglages.
-_Éviter_ : tab, écran, wizard (c'est le parcours entier, pas l'étape).
+**Workbench** :
+La mise en page du Benchmark : la liste des profils reste à gauche, la question
+en cours remplit le panneau de droite. Trois panneaux s'y succèdent - vide,
+Money, Results - sans stepper ; choisir un profil ouvre Money, lancer le
+backtest ouvre Results, et changer d'avis ramène au panneau précédent.
+_Éviter_ : wizard, stepper, onglets.
 
 **Profile Row** :
-La ligne dépliable d'une stratégie façon database view : fermée, elle dit ce
-qu'elle est (tag, règle, alpha, nombre de trades) ; dépliée, elle montre sa
-courbe, comment elle trade et porte ses vrais réglages, plus `Choose`. Plusieurs
-lignes peuvent être ouvertes à la fois ; déplier c'est inspecter, `Choose` c'est
-décider.
+Une ligne de la liste des profils du Workbench : tag, nom, méta (trades, `ends
+in cash`), pastille d'alpha signée et flèche. La ligne choisie prend
+`bg-accent-tint` et une coche accent ; ses paramètres se règlent dans le
+panneau Money, sous `Profile parameters`. Les autres profils restent à leurs
+valeurs par défaut.
 _Éviter_ : strategy pill, flip tile, preset, card.
+
+**Profile parameters** :
+Les vrais contrôles du profil choisi (sliders pour les nombres, segmented
+controls pour les booléens et énumérations), rendus dans le panneau Money. Les
+régler met à jour l'alpha de la liste et le résultat immédiatement.
+_Éviter_ : settings, tuning panel, draft.
 
 **Money mode** :
 La seule question du modèle monétaire - Invest now, Invest weekly, Both. La
 baseline en découle (`LUMP_SUM` pour un achat unique, `PURE_DCA` dès qu'il y a des
 dépôts hebdomadaires), donc il n'y a plus de « DCA style » séparé.
 _Éviter_ : lump sum toggle, contribution type.
+
+**Skeleton** :
+L'état de chargement mesuré d'un bloc de contenu : skullet rend un échantillon
+invisible, mesure sa géométrie et dessine des barres à cette place ; les données
+arrivées, le vrai contenu se révèle dans la même boîte. Un Skeleton par tuile ou
+par panneau, libellé pour les lecteurs d'écran et `aria-hidden` pour les barres.
+_Éviter_ : spinner, placeholder, texte « Loading… ».
+
+**Sample** :
+Le rendu d'un composant réel sur des données fixes (WalletSample, BenchSample,
+TxSample) qui sert uniquement à mesurer un Skeleton. Un Sample ne fait aucun
+appel réseau ; les graphes y marquent leur zone de tracé avec `skullet-block`.
+_Éviter_ : mock, fixture, dummy data.
+
+**Boot Skeleton** :
+Le squelette HTML statique de `index.astro`, servi avant l'hydratation de l'îlot
+`client:only` et retiré par AppShell au montage. Même grille et mêmes tokens que
+les Skeleton mesurés, shimmer CSS seul, arrêté sous reduced-motion.
+_Éviter_ : splash screen, initial loader, SSR shell.
 
 **Chart Chrome** :
 Tout ce qu'une Tile possède autour de son Plot : titre, chiffre-clé et sa variation

@@ -8,17 +8,27 @@ only moment the app plays a colour sweep.
 Two tiers: primitives name a value and are never used; semantics name a job and
 are the only thing a component reads.
 
-Primitives carry 14 steps per hue (`--blue-600`, `--neutral-975`), semantics
-carry the roles (`--surface-page`, `--accent`, `--positive-tint`,
-`--border-control`, `--focus`). The dark table re-points roles only, so a
-component never learns which appearance is on. Both live in
-`[[src/styles/global.css]]`; the palette itself is
-[[docs/adr/0006-three-accents.md]].
+Primitives hold only the steps a role consumes (`--blue-600`, `--neutral-975`);
+semantics carry the roles (`--surface-page`, `--accent`, `--positive-tint`,
+`--border-control`, `--focus`), each pointing at a primitive. The dark table
+re-points roles only, so a component never learns which appearance is on. Both
+live in `[[src/styles/global.css]]`; the palette itself is
+[[docs/adr/0006-three-accents.md]], with the vivid ramp values in
+[[docs/adr/0011-vivid-bench-palette.md]].
 
 The inline script in the document head sets the class before first paint, so the
 app never flashes light on a dark screen.
 [[src/lib/theme.ts#applyTheme]] owns the class, the `color-scheme` property, the
 `theme-color` meta and the stored key.
+
+### The vivid accent ramps
+
+Four vivid ramps run across the whole app: blue interactive, green positive,
+amber secondary data, red status.
+
+Each keeps one OKLCH hue and only the steps a role consumes. The slider fill
+reads `--accent`, not `--positive`. See
+[[docs/adr/0011-vivid-bench-palette.md]].
 
 ### The flip is transition-free
 

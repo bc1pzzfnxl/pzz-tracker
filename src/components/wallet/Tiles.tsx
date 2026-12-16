@@ -44,7 +44,7 @@ const CANDLE_SPECS: Array<{ value: string; granularity: number; limit: number; w
   { value: "1Y", granularity: 86400, limit: 300, windowMs: 365 * DAY },
 ]
 
-function BitcoinMark({ className = "" }: { className?: string }) {
+export function BitcoinMark({ className = "" }: { className?: string }) {
   return (
     <span aria-hidden className={`flex size-6 items-center justify-center rounded-full bg-[#f9aa4b] text-[13px] font-bold text-white ${className}`}>
       ₿
@@ -160,7 +160,7 @@ export function SpotTile() {
           </button>
         </ChartCard>
       )
-    return <EmptyTile label="Bitcoin" hint="Loading spot price…" />
+    return <EmptyTile label="Bitcoin" hint="Spot price unavailable." />
   }
 
   return (
@@ -189,12 +189,18 @@ export function SpotTile() {
 }
 
 export function PnlTile() {
-  const { totals, pnl, currency, history, activity } = useWallet()
+  const { totals, pnl, currency, history, activity, utxoStatus } = useWallet()
   const data = React.useMemo(
     () => pnlSeries(history, totals.confirmedSats, pnl.costBasisFiat, 365, activity),
     [history, totals.confirmedSats, pnl.costBasisFiat, activity],
   )
-  if (pnl.rows.length === 0) return <EmptyTile label="Unrealized PnL" hint="Confirmed coins are still loading, or the address holds none." />
+  if (pnl.rows.length === 0)
+    return (
+      <EmptyTile
+        label="Unrealized PnL"
+        hint={utxoStatus === "failed" ? "Coins feed unavailable." : "This wallet holds no confirmed coins."}
+      />
+    )
   return (
     <PnlLines
       title="Unrealized PnL"
@@ -246,7 +252,7 @@ export function AllocationTile() {
           </button>
         </ChartCard>
       )
-    return <EmptyTile label="Allocation" hint={status === "loading" ? "Loading balances…" : undefined} />
+    return <EmptyTile label="Allocation" hint="No tracked balance yet." />
   }
   return (
     <AllocationBreakdown
@@ -292,7 +298,7 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
         </div>
       ) : rows.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
-          {activityStatus === "loading" ? "Loading activity…" : "No transactions yet."}
+          No transactions yet.
         </p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col">
@@ -389,7 +395,7 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
         </div>
       ) : rows.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
-          {utxoStatus === "loading" ? "Loading coins…" : "No confirmed coins."}
+          No confirmed coins.
         </p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col">
@@ -486,7 +492,7 @@ export function FlowsTile() {
 
   const description = React.useMemo(() => {
     if (activityStatus === "failed" && activity.length === 0) return "Activity feed unavailable · retry from the Activity tile"
-    if (activity.length === 0) return activityStatus === "loading" ? "Loading activity…" : "No activity loaded · check sources"
+    if (activity.length === 0) return "No activity loaded · check sources"
     const cutoff = Date.now() - 365 * DAY
     if (!activity.some((entry) => entry.timeMs >= cutoff)) {
       return `No activity in the last year · last ${timeLabel(activity[0].timeMs)}`

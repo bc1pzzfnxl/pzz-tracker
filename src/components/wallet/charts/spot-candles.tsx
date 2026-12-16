@@ -22,6 +22,7 @@ import type { Candle } from "@/lib/candles"
 import { formatCompactCurrency, formatCurrency, formatDay, formatTime } from "@/lib/chart-format"
 import type { SpotMarker } from "@/lib/present"
 import { cn } from "@/lib/utils"
+import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
 import { ChangeNote, TileHeading } from "./parts"
 
 /** A transaction pinned to the candle that contains it. */
@@ -181,7 +182,7 @@ function SpotCandles({
         </div>
       ) : null}
 
-      <div className="min-h-[188px] flex-1" aria-hidden>
+      <div className="min-h-[188px] flex-1" aria-hidden {...(useSampleMode() ? SKULLET_BLOCK : {})}>
         {data.length === 0 ? (
           <p className="typo-label-02-regular flex h-full items-center justify-center text-center text-fg-soft">
             No candles for this period.

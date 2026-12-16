@@ -5,8 +5,9 @@ A watch-only Bitcoin wallet tracker and a strategy backtester, in one page shell
 This directory defines the high-level concepts, business logic, and architecture of this project using markdown. It is managed by [lat.md](https://www.npmjs.com/package/lat.md) - a tool that anchors source code to these definitions. Install the `lat` command with `npm i -g lat.md` and run `lat --help`.
 
 - [[charts]] - how every plot is drawn and which part of it the app owns.
-- [[bench]] - the three-step benchmark setup, its expandable strategy rows and its money model.
-- [[theme]] - the two-tier token table, the transition-free flip and the sweep.
+- [[bench]] - the benchmark workbench, its profile list and its money model.
+- [[loading]] - static boot skeleton, measured skeletons, and the `client:only` shell choice.
+- [[theme]] - the two-tier token table, the vivid bench scope, the transition-free flip and the sweep.
 
 ## Deployment
 

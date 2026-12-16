@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import { GlimmProvider } from "glimm/react"
+import { forgetShapes } from "skullet"
+import { SkulletProvider } from "skullet/react"
 import { BenchBody } from "./bench/BenchPage"
 import { SiteHeader } from "./SiteHeader"
 import { prefetchBenchCandles } from "@/lib/bench/cache"
@@ -62,6 +64,17 @@ export function AppShell() {
   const [benchSeen, setBenchSeen] = React.useState(false)
   const [sourcesOpen, setSourcesOpen] = React.useState(false)
 
+  // Drop the static pre-hydration skeleton now that React owns the page, and
+  // keep skullet's shape memory in-session only: the wallet promises nothing
+  // persists beyond the vault itself, so clear stored shapes on entry and exit.
+  React.useEffect(() => {
+    document.getElementById("boot-skeleton")?.remove()
+    forgetShapes()
+    const clear = () => forgetShapes()
+    window.addEventListener("pagehide", clear)
+    return () => window.removeEventListener("pagehide", clear)
+  }, [])
+
   const openSources = React.useCallback(() => setSourcesOpen(true), [])
   const closeSources = React.useCallback(() => setSourcesOpen(false), [])
 
@@ -113,8 +126,9 @@ export function AppShell() {
   }, [])
 
   return (
-    <GlimmProvider sweepMs={750}>
-      <WalletProvider>
+    <SkulletProvider reveal="smart">
+      <GlimmProvider sweepMs={750}>
+        <WalletProvider>
         <div className="min-h-dvh bg-surface-page p-3 sm:p-4 xl:p-6">
           <a
             href={page === "wallet" ? "#wallet-grid" : "#bench-content"}
@@ -138,7 +152,8 @@ export function AppShell() {
             {benchSeen && <BenchPane visible={page === "bench"} />}
           </div>
         </div>
-      </WalletProvider>
-    </GlimmProvider>
+        </WalletProvider>
+      </GlimmProvider>
+    </SkulletProvider>
   )
 }
