@@ -20,7 +20,10 @@ import {
 
 /** Page action cluster for the global header: currency + Sources. */
 export function WalletActions({ onSources }: { onSources: () => void }) {
-  const { currency, pickCurrency } = useWallet()
+  const {
+    currency,
+    actions: { pickCurrency },
+  } = useWallet()
   return (
     <>
       <label className="sr-only" htmlFor="currency">
@@ -80,7 +83,12 @@ export function WalletScope({
   onCloseSources: () => void
   onNavigate: (page: "wallet" | "bench") => void
 }) {
-  const { vault, status, refresh, pnl, utxos, activity, fees, feesStatus, activityStatus, utxoStatus, spot } = useWallet()
+  const {
+    vault,
+    portfolio: { pnl },
+    feeds: { status, utxos, activity, fees, feesStatus, activityStatus, utxoStatus, spot },
+    actions: { refresh },
+  } = useWallet()
   const [txid, setTxid] = React.useState<string | null>(null)
   const empty = vault.sources.length === 0
   const boot = status !== "ready"

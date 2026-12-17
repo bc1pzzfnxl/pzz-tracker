@@ -5,12 +5,11 @@
 
 import * as React from "react"
 import { ChartCard } from "@/components/ui/chart-card"
-import { fetchCandles } from "@/lib/api"
 import { bucketUtxos, expensiveCount } from "@/lib/btc/consolidate"
 import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
-import type { Candle } from "@/lib/candles"
 import { formatDate, formatNumber, formatSats } from "@/lib/chart-format"
 import { APP_LOCALE, formatCount, formatList, plural } from "@/lib/locale"
+import { SPOT_CANDLE_SPECS } from "@/lib/wallet/feeds"
 import {
   allocationClasses,
   candlesFor,
@@ -37,14 +36,6 @@ const DAY = 86_400_000
 const MARKER_LIMIT = 4
 /** A p2wpkh transfer weighs about 140 vB; used for the fee strip's typical cost. */
 const TYPICAL_TX_VB = 140
-/** Spot periods → Coinbase granularity (s) + candle count. 1Y is capped at 300
-    daily candles by Coinbase, so it reads as ~10 months of real OHLC. */
-const CANDLE_SPECS: Array<{ value: string; granularity: number; limit: number; windowMs: number }> = [
-  { value: "1D", granularity: 3600, limit: 24, windowMs: DAY },
-  { value: "1W", granularity: 21600, limit: 28, windowMs: 7 * DAY },
-  { value: "1M", granularity: 86400, limit: 30, windowMs: 30 * DAY },
-  { value: "1Y", granularity: 86400, limit: 300, windowMs: 365 * DAY },
-]
 
 export function BitcoinMark({ className = "" }: { className?: string }) {
   return (
@@ -55,13 +46,20 @@ export function BitcoinMark({ className = "" }: { className?: string }) {
 }
 
 export function usePrice() {
-  const { spot, currency, history } = useWallet()
+  const {
+    currency,
+    feeds: { spot, history },
+  } = useWallet()
   const move = React.useMemo(() => priceMove(spot, currency, history), [spot, currency, history])
   return { ...move, currency }
 }
 
 export function HeroTile() {
-  const { totals, currency, history } = useWallet()
+  const {
+    portfolio: { totals },
+    currency,
+    feeds: { history },
+  } = useWallet()
   const { price, previous } = usePrice()
   const sats = totals.confirmedSats
   const value = satsToFiat(sats, price)
@@ -91,39 +89,27 @@ export function HeroTile() {
 }
 
 export function SpotTile() {
-  const { currency, history, spot, status, refresh, activity } = useWallet()
+  const {
+    currency,
+    feeds: { history, spot, status, activity, spotCandles },
+    actions: { refresh },
+  } = useWallet()
   const { price, previous } = usePrice()
-  const [real, setReal] = React.useState<Record<string, Candle[]>>({})
   const [period, setPeriod] = React.useState("1M")
 
-  // Real OHLC per period; the body-only candlesFor() is the fallback when the
-  // candle feed is down, so the tile never draws invented wicks.
-  React.useEffect(() => {
-    const controller = new AbortController()
-    void Promise.all(
-      CANDLE_SPECS.map((spec) =>
-        fetchCandles(currency, spec.granularity, spec.limit, controller.signal)
-          .then((res) => [spec.value, res.candles] as const)
-          .catch(() => null),
-      ),
-    ).then((entries) => {
-      const next: Record<string, Candle[]> = {}
-      for (const entry of entries) if (entry) next[entry[0]] = entry[1]
-      setReal(next)
-    })
-    return () => controller.abort()
-  }, [currency])
-
+  // Real OHLC per period comes from the provider; the body-only candlesFor()
+  // is the fallback when the candle feed is down, so the tile never draws
+  // invented wicks.
   const periods: SpotPeriod[] = React.useMemo(() => {
     const close = price
-    return CANDLE_SPECS.map((spec) => ({
+    return SPOT_CANDLE_SPECS.map((spec) => ({
       value: spec.value,
       label: spec.value,
-      candles: real[spec.value]?.length
-        ? real[spec.value]
+      candles: spotCandles[spec.value]?.length
+        ? spotCandles[spec.value]
         : candlesFor(history.length ? history : [[Date.now(), close]], spec.windowMs),
     }))
-  }, [history, price, real])
+  }, [history, price, spotCandles])
 
   // The markers follow the visible candles, so switching period re-picks the
   // biggest moves of that window instead of dropping the ones off the chart.
@@ -178,7 +164,11 @@ export function SpotTile() {
 }
 
 export function PnlTile() {
-  const { totals, pnl, currency, history, activity, utxoStatus } = useWallet()
+  const {
+    portfolio: { totals, pnl },
+    currency,
+    feeds: { history, activity, utxoStatus },
+  } = useWallet()
   const data = React.useMemo(
     () => pnlSeries(history, totals.confirmedSats, pnl.costBasisFiat, 365, activity),
     [history, totals.confirmedSats, pnl.costBasisFiat, activity],
@@ -213,7 +203,12 @@ export function PnlTile() {
 }
 
 export function AllocationTile() {
-  const { allocationRows, status, refresh, currency } = useWallet()
+  const {
+    portfolio: { allocationRows },
+    feeds: { status },
+    actions: { refresh },
+    currency,
+  } = useWallet()
   const { price } = usePrice()
   const classes: AllocationClass[] = React.useMemo(
     () => allocationClasses(allocationRows, price),
@@ -250,7 +245,11 @@ export function AllocationTile() {
 }
 
 export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
-  const { activity, activityStatus, feedCoverage, refresh, currency } = useWallet()
+  const {
+    feeds: { activity, activityStatus, feedCoverage },
+    actions: { refresh },
+    currency,
+  } = useWallet()
   const { price } = usePrice()
   const rows = activity.slice(0, 7)
   const truncated = feedCoverage.total > feedCoverage.used
@@ -338,7 +337,12 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
 }
 
 export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
-  const { pnl, utxos, utxoStatus, feedCoverage, refresh, currency, fees } = useWallet()
+  const {
+    portfolio: { pnl },
+    feeds: { utxos, utxoStatus, feedCoverage, fees },
+    actions: { refresh },
+    currency,
+  } = useWallet()
   const { price } = usePrice()
   const [simulating, setSimulating] = React.useState(false)
   const pending = utxos.filter((utxo) => !utxo.status.confirmed)
@@ -484,7 +488,10 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
  * nothing loaded, nothing in the year, or flows that cancel out.
  */
 export function FlowsTile() {
-  const { activity, activityStatus, currency } = useWallet()
+  const {
+    feeds: { activity, activityStatus },
+    currency,
+  } = useWallet()
   const { price } = usePrice()
   const flow = React.useMemo(() => netFlow(activity, price), [activity, price])
 
@@ -520,7 +527,11 @@ export function FlowsTile() {
 
 /** The network strip under the grid: one row of live fee estimates, full width. */
 export function FeesTile() {
-  const { fees, feesStatus, refresh, currency } = useWallet()
+  const {
+    feeds: { fees, feesStatus },
+    actions: { refresh },
+    currency,
+  } = useWallet()
   const { price } = usePrice()
   const tiers = [
     { label: "Next block", value: fees?.fastest },

@@ -8,6 +8,7 @@ This directory defines the high-level concepts, business logic, and architecture
 - [[bench]] - the benchmark workbench, its profile list and its money model.
 - [[loading]] - static boot skeleton, measured skeletons, and the `client:only` shell choice.
 - [[theme]] - the two-tier token table, the vivid bench scope, the transition-free flip and the sweep.
+- [[wallet]] - wallet feed policy, cancellable refresh runs, and the grouped wallet context.
 
 ## Copy and locale
 

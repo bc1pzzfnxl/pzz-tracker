@@ -17,7 +17,11 @@ import { useWallet } from "./WalletProvider"
  * or broadcast; the plan is copied to the signing wallet by hand.
  */
 export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { utxos, fees, vault, currency } = useWallet()
+  const {
+    vault,
+    currency,
+    feeds: { utxos, fees },
+  } = useWallet()
   const { price } = usePrice()
   const confirmed = React.useMemo(() => utxos.filter((utxo) => utxo.status.confirmed), [utxos])
 
