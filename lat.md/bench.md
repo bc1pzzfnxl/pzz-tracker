@@ -196,37 +196,50 @@ alpha the grid is measured in.
 
 ### The run scene
 
-Pressing `Run the backtest` plays a short simulation first: the curve traces the race, then the verdict and the deep stats land.
+Pressing `Run the backtest` plays a duel on the equity chart first, then hands the pane over to the verdict and the detailed stats.
 
-[[src/components/bench/BenchPage.tsx#BenchBody]] steps the scene through
-[[src/lib/bench/reveal.ts#RUN_STEP]] and [[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]].
-Step 0 races `frame` from 0 to the last point over `RUN_RACE_MS` (2 s) with
-[[src/lib/bench/reveal.ts#RUN_EASE]], the same ease the equity chart clip reveal
-runs on (`animationDuration={2000}`), so the sat counters, the bars, the timeline
-and the buy/sell dots drawn in the clip's wake follow one front
-([[src/lib/bench/reveal.ts#frameAtProgress]]). There is no spoiler: the verdict,
-the alpha readout in the curves header and every stats block sit at `opacity: 0`
-with their space reserved, and the KPI cards show the scrubbed day only.
+[[src/components/bench/DuelStage.tsx#DuelStage]] is that duel: the two equity
+curves in dollars (Strategy against the baseline, DCA or buy and hold) race
+across the chart for `DUEL_RACE_MS` (3.6 s) on
+[[src/lib/bench/reveal.ts#easeInOutCubic]], then settle for `DUEL_SETTLE_MS`
+(520 ms); at `DUEL_MS` the results take over
+([[src/lib/bench/reveal.ts#DUEL_MS]]). The legend carries the live dollar values
+of both curves; the leader pill (Strategy leads, DCA leads or Level, with the
+signed gap) pops on every change (`bench-pop`); the tug-of-war bar under the
+legend swings its boundary and knob with `tanh(gap / 600)`; crossing rings flare
+where the lead changes outside the ±$20 dead band; buy/sell dots bloom as the
+front reaches them; the leading head sends a slow ping (`bench-ping`). The duel
+shows no sats counters: [[src/components/bench/BenchPage.tsx#BenchBody]] mounts
+`DuelStage` instead of the results body while `scene === "duel"`.
 
-At 2 s the verdict fades in over 200 ms without moving; from 2.08 s the metrics
-table, the gap chart and the money waterfall rise 10 px over 240 ms in 70 ms
-slots, the two cascade charts mounting on their slot with their own 600 ms
-reveal (`bench-reveal-verdict` / `bench-reveal-rise` in
-[[src/styles/global.css]]). The scene settles at 2.9 s. The timeline row keeps a
-fixed `Skip` slot so the slider never shifts when the button comes and goes; its
-label row wraps instead of squeezing the date.
+At `DUEL_RACE_MS` the finish settles: the winner's ring expands and the header
+pill swaps to the verdict pill
+([[src/components/bench/BenchPage.tsx#duelOutcome]], shared with `DuelHero`). At
+`DUEL_MS` the results body mounts behind a 200 ms fade (`bench-reveal-verdict`);
+the verdict lands with the hand-off and the metrics table, gap chart and money
+waterfall follow at the slots in
+[[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]] (80 / 150 / 220 ms after the
+hand-off, rising 10 px over 240 ms via `bench-reveal-rise`; the two cascade
+charts mount on their slot with a 600 ms reveal). The scene settles 900 ms
+after the hand-off. The durable `EquityCurves` chart mounts static
+(`animationDuration={0}`) because the duel already drew the race; `GapCurves`
+and `GapSplit` freeze their reveal duration at mount so later steps never
+retrigger the chart library's reveal state machine.
 
-The race never blocks: a click anywhere in the Results pane, `Escape` or `Skip`
-cuts to the final frame and the full stats at once, remounting the equity chart
-with duration 0 and switching the cascade charts to duration 0. With
-`prefers-reduced-motion` (live `useReducedMotion`) the result lands flat in one
-150 ms opacity fade, final frame and values; a mid-scene change does the same.
-`▶` replays the race only — remounting the equity chart for the 2 s clip while
-the verdict and stats stay revealed — and stays disabled until the scene has
-settled. Changing tab, unit, viewport or hover never replays it: the ledger panel
-stays mounted (hidden) behind the Parameter grid tab and its charts keep the
-duration they mounted with; the grid's box plots reveal only on their first
-visit.
+The scene never blocks: a click anywhere in the Results pane, `Escape`, the
+`Skip` button in the duel footer while racing or the Timeline row's `Skip` slot
+while the cascade plays cuts to the results flat at once (final frame, every
+stat, no reveal classes or chart reveals). With `prefers-reduced-motion` (live
+`useReducedMotion`) the duel is skipped entirely and the results land flat in
+one 150 ms fade; a mid-scene change does the same. `▶` (`Replay the duel`)
+replays the whole run scene, duel then results, and is disabled during the
+hand-off and under reduced motion. Reveal classes are dropped once settled
+(`flat`), so leaving the ledger hidden behind the Parameter grid tab and coming
+back never replays the cascade from `display: none`; the ledger stays mounted
+(hidden) behind that tab and the grid's box plots reveal only on their first
+visit. The timeline row keeps a fixed `Skip` slot so the slider never shifts
+while the hand-off's Skip button comes and goes; its label row wraps instead of
+squeezing the date.
 
 ### Trade points
 

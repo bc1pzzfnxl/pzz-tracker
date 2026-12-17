@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { animate } from "motion/react"
 import { ArrowRight, Check, MousePointerClick, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
 import { Band } from "@/components/charts/band"
 import { Bar } from "@/components/charts/bar"
@@ -43,14 +42,8 @@ import {
 } from "@/lib/bench/strategies"
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
 import { defaultWindow, windowOptions } from "@/lib/bench/windows"
-import {
-  RUN_CHART_MS,
-  RUN_EASE,
-  RUN_RACE_MS,
-  RUN_STEP,
-  frameAtProgress,
-  runStepDelay,
-} from "@/lib/bench/reveal"
+import { RUN_CHART_MS, RUN_STEP, runStepDelay } from "@/lib/bench/reveal"
+import { DuelStage } from "./DuelStage"
 import {
   buildField,
   contributionFor,
@@ -86,6 +79,33 @@ function revealClass(shown: boolean, instant: boolean, animation: string): strin
   return instant ? "" : animation
 }
 
+type DuelTone = "positive" | "danger" | "neutral"
+
+/** The verdict pill the duel settles on, shared by the duel stage and DuelHero. */
+function duelOutcome(result: BenchResult, baselineName: string): { label: string; tone: DuelTone } {
+  const s = result.stats
+  const endsInCash = resultEndsInCash(result)
+  const neverBought = result.trades.length === 0
+  const tied = !Number.isFinite(s.satsAlpha) || Math.abs(s.satsAlpha) < 0.05
+  const won = s.satsAlpha > 0
+  if (neverBought) return { label: "Never bought", tone: "danger" }
+  if (endsInCash) {
+    // Ending in cash is a state, not a defeat: the dollar result is the verdict.
+    const a = s.equityAlpha
+    return {
+      tone: "neutral",
+      label:
+        Number.isFinite(a) && Math.abs(a) >= 0.05
+          ? `In cash · ${a > 0 ? "beat" : "lagged"} ${baselineName} by ${formatSignedPct(Math.abs(a), 1).replace("+", "")} in dollars`
+          : "In cash · level with the baseline in dollars",
+    }
+  }
+  if (tied) return { label: "Dead heat", tone: "neutral" }
+  return won
+    ? { label: `Beat ${baselineName}`, tone: "positive" }
+    : { label: `Lagged ${baselineName}`, tone: "danger" }
+}
+
 /** The bench as a Workbench: the profiles stay on the left as a short list,
  *  always visible; the right pane is the question you are answering. Choosing a
  *  profile opens money, running it opens results, and changing your mind never
@@ -118,16 +138,17 @@ export function BenchBody() {
   // is the second reading, for the KPI the bench is built around.
   const [curveUnit, setCurveUnit] = React.useState<"usd" | "sats">("usd")
   const [frame, setFrame] = React.useState(0)
-  // Run scene state. `runStep` walks the timeline (race -> verdict -> stats
-  // cascade -> done); `racing` drives the frame tween on the initial race and
-  // on ▶ replays; `instant` marks a result already in its final form (skip or
-  // reduced motion) so blocks mount without reveal classes; `chartReveal`
-  // remounts the equity chart with the clip duration that mount calls for.
+  // Run scene: pressing Run plays the duel on the equity chart (`scene ===
+  // "duel"`), then hands the pane over to the detailed results in a short
+  // cascade (`scene === "handoff"`, steps RUN_STEP) until settled.
+  // `instant` marks results already in their final form (skip or reduced
+  // motion) so blocks mount without reveal classes; `duelKey` remounts the
+  // duel for each play.
   const [pane, setPane] = React.useState<Pane>("empty")
+  const [scene, setScene] = React.useState<"duel" | "handoff" | "done">("done")
   const [runStep, setRunStep] = React.useState<number>(RUN_STEP.done)
-  const [racing, setRacing] = React.useState(false)
   const [instant, setInstant] = React.useState(true)
-  const [chartReveal, setChartReveal] = React.useState({ key: 0, ms: 0 })
+  const [duelKey, setDuelKey] = React.useState(0)
   const [labSeen, setLabSeen] = React.useState(false)
   const [labReveal, setLabReveal] = React.useState(false)
   const asideRef = React.useRef<HTMLElement | null>(null)
@@ -370,51 +391,55 @@ export function BenchBody() {
     if (result?.ok) setFrame(result.value.points.length - 1)
   }, [result])
 
-  // The run scene ([[src/lib/bench/reveal.ts]]): pressing Run races the frame
-  // from 0 to the last point for RUN_RACE_MS, then the verdict and the stats
-  // cascade land. `busy` is true while any of it is still playing.
-  const busy = runStep < RUN_STEP.done || racing
+  // The run scene ([[src/lib/bench/reveal.ts]]): pressing Run plays the duel on
+  // the equity curves, then hands the pane over to the results cascade.
+  // `busy` is true while any of it is still playing.
+  const busy = scene !== "done"
 
   const stopScene = React.useCallback(() => {
+    setScene("done")
     setRunStep(RUN_STEP.done)
-    setRacing(false)
     setInstant(true)
   }, [])
 
-  /** Cut the scene to its final state: every stat visible, final frame. */
+  /** Cut the run scene to its final state: every stat visible, final frame. */
   const skipRun = React.useCallback(() => {
-    if (!result?.ok || (runStep >= RUN_STEP.done && !racing)) return
-    // Remount the equity chart without its clip so a race in flight lands on
-    // the full curve at once; an already static chart stays as it is.
-    setChartReveal((c) => (c.ms === 0 ? c : { key: c.key + 1, ms: 0 }))
+    if (!result?.ok || scene === "done") return
     setFrame(result.value.points.length - 1)
     stopScene()
-  }, [result, runStep, racing, stopScene])
+  }, [result, scene, stopScene])
 
-  /** Run the backtest: race, then verdict and stats. Reduced motion lands flat. */
+  /** Run the backtest: the duel plays first; reduced motion lands flat. */
   const startRun = () => {
-    const canRace = result?.ok === true && !reduce
+    const value = result?.ok ? result.value : null
+    const canDuel = value !== null && value.points.length > 1 && !reduce
     setTab("ledger")
-    setChartReveal((c) => ({ key: c.key + 1, ms: canRace ? RUN_RACE_MS : 0 }))
-    setInstant(!canRace)
-    setRunStep(canRace ? RUN_STEP.race : RUN_STEP.done)
-    if (result?.ok) setFrame(canRace ? 0 : result.value.points.length - 1)
-    setRacing(canRace)
+    setInstant(!canDuel)
+    setRunStep(canDuel ? 0 : RUN_STEP.done)
+    if (value) setFrame(value.points.length - 1)
+    setDuelKey((k) => k + 1)
+    setScene(canDuel ? "duel" : "done")
     setPane("results")
   }
 
-  /** ▶ replays the race only: verdict and stats stay revealed. */
+  /** The duel settled: hand the pane over to the real results cascade. */
+  const onDuelSettled = React.useCallback(() => {
+    if (scene !== "duel") return
+    setRunStep(RUN_STEP.verdict)
+    setInstant(false)
+    setScene("handoff")
+    requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true }))
+  }, [scene])
+
+  /** ▶ replays the whole run scene: duel first, then the results. */
   const replayRun = React.useCallback(() => {
-    if (!result?.ok || racing || runStep < RUN_STEP.done) return
-    const max = result.value.points.length - 1
-    if (reduce) {
-      setFrame(max)
-      return
-    }
-    setChartReveal((c) => ({ key: c.key + 1, ms: RUN_RACE_MS }))
-    setFrame(0)
-    setRacing(true)
-  }, [reduce, result, racing, runStep])
+    if (!result?.ok || reduce || busy || result.value.points.length < 2) return
+    setFrame(result.value.points.length - 1)
+    setInstant(false)
+    setRunStep(0)
+    setDuelKey((k) => k + 1)
+    setScene("duel")
+  }, [reduce, result, busy])
 
   const selectTab = (next: "ledger" | "lab") => {
     if (busy) skipRun()
@@ -426,44 +451,16 @@ export function BenchBody() {
     setTab(next)
   }
 
-  // The timeline: each step schedules the next one once the run has started.
+  // The results cascade: after the hand-off, each step schedules the next one.
   React.useEffect(() => {
-    if (runStep >= RUN_STEP.done) return
+    if (scene !== "handoff" || runStep >= RUN_STEP.done) return
     const id = window.setTimeout(() => {
-      setRunStep((step) => Math.min(step + 1, RUN_STEP.done))
+      const next = Math.min(runStep + 1, RUN_STEP.done)
+      setRunStep(next)
+      if (next >= RUN_STEP.done) setScene("done")
     }, runStepDelay(runStep))
     return () => window.clearTimeout(id)
-  }, [runStep])
-
-  // The frame tween: 0 -> last frame on the chart clip's own ease and duration.
-  React.useEffect(() => {
-    if (!racing) return
-    const maxFrame = result?.ok ? result.value.points.length - 1 : 0
-    if (maxFrame <= 0 || reduce) {
-      if (result?.ok) setFrame(maxFrame)
-      setRacing(false)
-      return
-    }
-    // Any skip, unmount or replay cancels the tween; a late onUpdate/onComplete
-    // from motion must never overwrite the frame a skip already landed on.
-    let cancelled = false
-    const controls = animate(0, 1, {
-      duration: RUN_RACE_MS / 1000,
-      ease: RUN_EASE,
-      onUpdate: (progress) => {
-        if (!cancelled) setFrame(frameAtProgress(progress, maxFrame))
-      },
-      onComplete: () => {
-        if (cancelled) return
-        setFrame(maxFrame)
-        setRacing(false)
-      },
-    })
-    return () => {
-      cancelled = true
-      controls.stop()
-    }
-  }, [racing, reduce, result])
+  }, [scene, runStep])
 
   // Reduced motion turning on mid-scene cuts it to the final state.
   React.useEffect(() => {
@@ -531,6 +528,12 @@ export function BenchBody() {
 
   const baseline = plan.baseline === "LUMP_SUM" ? "buy and hold" : "DCA"
 
+  // Reveal classes are dropped once the scene has settled: an element that
+  // keeps a CSS animation inside the hidden ledger panel would otherwise replay
+  // it every time the reader comes back from the Parameter grid tab. The
+  // cascade charts freeze their own duration at mount, so this flip is free.
+  const flat = instant || scene === "done"
+
   const results = !built ? (
     <Notice
       title="Fix the parameters"
@@ -551,12 +554,12 @@ export function BenchBody() {
           result={result.value}
           frame={frame}
           setFrame={setFrame}
-          racing={racing}
           busy={busy}
+          replayDisabled={reduce}
           onReplay={replayRun}
           onSkip={skipRun}
           verdictShown={runStep >= RUN_STEP.verdict}
-          instant={instant}
+          instant={flat}
         />
         <ViewTabs value={tab} onChange={selectTab} />
         {/* The ledger stays mounted behind the grid tab so returning to it
@@ -569,8 +572,7 @@ export function BenchBody() {
             unit={curveUnit}
             onUnitChange={setCurveUnit}
             step={runStep}
-            instant={instant}
-            reveal={chartReveal}
+            instant={flat}
           />
         </div>
         <div role="tabpanel" id="bench-panel-lab" aria-labelledby="bench-tab-lab" hidden={tab !== "lab"}>
@@ -842,7 +844,21 @@ export function BenchBody() {
                       {desc.name} vs {baseline}
                     </h2>
                   </header>
-                  {results}
+                  {scene === "duel" && result?.ok ? (
+                    <div className="mt-5">
+                      <DuelStage
+                        key={duelKey}
+                        result={result.value}
+                        strategyName={desc.name}
+                        baselineName={baseline}
+                        outcome={duelOutcome(result.value, baseline)}
+                        onSettled={onDuelSettled}
+                        onSkip={skipRun}
+                      />
+                    </div>
+                  ) : (
+                    <div className={cn(result?.ok && !flat && "bench-reveal-verdict")}>{results}</div>
+                  )}
                   <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
                     <TextLink onClick={() => setPane("money")}>Adjust the money</TextLink>
                     <TextLink onClick={() => setPane("empty")}>Change profile</TextLink>
@@ -997,8 +1013,8 @@ function DuelHero({
   result,
   frame,
   setFrame,
-  racing,
   busy,
+  replayDisabled,
   onReplay,
   onSkip,
   verdictShown,
@@ -1008,8 +1024,8 @@ function DuelHero({
   result: NonNullable<ReturnType<typeof runBench>>
   frame: number
   setFrame: (f: number) => void
-  racing: boolean
   busy: boolean
+  replayDisabled: boolean
   onReplay: () => void
   onSkip: () => void
   verdictShown: boolean
@@ -1030,23 +1046,7 @@ function DuelHero({
   const day = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
   const shortWindow = s.days < 180
 
-  const cashAlpha = s.equityAlpha
-  const outcome = neverBought
-    ? { label: "Never bought", tone: "danger" as const }
-    : endsInCash
-      ? {
-          // Ending in cash is a state, not a defeat: the dollar result is the verdict.
-          label:
-            Number.isFinite(cashAlpha) && Math.abs(cashAlpha) >= 0.05
-              ? `In cash · ${cashAlpha > 0 ? "beat" : "lagged"} ${baselineName} by ${formatSignedPct(Math.abs(cashAlpha), 1).replace("+", "")} in dollars`
-              : "In cash · level with the baseline in dollars",
-          tone: "neutral" as const,
-        }
-      : tied
-        ? { label: "Dead heat", tone: "neutral" as const }
-        : won
-          ? { label: `Beat ${baselineName}`, tone: "positive" as const }
-          : { label: `Lagged ${baselineName}`, tone: "danger" as const }
+  const outcome = duelOutcome(result, baselineName)
   const kpiLabel =
     cur.stratSats > 0
       ? "Strategy sats"
@@ -1156,16 +1156,16 @@ function DuelHero({
           <button
             type="button"
             onClick={onReplay}
-            disabled={busy}
-            aria-label={racing ? "Simulation running" : "Replay the race"}
+            disabled={busy || replayDisabled}
+            aria-label="Replay the duel"
             className={cn(
               "typo-label-02-semibold flex size-9 shrink-0 items-center justify-center rounded-full border border-border-soft text-fg-loud outline-none transition-[transform,opacity] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-focus",
-              busy
+              busy || replayDisabled
                 ? "cursor-default opacity-40"
                 : "pointer-fine:hover:opacity-70 active:scale-[0.97] motion-reduce:active:scale-100",
             )}
           >
-            {racing ? "❚❚" : "▶"}
+            ▶
           </button>
           <div className="min-w-0 flex-1">
             <Slider
@@ -1474,7 +1474,7 @@ function ViewTabs({ value, onChange }: { value: "ledger" | "lab"; onChange: (v: 
   )
 }
 
-function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, instant, reveal }: {
+function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, instant }: {
   baselineName: string
   result: BenchResult
   peloton: AlignedRun[] | null
@@ -1484,8 +1484,6 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
   step: number
   /** The scene was cut short: show revealed blocks plain, charts without reveal. */
   instant: boolean
-  /** Equity chart remount key and clip duration (race, replay or static). */
-  reveal: { key: number; ms: number }
 }) {
   const pts = result.points
   const s = result.stats
@@ -1554,7 +1552,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
             </span>
           </p>
         </div>
-        <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} reveal={reveal} />
+        <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} />
         <div className="mt-2 flex flex-wrap items-center gap-4">
           <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-accent" />Strategy</span>
           <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-data" />Baseline</span>
@@ -1617,7 +1615,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
           <p className="typo-label-02-semibold text-data-strong">Gap to {baselineName}, dollars</p>
           <p className="typo-label-02-semibold tabular-nums text-fg-loud">{formatSignedUsd(gap)}</p>
         </div>
-        {/* The slot holds the chart's height while the race plays; the chart
+        {/* The slot holds the chart's height while the cascade waits; the chart
             itself mounts on its step so its clip reveal starts in view. */}
         {gapShown ? (
           <GapCurves points={pts} labels={labels} baselineName={baselineName} revealMs={cascadeMs} />
@@ -1661,16 +1659,12 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
  *  `unit` switches the whole plot — dollars of equity, or sats stacked. Each
  *  trade paints a point on the strategy curve on its fill day: green for a
  *  buy, red for a sell. */
-function EquityCurves({ points, labels, peloton, unit, trades, reveal }: {
+function EquityCurves({ points, labels, peloton, unit, trades }: {
   points: BenchPoint[]
   labels: string[]
   peloton: AlignedRun[] | null
   unit: "usd" | "sats"
   trades: BenchTrade[]
-  /** Remount key + clip duration: the run scene sets 2000 ms (race/replay)
-   *  and 0 ms when it is cut short, so the chart remounts on the new timing
-   *  instead of being re-revealed by a duration change. */
-  reveal: { key: number; ms: number }
 }) {
   const rows = React.useMemo(() => {
     const byTime = new Map<number, BenchTrade>()
@@ -1744,7 +1738,9 @@ function EquityCurves({ points, labels, peloton, unit, trades, reveal }: {
   )
   return (
     <div className="mt-3 h-64 sm:h-72" aria-hidden>
-      <LineChart key={reveal.key} data={rows} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 14, right: 8, bottom: 38, left: 62 }} animationDuration={reveal.ms}>
+      {/* The duel already drew the race, so the settled equity chart mounts
+          static: no second clip reveal when the results take over. */}
+      <LineChart data={rows} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 14, right: 8, bottom: 38, left: 62 }} animationDuration={0}>
         <Grid horizontal />
         {peloton ? (
           <Band
@@ -1791,6 +1787,9 @@ function EquityCurves({ points, labels, peloton, unit, trades, reveal }: {
  *  The hidden `Line` is what registers the series with the y-domain and the
  *  tooltip, since `ProfitLossLine` never drives either. */
 function GapCurves({ points, labels, baselineName, revealMs }: { points: BenchPoint[]; labels: string[]; baselineName: string; revealMs: number }) {
+  // Freeze the reveal duration at mount: a later step (settling or skip) must
+  // not retrigger Bklit's reveal state machine on an already-drawn chart.
+  const [duration] = React.useState(revealMs)
   const data = React.useMemo(
     () => points.map((point) => ({ date: new Date(point.t), gap: point.stratEquity - point.baseEquity })),
     [points],
@@ -1804,7 +1803,7 @@ function GapCurves({ points, labels, baselineName, revealMs }: { points: BenchPo
   )
   return (
     <div className="mt-3 h-44 sm:h-52" aria-hidden>
-      <LineChart data={data} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 10, right: 8, bottom: 32, left: 58 }} animationDuration={revealMs}>
+      <LineChart data={data} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 10, right: 8, bottom: 32, left: 58 }} animationDuration={duration}>
         <Grid horizontal highlightRowValues={[0]} />
         <Line dataKey="gap" stroke="transparent" strokeWidth={0} showHighlight={false} fadeEdges={false} />
         <ProfitLossLine dataKey="gap" strokeWidth={2} />
@@ -1820,6 +1819,7 @@ function GapCurves({ points, labels, baselineName, revealMs }: { points: BenchPo
  *  what trading cost. A waterfall, because the point is that three bars land on
  *  the fourth: the number in the table. */
 function GapSplit({ result, revealMs }: { result: BenchResult; revealMs: number }) {
+  const [duration] = React.useState(revealMs)
   const split = React.useMemo(() => splitOutcome(result), [result])
   const rows = React.useMemo(
     () =>
@@ -1851,7 +1851,7 @@ function GapSplit({ result, revealMs }: { result: BenchResult; revealMs: number 
           aspectRatio="auto"
           margin={{ top: 12, right: 8, bottom: 42, left: 56 }}
           barGap={0.5}
-          animationDuration={revealMs}
+          animationDuration={duration}
         >
           <Grid horizontal highlightRowValues={[0]} />
           <Bar baseKey="waterfallStart" dataKey="waterfallEnd" colorKey="waterfallColor" lineCap={2} />

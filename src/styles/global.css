@@ -720,10 +720,45 @@ html[data-boot="empty"] #boot-empty {
     }
 }
 
-/* Run scene reveals: the verdict fades in without moving once the race has
-   settled, then the stats blocks rise in their staggered slots. Reduced motion
-   never gets these classes (the page reveals flat in one fade), but keep the
-   safety net for a mid-scene OS setting change. */
+/* Duel scene: the leader / verdict badge pops when the lead changes or the
+   race settles, and the leading head sends a slow ping that fades as it
+   expands. Both are gated behind reduced motion, which never mounts the duel. */
+.bench-pop {
+    animation: bench-pop 200ms var(--ease-out) both;
+}
+
+@keyframes bench-pop {
+    from {
+        transform: scale(0.94);
+        opacity: 0.6;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.bench-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bench-ping 1600ms var(--ease-out) infinite;
+}
+
+@keyframes bench-ping {
+    0% {
+        transform: scale(0.6);
+        opacity: 0.65;
+    }
+    100% {
+        transform: scale(1.85);
+        opacity: 0;
+    }
+}
+
+/* Results hand-off: the verdict fades in without moving, then the stats
+   blocks rise in their staggered slots. Reduced motion never gets these
+   classes (the page reveals flat in one fade), but keep the safety net for a
+   mid-scene OS setting change. */
 .bench-reveal-verdict {
     animation: bench-reveal-fade 200ms var(--ease-out) both;
 }
@@ -753,6 +788,8 @@ html[data-boot="empty"] #boot-empty {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .bench-pop,
+    .bench-ping,
     .bench-reveal-verdict,
     .bench-reveal-rise {
         animation: none;
