@@ -1,34 +1,21 @@
 "use client"
 
-// Wallet state for the single page: the Vault, the live feeds, and every derived
-// number the tiles show. Providers stay dumb components; all math lives in lib/.
+// Thin React glue around the wallet feed policy in lib/wallet: the Vault,
+// cancellable refresh runs, spot candles and the context the tiles consume.
+// Feed selection, paging, aggregation and loaders live in lib/wallet/feeds.
 
 import * as React from "react"
 import type { AddressStats, Spot, SpotCurrency } from "@/lib/mempool"
-import {
-  fetchAddressStats,
-  fetchAddressTxs,
-  fetchAddressUtxos,
-  fetchHistory,
-  fetchSpot,
-} from "@/lib/api"
-import { ACTIVITY_MAX_PAGES, activityFromTxs, mergeActivity, needsOlderPage, pageCursor, type ActivityEntry, type MempoolTx } from "@/lib/btc/activity"
+import { fetchAddressStats } from "@/lib/api"
+import type { ActivityEntry } from "@/lib/btc/activity"
+import type { Candle } from "@/lib/candles"
 import { validateDescriptor } from "@/lib/btc/descriptor"
 import { formatCount, plural } from "@/lib/locale"
 import { runGapScan } from "@/lib/btc/gap-scan"
 import { saveHdCache } from "@/lib/btc/scan-cache"
-import { computePnl, priceLookup, type PnlResult, type Utxo } from "@/lib/btc/pnl"
+import type { PnlResult, Utxo } from "@/lib/btc/pnl"
+import type { AllocationRow, PortfolioTotals } from "@/lib/btc/portfolio"
 import {
-  allocation,
-  priceFor,
-  satsToFiat,
-  sumSources,
-  type AllocationRow,
-  type PortfolioTotals,
-  type SourceInput,
-} from "@/lib/btc/portfolio"
-import {
-  addressesOf,
   loadVault,
   newSourceId,
   removeSource,
@@ -38,72 +25,63 @@ import {
   shortLabel,
   toggleSource,
   upsertSource,
-  watchedAddresses,
   type Invested,
   type VaultSource,
   type VaultState,
 } from "@/lib/vault"
+import {
+  computePortfolio,
+  computeWalletPnl,
+  costOverrides,
+  createRefreshController,
+  feedCoverageFor,
+  loadSpotCandles,
+  selectFeedAddresses,
+  type Fees,
+  type FeedStatus,
+  type RefreshUpdate,
+  type WalletStatus,
+} from "@/lib/wallet/feeds"
+import { httpCandlesFetcher, httpWalletFetchers } from "@/lib/wallet/fetchers"
 
-export type Fees = { fastest: number; halfHour: number; hour: number; mempoolCount: number | null }
-
-const DAY = 86_400_000
-/** How far back activity is paged: a bit over a year, so Flows can cover 365 days. */
-const ACTIVITY_WINDOW_MS = 400 * DAY
-
-/**
- * An address's history, paged until the window is covered (or the per-address
- * page cap), so a year of Flows costs a handful of edge-cached calls instead of
- * unbounded pagination on a busy wallet. `failed` is only set when the first
- * page produced nothing at all: a later page failing is a partial read.
- */
-async function addressHistory(address: string, signal: AbortSignal): Promise<{ txs: MempoolTx[]; failed: boolean }> {
-  const cutoff = Date.now() - ACTIVITY_WINDOW_MS
-  const txs: MempoolTx[] = []
-  let failed = false
-  let after: string | undefined
-  for (let page = 0; page < ACTIVITY_MAX_PAGES; page++) {
-    const batch = await fetchAddressTxs<MempoolTx[]>(address, after, signal).catch(() => null)
-    if (batch === null) {
-      if (txs.length === 0) failed = true
-      break
-    }
-    txs.push(...batch)
-    if (!needsOlderPage(batch, cutoff, page + 1, ACTIVITY_MAX_PAGES)) break
-    const cursor = pageCursor(batch)
-    if (!cursor || cursor === after) break
-    after = cursor
-  }
-  return { txs, failed }
-}
+export type { Fees, FeedStatus, WalletStatus } from "@/lib/wallet/feeds"
 
 export type WalletApi = {
   vault: VaultState
   currency: SpotCurrency
-  spot: Spot | null
-  totals: PortfolioTotals
-  allocationRows: AllocationRow[]
-  pnl: PnlResult
-  activity: ActivityEntry[]
-  /** Whether the transaction feed answered: loading on first paint, failed when every address request failed. */
-  activityStatus: "loading" | "ready" | "failed"
-  utxos: Utxo[]
-  /** Same contract as activityStatus, for the UTXO feed. */
-  utxoStatus: "loading" | "ready" | "failed"
-  fees: Fees | null
-  /** Null fees means loading on first paint, unavailable after a failed fetch. */
-  feesStatus: "loading" | "ready" | "failed"
-  /** Bounded feeds: how many watched addresses are actually queried (max 12). */
-  feedCoverage: { used: number; total: number }
-  history: Array<[number, number]>
-  status: "idle" | "loading" | "ready" | "error"
+  portfolio: {
+    totals: PortfolioTotals
+    allocationRows: AllocationRow[]
+    pnl: PnlResult
+  }
+  feeds: {
+    spot: Spot | null
+    fees: Fees | null
+    /** Null fees means loading on first paint, unavailable after a failed fetch. */
+    feesStatus: FeedStatus
+    utxos: Utxo[]
+    /** Same contract as activityStatus, for the UTXO feed. */
+    utxoStatus: FeedStatus
+    activity: ActivityEntry[]
+    /** Whether the transaction feed answered: loading on first paint, failed when every address request failed. */
+    activityStatus: FeedStatus
+    history: Array<[number, number]>
+    /** Real OHLC per spot period for the current currency; empty while loading or unsupported. */
+    spotCandles: Record<string, Candle[]>
+    /** Bounded feeds: how many watched addresses are actually queried (max 12). */
+    feedCoverage: { used: number; total: number }
+    status: WalletStatus
+    error: string | null
+  }
+  actions: {
+    addSource: (raw: string) => Promise<{ ok: true } | { ok: false; error: string }>
+    forgetSource: (id: string) => void
+    flipSource: (id: string) => void
+    setInvested: (id: string, invested: Invested | null) => void
+    pickCurrency: (currency: SpotCurrency) => void
+    refresh: () => void
+  }
   scanning: string | null
-  error: string | null
-  addSource: (raw: string) => Promise<{ ok: true } | { ok: false; error: string }>
-  forgetSource: (id: string) => void
-  flipSource: (id: string) => void
-  setInvested: (id: string, invested: Invested | null) => void
-  pickCurrency: (currency: SpotCurrency) => void
-  refresh: () => void
 }
 
 /** Exported so a loading sample can render the real tiles against fixed data. */
@@ -115,26 +93,7 @@ export function useWallet(): WalletApi {
   return ctx
 }
 
-/** Sum an extkey's scanned addresses (or an address's own stats) into one row. */
-function aggregate(source: VaultSource, stats: Record<string, AddressStats | undefined>): AddressStats | undefined {
-  const addresses =
-    source.kind === "address" ? [source.descriptor] : (source.receipts ?? []).map((receipt) => receipt.address)
-  let found = false
-  const chain = { tx_count: 0, funded_txo_sum: 0, spent_txo_sum: 0 }
-  const mempool = { tx_count: 0, funded_txo_sum: 0, spent_txo_sum: 0 }
-  for (const address of addresses) {
-    const entry = stats[address]
-    if (!entry) continue
-    found = true
-    chain.tx_count += entry.chain_stats.tx_count
-    chain.funded_txo_sum += entry.chain_stats.funded_txo_sum
-    chain.spent_txo_sum += entry.chain_stats.spent_txo_sum
-    mempool.tx_count += entry.mempool_stats.tx_count
-    mempool.funded_txo_sum += entry.mempool_stats.funded_txo_sum
-    mempool.spent_txo_sum += entry.mempool_stats.spent_txo_sum
-  }
-  return found ? { address: source.descriptor, chain_stats: chain, mempool_stats: mempool } : undefined
-}
+const NO_CANDLES: Record<string, Candle[]> = {}
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [vault, setVault] = React.useState<VaultState>(() => loadVault())
@@ -142,100 +101,59 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [stats, setStats] = React.useState<Record<string, AddressStats | undefined>>({})
   const [utxos, setUtxos] = React.useState<Utxo[]>([])
   const [activity, setActivity] = React.useState<ActivityEntry[]>([])
-  const [activityStatus, setActivityStatus] = React.useState<WalletApi["activityStatus"]>("loading")
-  const [utxoStatus, setUtxoStatus] = React.useState<WalletApi["utxoStatus"]>("loading")
-  const [feesStatus, setFeesStatus] = React.useState<WalletApi["feesStatus"]>("loading")
+  const [activityStatus, setActivityStatus] = React.useState<FeedStatus>("loading")
+  const [utxoStatus, setUtxoStatus] = React.useState<FeedStatus>("loading")
+  const [feesStatus, setFeesStatus] = React.useState<FeedStatus>("loading")
   const [history, setHistory] = React.useState<Array<[number, number]>>([])
   const [fees, setFees] = React.useState<Fees | null>(null)
-  const [status, setStatus] = React.useState<WalletApi["status"]>("idle")
+  const [spotCandleState, setSpotCandleState] = React.useState<{
+    currency: SpotCurrency
+    candles: Record<string, Candle[]>
+  } | null>(null)
+  const [status, setStatus] = React.useState<WalletStatus>("idle")
   const [scanning, setScanning] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
 
   React.useEffect(() => saveVault(vault), [vault])
 
-  const addresses = React.useMemo(() => watchedAddresses(vault), [vault])
-  const addressKey = addresses.join(",")
+  const applyUpdate = React.useCallback((update: RefreshUpdate) => {
+    switch (update.type) {
+      case "status":
+        setStatus(update.status)
+        setError(update.error)
+        break
+      case "spot":
+        setSpot(update.spot)
+        break
+      case "stats":
+        setStats(update.stats)
+        break
+      case "history":
+        setHistory(update.history)
+        break
+      case "fees":
+        setFees(update.fees)
+        setFeesStatus(update.status)
+        break
+      case "utxos":
+        setUtxos(update.utxos)
+        setUtxoStatus(update.status)
+        break
+      case "activity":
+        setActivity(update.activity)
+        setActivityStatus(update.status)
+        break
+    }
+  }, [])
+
+  const [controller] = React.useState(() => createRefreshController(applyUpdate))
+
   const currency = vault.currency
-
-  // Feeds cover explicit addresses first, then the most recent extkey receipts:
-  // an xpub can resolve to dozens and mempool/Esplora bursts should stay bounded.
-  const feedAddresses = React.useMemo(() => {
-    const plain = vault.sources
-      .filter((source) => source.enabled && source.kind === "address")
-      .map((source) => source.descriptor)
-    const receipts = vault.sources
-      .filter((source) => source.enabled && source.kind === "extkey")
-      .flatMap((source) => (source.receipts ?? []).map((receipt) => receipt.address))
-    const fromExtkeys = receipts.slice(-Math.max(0, 12 - plain.length))
-    return [...new Set([...plain, ...fromExtkeys])].slice(0, 12)
-  }, [vault.sources])
-
+  const feedAddresses = React.useMemo(() => selectFeedAddresses(vault), [vault])
   const feedCoverage = React.useMemo(
-    () => ({ used: feedAddresses.length, total: addresses.length }),
-    [feedAddresses.length, addresses.length],
+    () => feedCoverageFor(vault, feedAddresses),
+    [vault, feedAddresses],
   )
-
-  const refresh = React.useCallback(() => {
-    let alive = true
-    const run = async () => {
-      if (typeof document !== "undefined" && document.hidden) return
-      setStatus((current) => (current === "ready" ? "ready" : "loading"))
-      setError(null)
-      try {
-        const signal = AbortSignal.timeout(15_000)
-        const spotNow = await fetchSpot(signal)
-        if (!alive) return
-        setSpot(spotNow)
-
-        let statsNow: Record<string, AddressStats | undefined> = {}
-        if (addresses.length > 0) {
-          statsNow = await fetchAddressStats(addresses)
-          if (!alive) return
-          setStats(statsNow)
-        } else {
-          setStats({})
-        }
-
-        // History joins the first paint: the tiles' entrance animations count from
-        // zero, so they must mount with the real series already in state.
-        const historyNow = await fetchHistory(currency, signal).catch(() => null)
-        if (!alive) return
-        if (historyNow && historyNow.series.length > 0) setHistory(historyNow.series)
-        setStatus("ready")
-
-        // Feeds and fees may be slow or fail: they never block the balances.
-        const [feesNow, utxoLists, txLists] = await Promise.all([
-          fetch("/api/v1/market/fees", { signal })
-            .then((res) => (res.ok ? (res.json() as Promise<Fees>) : null))
-            .catch(() => null),
-          Promise.all(
-            feedAddresses.map(async (address) => {
-              const list = await fetchAddressUtxos<Utxo[]>(address, signal).catch(() => null)
-              return { list: list ?? [], failed: list === null }
-            }),
-          ),
-          Promise.all(feedAddresses.map((address) => addressHistory(address, signal))),
-        ])
-        if (!alive) return
-        setFees(feesNow)
-        setFeesStatus(feesNow ? "ready" : feedAddresses.length === 0 ? "ready" : "failed")
-        setUtxos(utxoLists.flatMap((entry, index) => entry.list.map((utxo) => ({ ...utxo, address: feedAddresses[index] }))))
-        setUtxoStatus(
-          feedAddresses.length === 0 || utxoLists.some((entry) => !entry.failed) ? "ready" : "failed",
-        )
-        setActivity(mergeActivity(txLists.map((history, index) => activityFromTxs(feedAddresses[index], history.txs))))
-        setActivityStatus(feedAddresses.length === 0 || txLists.some((history) => !history.failed) ? "ready" : "failed")
-      } catch {
-        if (!alive) return
-        setError("Couldn't refresh the wallet. Check your connection and try again.")
-        setStatus("error")
-      }
-    }
-    void run()
-    return () => {
-      alive = false
-    }
-  }, [addressKey, currency, feedAddresses])
 
   // Keep the poll interval out of a feedback loop: the delay follows the latest
   // status through a ref, so refresh()'s own setStatus cannot restart the timer.
@@ -244,30 +162,52 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     statusRef.current = status
   }, [status])
 
+  const refresh = React.useCallback(() => {
+    if (typeof document !== "undefined" && document.hidden) return
+    controller.start({ vault, fetchers: httpWalletFetchers, currentStatus: statusRef.current })
+  }, [controller, vault])
+
   React.useEffect(() => {
     let cancelled = false
     let timer = 0
-    const cancel = refresh()
+    refresh()
     const loop = () => {
       if (cancelled) return
       const delay = statusRef.current === "error" ? 15_000 : 60_000
       timer = window.setTimeout(() => {
-        void refresh()
+        if (cancelled) return
+        refresh()
         loop()
       }, delay)
     }
     loop()
     const onVisible = () => {
-      if (!document.hidden) void refresh()
+      if (!cancelled && !document.hidden) refresh()
     }
     document.addEventListener("visibilitychange", onVisible)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
-      cancel()
+      controller.cancel()
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [refresh])
+  }, [controller, refresh])
+
+  // Candle periods follow the display currency. State is keyed by currency and
+  // cleared before each fetch, so old candles never render under new labels.
+  const hasSpot = spot !== null
+  React.useEffect(() => {
+    setSpotCandleState(null)
+    if (!hasSpot) return
+    const abort = new AbortController()
+    void loadSpotCandles(currency, abort.signal, httpCandlesFetcher).then((candles) => {
+      if (!abort.signal.aborted) setSpotCandleState({ currency, candles })
+    })
+    return () => abort.abort()
+  }, [currency, hasSpot])
+
+  const spotCandles =
+    spotCandleState && spotCandleState.currency === currency ? spotCandleState.candles : NO_CANDLES
 
   const addSource = React.useCallback(
     async (raw: string): Promise<{ ok: true } | { ok: false; error: string }> => {
@@ -348,58 +288,40 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   )
   const pickCurrency = React.useCallback((next: SpotCurrency) => setVault((state) => setVaultCurrency(state, next)), [])
 
-  const totals = React.useMemo<PortfolioTotals>(() => {
-    const inputs: SourceInput[] = vault.sources
-      .filter((source) => source.enabled)
-      .map((source) => ({ descriptor: source.descriptor, label: source.label, stats: aggregate(source, stats) }))
-    return sumSources(inputs)
-  }, [vault.sources, stats])
-
-  const allocationRows = React.useMemo(() => allocation(totals), [totals])
-
-  // Manual cost basis per address, converted from the currency it was entered in
-  // to the display currency at today's spot ratio (an FX approximation).
-  const costOverrides = React.useMemo(() => {
-    const out: Record<string, number> = {}
-    const display = spot ? spot[currency] : null
-    for (const source of vault.sources) {
-      if (!source.enabled || !source.invested) continue
-      const stored = spot ? spot[source.invested.currency] : null
-      const rate = display && stored ? display / stored : 1
-      for (const address of addressesOf(source)) out[address] = source.invested.fiat * rate
-    }
-    return out
-  }, [vault.sources, spot, currency])
-
-  const pnl = React.useMemo(() => {
-    const price = spot ? priceFor(spot, currency) : 0
-    return computePnl(utxos, priceLookup(history), price, costOverrides)
-  }, [utxos, history, spot, currency, costOverrides])
+  const portfolio = React.useMemo(() => {
+    const summary = computePortfolio(vault, stats)
+    const overrides = costOverrides(vault.sources, spot, currency)
+    const pnl = computeWalletPnl(utxos, history, spot, currency, overrides)
+    return { totals: summary.totals, allocationRows: summary.allocationRows, pnl }
+  }, [vault, stats, spot, currency, utxos, history])
 
   const value: WalletApi = {
     vault,
     currency,
-    spot,
-    totals,
-    allocationRows,
-    pnl,
-    activity,
-    activityStatus,
-    utxos,
-    utxoStatus,
-    fees,
-    feesStatus,
-    feedCoverage,
-    history,
-    status,
+    portfolio,
+    feeds: {
+      spot,
+      fees,
+      feesStatus,
+      utxos,
+      utxoStatus,
+      activity,
+      activityStatus,
+      history,
+      spotCandles,
+      feedCoverage,
+      status,
+      error,
+    },
+    actions: {
+      addSource,
+      forgetSource,
+      flipSource,
+      setInvested,
+      pickCurrency,
+      refresh,
+    },
     scanning,
-    error,
-    addSource,
-    forgetSource,
-    flipSource,
-    setInvested,
-    pickCurrency,
-    refresh,
   }
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>

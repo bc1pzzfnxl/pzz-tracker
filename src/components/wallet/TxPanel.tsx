@@ -17,7 +17,11 @@ import { useWallet } from "./WalletProvider"
  * mempool.space so any number on the page can be checked on-chain.
  */
 export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () => void }) {
-  const { vault, spot, currency } = useWallet()
+  const {
+    vault,
+    currency,
+    feeds: { spot },
+  } = useWallet()
   const [data, setData] = React.useState<TxResponse | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [copied, setCopied] = React.useState(false)

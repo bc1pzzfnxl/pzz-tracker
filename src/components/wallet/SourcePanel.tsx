@@ -13,7 +13,14 @@ const PILL =
 
 /** Modal panel listing tracked Sources and the add form. No login, no sync. */
 export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { vault, addSource, forgetSource, flipSource, setInvested, scanning, error, totals, spot, currency, status } = useWallet()
+  const {
+    vault,
+    currency,
+    portfolio: { totals },
+    feeds: { error, spot, status },
+    actions: { addSource, forgetSource, flipSource, setInvested },
+    scanning,
+  } = useWallet()
   const [value, setValue] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
