@@ -4,19 +4,13 @@
 import type { ActivityEntry } from "@/lib/btc/activity"
 import { satsToFiat, type AllocationRow } from "@/lib/btc/portfolio"
 import type { Candle } from "@/lib/candles"
-import { APP_LOCALE } from "@/lib/locale"
+import { formatTime } from "@/lib/chart-format"
 import type { Spot, SpotCurrency } from "@/lib/mempool"
 import { shortLabel } from "@/lib/vault"
 
 export type Series = Array<[timeMs: number, price: number]>
 
 const DAY = 86_400_000
-const WEEKDAY = new Intl.DateTimeFormat(APP_LOCALE, { weekday: "short", timeZone: "UTC" })
-const MONTH_SHORT = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", timeZone: "UTC" })
-const MONTH_DAY = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", day: "numeric", timeZone: "UTC" })
-const MONTH_YEAR = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", year: "2-digit", timeZone: "UTC" })
-const TIME = new Intl.DateTimeFormat(APP_LOCALE, { hour: "2-digit", minute: "2-digit" })
-const MONTH_DAY_YEAR = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
 
 /** One close per UTC day (the last point of the day wins). */
 export function dailyCloses(series: Series): Series {
@@ -48,7 +42,7 @@ export function heroRanges(series: Series, sats: number): PortfolioRange[] {
   const fiat = (price: number) => satsToFiat(sats, price)
 
   const week = daily.slice(-7).map(([time, price]) => ({
-    label: WEEKDAY.format(new Date(time)),
+    label: formatTime(time, { weekday: "short" }),
     value: fiat(price),
   }))
 
@@ -57,7 +51,7 @@ export function heroRanges(series: Series, sats: number): PortfolioRange[] {
     const end = now - bucket * 7 * DAY
     const price = valueAt(daily, end)
     if (price == null) continue
-    month.unshift({ label: MONTH_DAY.format(new Date(end)), value: fiat(price) })
+    month.unshift({ label: formatTime(end, { month: "short", day: "numeric" }), value: fiat(price) })
   }
 
   const year: Array<{ label: string; value: number }> = []
@@ -65,7 +59,7 @@ export function heroRanges(series: Series, sats: number): PortfolioRange[] {
   for (let offset = 11; offset >= 0; offset--) {
     const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - offset, 1)
     const price = valueAt(daily, Math.min(now, monthStart + 27 * DAY))
-    year.push({ label: MONTH_SHORT.format(new Date(monthStart)), value: price == null ? 0 : fiat(price) })
+    year.push({ label: formatTime(monthStart, { month: "short" }), value: price == null ? 0 : fiat(price) })
   }
 
   const all: Array<{ label: string; value: number }> = []
@@ -79,7 +73,7 @@ export function heroRanges(series: Series, sats: number): PortfolioRange[] {
   // tooltip needs the month under the bar it is quoting.
   months.forEach(({ time, price }) => {
     all.push({
-      label: MONTH_YEAR.format(new Date(time)),
+      label: formatTime(time, { month: "short", year: "2-digit" }),
       value: fiat(price),
     })
   })
@@ -205,10 +199,9 @@ export function pnlSeries(series: Series, sats: number, costBasis: number, days 
 export function timeLabel(timeMs: number, now = Date.now()): string {
   const delta = now - timeMs
   if (delta < 60_000) return "just now"
-  if (delta < DAY) return TIME.format(new Date(timeMs))
-  const date = new Date(timeMs)
-  const sameYear = date.getUTCFullYear() === new Date(now).getUTCFullYear()
-  return (sameYear ? MONTH_DAY : MONTH_DAY_YEAR).format(date)
+  if (delta < DAY) return formatTime(timeMs, { hour: "2-digit", minute: "2-digit", hour12: false })
+  const sameYear = new Date(timeMs).getUTCFullYear() === new Date(now).getUTCFullYear()
+  return formatTime(timeMs, sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })
 }
 
 /** One day of the flow curve, oldest first. */

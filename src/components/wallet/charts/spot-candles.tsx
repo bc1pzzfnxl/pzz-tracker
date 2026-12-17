@@ -17,9 +17,8 @@ import { YAxis } from "@/components/charts/y-axis"
 import type { YDomainOverride } from "@/components/charts/y-domain-utils"
 import { ChartCard } from "@/components/ui/chart-card"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
-import { formatSats } from "@/lib/btc/portfolio"
 import type { Candle } from "@/lib/candles"
-import { formatCompactCurrency, formatCurrency, formatDay, formatTime } from "@/lib/chart-format"
+import { formatCompactCurrency, formatCurrency, formatDay, formatNumber, formatSats, formatTime } from "@/lib/chart-format"
 import type { SpotMarker } from "@/lib/present"
 import { cn } from "@/lib/utils"
 import { SKULLET_BLOCK, useSampleMode } from "@/components/ui/loading"
@@ -155,7 +154,7 @@ function SpotCandles({
   const axisMoney = React.useCallback((value: number) => formatCompactCurrency(value, { locale, currency }), [currency, locale])
   // Volume is quoted in the coin, not in money: the footer says "volume in BTC".
   const coinVolume = React.useCallback(
-    (value: number) => `${value.toLocaleString(locale, { maximumFractionDigits: 2 })} ${symbol}`,
+    (value: number) => `${formatNumber(value, { locale, maximumFractionDigits: 2 })} ${symbol}`,
     [locale, symbol],
   )
   const spot = stats[0]

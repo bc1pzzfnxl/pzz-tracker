@@ -1,26 +1,31 @@
-export const shortDateFmt = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-});
+import { formatDate, formatNumber, type DateInput } from "@/lib/chart-format";
 
-export const weekdayDateFmt = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
+// Dates are read in UTC through the formatting seam so chart axes, pills and
+// tooltips agree with the UTC-pinned data and with each other.
+export const shortDateFmt = {
+  format: (value: DateInput) =>
+    formatDate(value, { month: "short", day: "numeric" }),
+};
 
-export const hmsTimeFmt = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
+export const weekdayDateFmt = {
+  format: (value: DateInput) =>
+    formatDate(value, { weekday: "short", month: "short", day: "numeric" }),
+};
 
-// `Intl.NumberFormat.prototype.format` is a bound getter — safe to extract.
-export const intFmt = new Intl.NumberFormat("en-US").format;
-export const valueLabelFmt = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 0,
-}).format;
+export const hmsTimeFmt = {
+  format: (value: DateInput) =>
+    formatDate(value, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }),
+};
+
+export const intFmt = (value: number) =>
+  formatNumber(value, { maximumFractionDigits: 3 });
+export const valueLabelFmt = (value: number) =>
+  formatNumber(value, { maximumFractionDigits: 0 });
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);

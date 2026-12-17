@@ -1,5 +1,9 @@
 import { APP_LOCALE } from "@/lib/locale"
 
+// The one formatting seam: money, percents, numbers, sats and UTC dates all
+// share these cached Intl formatters so the wallet, the bench and the charts
+// print the same value the same way and the server and browser agree.
+
 const cache = new Map<string, Intl.NumberFormat>()
 
 function formatter(locale: string, options: Intl.NumberFormatOptions) {
@@ -12,24 +16,48 @@ function formatter(locale: string, options: Intl.NumberFormatOptions) {
   return format
 }
 
+const dateCache = new Map<string, Intl.DateTimeFormat>()
+
+function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions) {
+  const key = `${locale}|${JSON.stringify(options)}`
+  let format = dateCache.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })
+    dateCache.set(key, format)
+  }
+  return format
+}
+
 export type CurrencyFormatOptions = {
   locale?: string
   currency?: string
   /** "always" adds a "+" to positive values ("+$4,250.00"); "auto" only marks negatives. */
   signDisplay?: "auto" | "always" | "exceptZero"
   /** Fraction digits; currency default (2 for USD) when omitted. */
+  minimumFractionDigits?: number
   maximumFractionDigits?: number
   /** false drops the thousands separators ("$4000"), as some Figma axes write amounts. */
   useGrouping?: boolean
 }
 
 /** 320418.16 → "$320,418.16", -120.62 → "-$120.62". */
-export function formatCurrency(value: number, { locale = APP_LOCALE, currency = "USD", signDisplay = "auto", maximumFractionDigits, useGrouping }: CurrencyFormatOptions = {}) {
+export function formatCurrency(
+  value: number,
+  {
+    locale = APP_LOCALE,
+    currency = "USD",
+    signDisplay = "auto",
+    minimumFractionDigits,
+    maximumFractionDigits,
+    useGrouping,
+  }: CurrencyFormatOptions = {},
+) {
   return formatter(locale, {
     style: "currency",
     currency,
     signDisplay,
-    ...(maximumFractionDigits !== undefined ? { maximumFractionDigits, minimumFractionDigits: Math.min(maximumFractionDigits, 2) } : {}),
+    ...(minimumFractionDigits !== undefined ? { minimumFractionDigits } : {}),
+    ...(maximumFractionDigits !== undefined ? { maximumFractionDigits } : {}),
     ...(useGrouping === false ? { useGrouping: false } : {}),
   }).format(value)
 }
@@ -40,13 +68,26 @@ export type PercentFormatOptions = Omit<CurrencyFormatOptions, "currency" | "use
 }
 
 /** -1.16 → "-1.16%", 12 → "+12%" with signDisplay "always". The value is in percent, not a fraction. */
-export function formatPercent(value: number, { locale = APP_LOCALE, signDisplay = "auto", maximumFractionDigits = 2, minimumFractionDigits }: PercentFormatOptions = {}) {
+export function formatPercent(
+  value: number,
+  { locale = APP_LOCALE, signDisplay = "auto", maximumFractionDigits = 2, minimumFractionDigits }: PercentFormatOptions = {},
+) {
   return formatter(locale, {
     style: "percent",
     signDisplay,
     maximumFractionDigits: Math.max(maximumFractionDigits, minimumFractionDigits ?? 0),
     ...(minimumFractionDigits !== undefined ? { minimumFractionDigits } : {}),
   }).format(value / 100)
+}
+
+/** Signed percent that never prints "+0.00%" or "-0.00%". */
+export function formatSignedPercent(value: number, digits = 2, locale = APP_LOCALE): string {
+  if (!Number.isFinite(value)) return "—"
+  const threshold = digits <= 1 ? 0.05 : 0.005
+  if (Math.abs(value) < threshold) {
+    return formatPercent(0, { locale, minimumFractionDigits: digits, maximumFractionDigits: digits })
+  }
+  return formatPercent(value, { locale, signDisplay: "always", minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 export type NumberFormatOptions = {
@@ -59,7 +100,16 @@ export type NumberFormatOptions = {
 }
 
 /** Counts and plain amounts: 1234 → "1,234", 18_800_000 → "18.8M" with notation "compact". */
-export function formatNumber(value: number, { locale = APP_LOCALE, signDisplay = "auto", notation = "standard", maximumFractionDigits = notation === "compact" ? 1 : 0, minimumFractionDigits }: NumberFormatOptions = {}) {
+export function formatNumber(
+  value: number,
+  {
+    locale = APP_LOCALE,
+    signDisplay = "auto",
+    notation = "standard",
+    maximumFractionDigits = notation === "compact" ? 1 : 0,
+    minimumFractionDigits,
+  }: NumberFormatOptions = {},
+) {
   return formatter(locale, {
     signDisplay,
     notation,
@@ -68,15 +118,27 @@ export function formatNumber(value: number, { locale = APP_LOCALE, signDisplay =
   }).format(value)
 }
 
+/** The one sats formatter: "0 sats", "<1 sat" for sub-sat holdings, "1,234,567 sats" above. */
+export function formatSats(sats: number, locale = APP_LOCALE): string {
+  if (!Number.isFinite(sats)) return "—"
+  if (sats <= 0) return "0 sats"
+  if (sats < 1) return "<1 sat"
+  return `${formatNumber(Math.round(sats), { locale })} sats`
+}
+
 /**
  * The currency symbol and the number apart, for totals that draw the symbol smaller ("$" + "320,418.16").
  * `symbolFirst` says which side the symbol goes on in this locale.
  */
-export function formatCurrencyParts(value: number, { locale = APP_LOCALE, currency = "USD", maximumFractionDigits }: Omit<CurrencyFormatOptions, "signDisplay" | "useGrouping"> = {}) {
+export function formatCurrencyParts(
+  value: number,
+  { locale = APP_LOCALE, currency = "USD", minimumFractionDigits, maximumFractionDigits }: Omit<CurrencyFormatOptions, "signDisplay" | "useGrouping"> = {},
+) {
   const parts = formatter(locale, {
     style: "currency",
     currency,
-    ...(maximumFractionDigits !== undefined ? { maximumFractionDigits, minimumFractionDigits: Math.min(maximumFractionDigits, 2) } : {}),
+    ...(minimumFractionDigits !== undefined ? { minimumFractionDigits } : {}),
+    ...(maximumFractionDigits !== undefined ? { maximumFractionDigits } : {}),
   }).formatToParts(value)
   const at = parts.findIndex((part) => part.type === "currency")
   const number = parts
@@ -126,32 +188,33 @@ export function wholePercents(values: number[]) {
   return whole
 }
 
-const dateCache = new Map<string, Intl.DateTimeFormat>()
+export type DateInput = number | string | Date
+
+function toUtcTime(value: DateInput): number {
+  if (typeof value === "number") return value
+  if (value instanceof Date) return value.getTime()
+  return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value)
+}
+
+/**
+ * A timestamp (epoch ms, ISO date or Date) in the locale, always read in UTC so the server and the browser print
+ * the same day and time. Invalid input comes back unchanged.
+ */
+export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
+  const time = toUtcTime(value)
+  return Number.isNaN(time) ? String(value) : dateFormatter(locale, options).format(time)
+}
 
 /**
  * A calendar day ("2025-04-17") in the locale, with no time-zone shift: `{ month: "short" }` → "Apr",
  * `{ month: "long" }` → "April". Text that isn't a date comes back unchanged.
  */
 export function formatDay(date: string, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
-  const key = `${locale}|${JSON.stringify(options)}`
-  let format = dateCache.get(key)
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })
-    dateCache.set(key, format)
-  }
-  const time = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : date)
-  return Number.isNaN(time) ? date : format.format(time)
+  const time = toUtcTime(date)
+  return Number.isNaN(time) ? date : dateFormatter(locale, options).format(time)
 }
 
-const timeCache = new Map<string, Intl.DateTimeFormat>()
-
 /** A time (ms) in the locale, read in UTC so the server and the browser print the same: `{ hour: "numeric" }` → "6 PM". */
-export function formatTime(time: number, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
-  const key = `${locale}|${JSON.stringify(options)}`
-  let format = timeCache.get(key)
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })
-    timeCache.set(key, format)
-  }
-  return format.format(time)
+export function formatTime(time: number | Date, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
+  return dateFormatter(locale, options).format(typeof time === "number" ? time : time.getTime())
 }

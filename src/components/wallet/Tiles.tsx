@@ -7,8 +7,9 @@ import * as React from "react"
 import { ChartCard } from "@/components/ui/chart-card"
 import { fetchCandles } from "@/lib/api"
 import { bucketUtxos, expensiveCount } from "@/lib/btc/consolidate"
-import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import type { Candle } from "@/lib/candles"
+import { formatDate, formatNumber, formatSats } from "@/lib/chart-format"
 import { APP_LOCALE, formatCount, formatList, plural } from "@/lib/locale"
 import {
   allocationClasses,
@@ -321,7 +322,7 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
                 <div className="shrink-0 text-right">
                   <p className="typo-label-02-medium tabular-nums text-fg-loud">
                     {entry.netSats > 0 ? "+" : "−"}
-                    {formatSats(Math.abs(entry.netSats))} sats
+                    {formatSats(Math.abs(entry.netSats))}
                   </p>
                   <p className="typo-label-01-regular mt-1 tabular-nums text-fg-soft">
                     {formatFiat(satsToFiat(Math.abs(entry.netSats), price), currency)}
@@ -397,11 +398,11 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
               >
                 <div className="min-w-0">
                   <p className="typo-label-02-medium tabular-nums text-fg-loud">
-                    {formatSats(row.sats)} <span className="typo-label-01-regular text-fg-soft">sats</span>
+                    {formatSats(row.sats)}
                   </p>
                   <p className="typo-label-01-regular mt-1 truncate text-fg-soft">
                     {row.firstSeen
-                      ? new Date(row.firstSeen * 1000).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
+                      ? formatDate(row.firstSeen * 1000, { month: "short", day: "numeric", year: "numeric" })
                       : "First seen unknown"}
                   </p>
                 </div>
@@ -414,7 +415,7 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
       {pending.length > 0 && (
         <p className="typo-label-01-regular rounded-xl bg-data-soft px-3 py-2 text-data-strong">
           {formatCount(pending.length)} {plural(pending.length, "pending coin")} ·{" "}
-          {formatSats(pending.reduce((sum, utxo) => sum + utxo.value, 0))} sats (
+          {formatSats(pending.reduce((sum, utxo) => sum + utxo.value, 0))} (
           {formatFiat(satsToFiat(pending.reduce((sum, utxo) => sum + utxo.value, 0), price), currency)}), kept out of
           the cost basis.
         </p>
@@ -536,7 +537,7 @@ export function FeesTile() {
           <p className="typo-label-01-regular mt-1.5 text-fg-soft">
             {feesStatus === "failed" && fees == null
               ? "Couldn't load live fee estimates."
-              : `Live mempool fee rate in sat/vB${fees?.mempoolCount != null ? ` · ${formatSats(fees.mempoolCount)} queued` : ""}`}
+              : `Live mempool fee rate in sat/vB${fees?.mempoolCount != null ? ` · ${formatNumber(fees.mempoolCount)} queued` : ""}`}
           </p>
           {feesStatus === "failed" && fees == null && (
             <button
