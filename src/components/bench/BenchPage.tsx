@@ -25,7 +25,6 @@ import { BenchSample } from "./BenchSample"
 import { splitOutcome } from "@/lib/bench/decompose"
 import {
   runBench,
-  weeklyDeposits,
   type BenchPoint,
   type BenchResult,
   type BenchTrade,
@@ -35,7 +34,6 @@ import {
   buildStrategy,
   defaultParams,
   describeStrategy,
-  STRATEGIES,
   StrategyBuildError,
   type ParamSpec,
   type ParamValues,
@@ -43,50 +41,34 @@ import {
   type StrategyDesc,
 } from "@/lib/bench/strategies"
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
-import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIndex } from "@/lib/bench/windows"
+import { defaultWindow, windowOptions } from "@/lib/bench/windows"
+import {
+  buildField,
+  contributionFor,
+  defaultProfileRuns,
+  evaluateGrid,
+  gridAxes as computeGridAxes,
+  resultEndsInCash,
+  runSelection,
+  sidebarProfiles,
+  startIndexFor,
+  type AlignedRun,
+  type ProfileRun,
+  type RunInputs,
+} from "@/lib/bench/run"
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
 import { APP_LOCALE, formatCount, plural } from "@/lib/locale"
 import { Slider } from "./Slider"
-import type { ProfileRun } from "./StrategyRow"
 import { cn } from "@/lib/utils"
 
 type Status = "loading" | "ready" | "error"
 type Pane = "empty" | "money" | "results"
-
-/** One strategy's equity over the window, keyed by its id. */
-type FieldRun = { id: string; points: BenchPoint[] }
 
 const shortDay = (t: number) =>
   new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
 
 const usd = formatUsd
 const sats = formatSats
-
-/** Six axis values around the current setting, clamped to the spec bounds.
- *  Spanning the full registry range produced a grid where a third of the cells
- *  were impossible (fast ≥ slow) and the rest useless (EMA 300 over 4 years). */
-function axisValues(spec: ParamSpec, current = 0, count = 6): number[] {
-  const min = spec.min ?? 0
-  const max = spec.max ?? 1
-  const isInt = spec.kind === "int"
-  const base = current > 0 ? current : Number(spec.default) || min
-  let lo = Math.max(min, base * 0.45)
-  let hi = Math.min(max, base * 1.85)
-  if (hi <= lo) {
-    lo = min
-    hi = max
-  }
-  const round = (v: number) => {
-    const stepped = spec.step && spec.step >= 1 ? Math.round(v / spec.step) * spec.step : Math.round(v * 100) / 100
-    return isInt ? Math.round(stepped) : stepped
-  }
-  const out: number[] = []
-  for (let i = 0; i < count; i++) {
-    const v = round(lo + ((hi - lo) * i) / (count - 1))
-    if (!out.includes(v)) out.push(v)
-  }
-  return out
-}
 
 /** The bench as a Workbench: the profiles stay on the left as a short list,
  *  always visible; the right pane is the question you are answering. Choosing a
@@ -312,7 +294,6 @@ export function BenchBody() {
   // start out. The options are derived from the series actually loaded, so "4Y"
   // can no longer silently mean two years.
   const offeredYears = React.useMemo(() => windowOptions(candles.length), [candles.length])
-  const windowStart = windowStartIndex(candles.length, periodYears)
 
   /** The money half of a run, shared by the hero and every card. */
   const moneyCfg = React.useMemo(
@@ -326,98 +307,26 @@ export function BenchBody() {
     [plan, feeBps],
   )
 
-  const runCfg = React.useMemo(
-    () => ({
-      ...moneyCfg,
-      startIndex: built ? Math.max(windowStart, built.warmup) : windowStart,
-    }),
-    [moneyCfg, built, windowStart],
+  const inputs = React.useMemo<RunInputs>(
+    () => ({ candles, years: periodYears, money: moneyCfg }),
+    [candles, periodYears, moneyCfg],
   )
 
-  /** One card's numbers on the shared window. A profile whose warmup cannot fit
-   *  the window says why instead of pretending to run. */
-  const profileFor = React.useCallback(
-    (profileDesc: StrategyDesc, values: ParamValues): ProfileRun => {
-      let strategy: Strategy
-      try {
-        strategy = profileDesc.build(values)
-      } catch (error) {
-        return {
-          desc: profileDesc,
-          values,
-          curve: null,
-          satsAlpha: null,
-          equityAlpha: null,
-          endsInCash: false,
-          trades: null,
-          available: false,
-          error: error instanceof Error ? error.message : "These parameters do not build a valid strategy.",
-          invalidParams: true,
-          reason: null,
-        }
-      }
-      if (!fitsWindow(candles.length, periodYears, strategy.warmup)) {
-        const need = minWindowYears(candles.length, strategy.warmup)
-        return {
-          desc: profileDesc,
-          values,
-          curve: null,
-          satsAlpha: null,
-          equityAlpha: null,
-          endsInCash: false,
-          trades: null,
-          available: false,
-          error: null,
-          reason: need === null ? "Needs more history" : `Needs ${need} ${plural(need, "year")}`,
-        }
-      }
-      try {
-        const ran = runBench(candles, { ...moneyCfg, startIndex: Math.max(windowStart, strategy.warmup) }, strategy)
-        return {
-          desc: profileDesc,
-          values,
-          curve: ran.points.map((point) => point.stratEquity),
-          satsAlpha: ran.stats.satsAlpha,
-          equityAlpha: ran.stats.equityAlpha,
-          endsInCash: (ran.points.at(-1)?.stratSats ?? 0) === 0,
-          trades: ran.stats.trades,
-          available: true,
-          error: null,
-          reason: null,
-        }
-      } catch (error) {
-        return {
-          desc: profileDesc,
-          values,
-          curve: null,
-          satsAlpha: null,
-          equityAlpha: null,
-          endsInCash: false,
-          trades: null,
-          available: false,
-          error: error instanceof Error ? error.message : "Couldn't run this profile on this window.",
-          reason: null,
-        }
-      }
-    },
-    [candles, moneyCfg, periodYears, windowStart],
-  )
+  /** The other profiles at their defaults, computed once per money/window
+   *  change and reused by the sidebar and the envelope band. */
+  const defaultProfiles = React.useMemo(() => defaultProfileRuns(inputs), [inputs])
 
-  /** The other profiles, each at its defaults: computed once per money/window
-   *  change rather than on every parameter drag of the chosen one. */
-  const defaultProfiles = React.useMemo(() => {
-    if (candles.length === 0) return []
-    return STRATEGIES.map((s) => profileFor(s, defaultParams(s)))
-  }, [candles.length, profileFor])
+  /** The selected profile runs once with its own parameters; the results pane
+   *  and its sidebar row both read the same outcome. */
+  const selection = React.useMemo(() => runSelection(inputs, desc, params, built), [inputs, desc, params, built])
+  const result = selection.result
 
   /** What the plan really puts in over the simulated window, from the same weekly
    *  boundaries the engine injects on — so the promise and the run agree. */
   const contributed = React.useMemo(() => {
-    if (candles.length === 0) return null
-    const start = built ? Math.max(windowStart, built.warmup) : windowStart
-    const weekly = weeklyDeposits(candles, start, plan.weeklyDCA)
-    return { ...weekly, initial: plan.initialCapital, total: plan.initialCapital + weekly.total }
-  }, [candles, built, windowStart, plan])
+    const start = startIndexFor(candles.length, periodYears, built?.warmup ?? 0)
+    return contributionFor(candles, start, plan)
+  }, [candles, periodYears, built, plan])
 
   const noisy = contributed !== null && isNoisyPlan(plan.initialCapital, contributed.total - plan.initialCapital)
 
@@ -430,45 +339,17 @@ export function BenchBody() {
     }
   }, [candles.length, offeredYears, periodYears])
 
-  const result = React.useMemo(() => {
-    if (candles.length === 0 || !built) return null
-    try {
-      return { ok: true as const, value: runBench(candles, runCfg, built) }
-    } catch (e) {
-      return { ok: false as const, error: e instanceof Error ? e.message : "Couldn't run the backtest on this window." }
-    }
-  }, [candles, runCfg, built])
-
   React.useEffect(() => {
     if (metricChoice.current !== "auto" || !result) return
-    const lastSats = result.ok ? (result.value.points.at(-1)?.stratSats ?? 0) : null
-    setMetricState(lastSats === 0 ? "equity" : "sats")
+    setMetricState(result.ok && resultEndsInCash(result.value) ? "equity" : "sats")
   }, [result])
 
   // The sidebar list reads the same run as the results: the chosen profile uses
-  // the live parameters, the others keep their defaults.
-  const profiles = React.useMemo<ProfileRun[]>(() => {
-    if (candles.length === 0) return []
-    return STRATEGIES.map((s) => {
-      if (s.id !== strategyId) return defaultProfiles.find((p) => p.desc.id === s.id) ?? profileFor(s, defaultParams(s))
-      if (result?.ok) {
-        const { points, stats } = result.value
-        return {
-          desc: s,
-          values: params,
-          curve: points.map((point) => point.stratEquity),
-          satsAlpha: stats.satsAlpha,
-          equityAlpha: stats.equityAlpha,
-          endsInCash: (points.at(-1)?.stratSats ?? 0) === 0,
-          trades: stats.trades,
-          available: true,
-          error: null,
-          reason: null,
-        }
-      }
-      return profileFor(s, params)
-    })
-  }, [candles.length, defaultProfiles, strategyId, result, profileFor, params])
+  // the live parameters, the others keep their default runs.
+  const profiles = React.useMemo<ProfileRun[]>(
+    () => sidebarProfiles(selection, strategyId, defaultProfiles),
+    [selection, strategyId, defaultProfiles],
+  )
 
   React.useEffect(() => {
     if (result?.ok) setFrame(result.value.points.length - 1)
@@ -489,39 +370,12 @@ export function BenchBody() {
   }, [playing, reduce, result])
 
   const grid = React.useMemo(() => {
-    // 36 full backtests on one fixed window (runCfg.startIndex): comparable.
-    if (tab !== "lab" || candles.length === 0 || !built) return []
-    const [axName, ayName] = desc.axes
-    const axSpec = desc.specs.find((s) => s.name === axName)
-    const aySpec = desc.specs.find((s) => s.name === ayName)
-    if (!axSpec || !aySpec) return []
-    const xs = axisValues(axSpec, Number(params[axName] ?? axSpec.default))
-    const ys = axisValues(aySpec, Number(params[ayName] ?? aySpec.default))
-    return ys.map((yv) =>
-      xs.map((xv) => {
-        try {
-          const st = runBench(candles, runCfg, buildStrategy(strategyId, { ...params, [axName]: xv, [ayName]: yv })).stats
-          return metric === "sats" ? st.satsAlpha : st.equityAlpha
-        } catch {
-          return NaN
-        }
-      }),
-    )
-  }, [candles, runCfg, built, desc, metric, params, strategyId, tab])
+    // 36 full backtests on the selected window, each floored at its own warmup.
+    if (tab !== "lab" || !built) return []
+    return evaluateGrid(inputs, desc, params, metric)
+  }, [inputs, built, desc, metric, params, tab])
 
-  const gridAxes = React.useMemo(() => {
-    const [axName, ayName] = desc.axes
-    const axSpec = desc.specs.find((s) => s.name === axName)!
-    const aySpec = desc.specs.find((s) => s.name === ayName)!
-    return {
-      xs: axisValues(axSpec, Number(params[axName] ?? axSpec.default)),
-      ys: axisValues(aySpec, Number(params[ayName] ?? aySpec.default)),
-      axName,
-      ayName,
-      axDisplay: axSpec.display,
-      ayDisplay: aySpec.display,
-    }
-  }, [desc, params])
+  const gridAxes = React.useMemo(() => computeGridAxes(desc, params), [desc, params])
 
   const bestHeat = React.useMemo(() => {
     let best: { v: number; x: number; y: number } | null = null
@@ -534,30 +388,15 @@ export function BenchBody() {
   }, [grid])
 
   // Every strategy on the same window: the selected one with the user's own
-  // parameters, the others at their defaults. The band behind the curves and
-  // the sparkline in each pill read the same runs, so they can never disagree.
-  const field = React.useMemo<FieldRun[] | null>(() => {
-    if (candles.length === 0 || !built || !result?.ok) return null
-    const runs: FieldRun[] = [{ id: strategyId, points: result.value.points }]
-    for (const s of STRATEGIES) {
-      if (s.id === strategyId) continue
-      try {
-        runs.push({
-          id: s.id,
-          points: runBench(candles, runCfg, buildStrategy(s.id, defaultParams(describeStrategy(s.id)))).points,
-        })
-      } catch {
-        // A strategy that cannot run on this window contributes nothing.
-      }
-    }
-    const length = runs[0].points.length
-    return runs.every((run) => run.points.length === length) ? runs : null
-  }, [candles, runCfg, built, result, strategyId])
+  // parameters, the others from the same default runs the sidebar reads. The
+  // band aligns those runs by date to the selected curve, so a later start
+  // leaves a gap instead of shifting the series.
+  const field = React.useMemo(() => {
+    if (!result?.ok) return null
+    return buildField(strategyId, result.value, defaultProfiles)
+  }, [result, strategyId, defaultProfiles])
 
-  const peloton = React.useMemo<BenchPoint[][] | null>(
-    () => (field ? field.filter((run) => run.id !== strategyId).map((run) => run.points) : null),
-    [field, strategyId],
-  )
+  const peloton = field?.peloton ?? null
 
   const baseline = plan.baseline === "LUMP_SUM" ? "buy and hold" : "DCA"
 
@@ -598,7 +437,7 @@ export function BenchBody() {
               unit={curveUnit}
               onUnitChange={setCurveUnit}
             />
-          ) : (
+          ) : gridAxes ? (
             <Lab
               result={result.value}
               grid={grid}
@@ -610,7 +449,7 @@ export function BenchBody() {
               params={params}
               setParam={setParam}
             />
-          )}
+          ) : null}
         </div>
       </>
     )
@@ -1035,11 +874,10 @@ function DuelHero({
   reduce: boolean
 }) {
   const cur = result.points[Math.min(frame, result.points.length - 1)]
-  const last = result.points[result.points.length - 1]
   const s = result.stats
   // The verdict describes how the simulation ENDED. Using the scrubbed frame
   // made it claim "finished in cash" at day 1, where no strategy has bought yet.
-  const endsInCash = last.stratSats === 0
+  const endsInCash = resultEndsInCash(result)
   const soldOut = endsInCash && result.trades.some((t) => t.side === "SELL")
   const neverBought = result.trades.length === 0
   const atStart = frame === 0
@@ -1482,7 +1320,7 @@ function ViewTabs({ value, onChange }: { value: "ledger" | "lab"; onChange: (v: 
 function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
   baselineName: string
   result: BenchResult
-  peloton: BenchPoint[][] | null
+  peloton: AlignedRun[] | null
   unit: "usd" | "sats"
   onUnitChange: (unit: "usd" | "sats") => void
 }) {
@@ -1631,7 +1469,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
 function EquityCurves({ points, labels, peloton, unit, trades }: {
   points: BenchPoint[]
   labels: string[]
-  peloton: BenchPoint[][] | null
+  peloton: AlignedRun[] | null
   unit: "usd" | "sats"
   trades: BenchTrade[]
 }) {
@@ -1661,9 +1499,9 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
           row.sellPrice = marker.price
         }
       }
-      // Indexed, not looked up by date: every run shares the same window, so
-      // the i-th point of each one is the same day. A run that cannot line up
-      // leaves a gap in the band instead of shifting it.
+      // Each run is pre-aligned to the selected curve's dates by timestamp, so
+      // index i is the same day in every series. A day before another run's
+      // start has no point and leaves a gap in the band instead of a zero.
       if (peloton) {
         let low = Number.POSITIVE_INFINITY
         let high = Number.NEGATIVE_INFINITY
