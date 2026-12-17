@@ -1,9 +1,8 @@
 import type { APIRoute } from "astro"
 import { isLikelyAddress, type AddressStats } from "@/lib/mempool"
 import { withEdgeCache } from "@/lib/net/edge-cache"
+import { BLOCKCHAIN_ORIGIN, ESPLORA_ORIGIN } from "@/lib/upstream/market"
 
-const BLOCKCHAIN_ORIGIN = "https://blockchain.info"
-const ESPLORA_ORIGIN = "https://blockstream.info"
 const BULK_LIMIT = 100
 
 type MultiAddress = {

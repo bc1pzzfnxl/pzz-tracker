@@ -1,9 +1,7 @@
 import type { APIRoute } from "astro"
 import { isLikelyAddress } from "@/lib/mempool"
 import { withEdgeCache } from "@/lib/net/edge-cache"
-
-const MEMPOOL_ORIGIN = "https://mempool.space"
-const ESPLORA_ORIGIN = "https://blockstream.info"
+import { ESPLORA_ORIGIN, MEMPOOL_ORIGIN } from "@/lib/upstream/market"
 
 export const prerender = false
 

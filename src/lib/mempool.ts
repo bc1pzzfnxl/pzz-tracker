@@ -64,9 +64,6 @@ export function downsampleHistory(
   return [...daily, ...tail]
 }
 
-export type HistoryPolicy = { hourlyTailDays: number; cacheSeconds: number }
-export const HISTORY_POLICY: HistoryPolicy = { hourlyTailDays: 60, cacheSeconds: 600 }
-
 /** Days of the tail kept hourly; older points are downsampled to daily closes. */
 export const DOWN_SAMPLE_TAIL_DAYS = 60
 
