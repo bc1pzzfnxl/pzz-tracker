@@ -16,8 +16,9 @@ live in `[[src/styles/global.css]]`; the palette itself is
 [[docs/adr/0006-three-accents.md]], with the vivid ramp values in
 [[docs/adr/0011-vivid-bench-palette.md]].
 
-The inline script in the document head sets the class before first paint, so the
-app never flashes light on a dark screen.
+The inline script in the document head sets the class before first paint from
+[[src/lib/theme.ts#THEME_STORAGE_KEY]] and [[src/lib/theme.ts#THEME_COLORS]],
+so the app never flashes light on a dark screen.
 [[src/lib/theme.ts#applyTheme]] owns the class, the `color-scheme` property, the
 `theme-color` meta and the stored key.
 

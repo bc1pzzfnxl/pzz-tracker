@@ -30,8 +30,9 @@ Samples are fixed-data renders of the real tiles, not hand-drawn copies:
   [[src/components/ui/loading.tsx#useSampleMode]] is true; skullet draws the
   plot as one block instead of leaving a hole.
 - Benchmark: [[src/components/bench/BenchSample.tsx#BenchSample]] renders the
-  Workbench first paint (profile list plus the `Pick a profile` prompt) while
-  candles load.
+  Workbench first paint while candles load: profile tags and names come from
+  [[src/lib/bench/strategies.ts#STRATEGIES]] and the fixed sample figures sit
+  beside the `Pick a profile` prompt.
 - Transaction drawer: `TxSample` inside
   [[src/components/wallet/TxPanel.tsx#TxPanel]] shapes the summary and party
   lists while the tx is in flight.
@@ -48,7 +49,7 @@ status line shows a shimmer bar instead of `loading market data…`.
 
 The client-only island's first HTML is a static `#boot-skeleton` mirroring the measured skeleton in both vault variants ([[src/pages/index.astro]], [[src/styles/global.css]]).
 
-An inline head script reads `pzz-vault-v1` before paint and sets `data-boot="empty"` when no valid source exists (the same rule as [[src/components/wallet/WalletPage.tsx#WalletScope]]); CSS then shows either the empty grid (EmptyHero copy, Spot, Fees) or the full eight-tile grid. Both variants repeat the real header and footer and mirror each tile's sample geometry — Activity's six rows, Coins' five UTXOs and coin-size strip, the four chart blocks, Fees' columns — so the bars land in the same boxes as the skullet skeleton that takes over.
+An inline head script reads the vault key ([[src/lib/vault.ts#VAULT_STORAGE_KEY]]) before paint and calls [[src/lib/vault.ts#bootVaultIsEmpty]], serialized into the script at build time from that exported self-contained predicate, to set `data-boot="empty"` when no valid source exists ([[src/lib/vault.ts#normalizeVault]] validates each row through the same function); CSS then shows either the empty grid (EmptyHero copy, Spot, Fees) or the full eight-tile grid. The header, nav labels and empty-hero wording are rendered at build time from shared copy ([[src/lib/copy.ts#BRAND_NAME]], [[src/lib/copy.ts#SHELL_LABELS]], [[src/lib/copy.ts#EMPTY_HERO_COPY]]) that the live components render too, and the inline theme script shares [[src/lib/theme.ts#THEME_STORAGE_KEY]] and [[src/lib/theme.ts#THEME_COLORS]] with the app theme code. Both variants repeat the real header and footer and mirror each tile's sample geometry — Activity's six rows, Coins' five UTXOs and coin-size strip, the four chart blocks, Fees' columns — so the bars land in the same boxes as the skullet skeleton that takes over.
 
 It uses the same tokens and a CSS shimmer (`--skullet-radius` as the default bar radius, so `rounded-full` and `rounded-none` match skullet's pills and blocks); the theme class is already on `<html>`, so it paints in the correct appearance before any JavaScript runs. The inline shimmer is pure CSS and stops under `prefers-reduced-motion`; inside the app skullet handles reduced motion itself (bars hold still).
 

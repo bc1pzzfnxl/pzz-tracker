@@ -35,7 +35,37 @@ export type VaultState = {
 
 export const DEFAULT_VAULT: VaultState = { version: 1, currency: "USD", sources: [] }
 
-const STORAGE_KEY = "pzz-vault-v1"
+/** Shared with the inline head script that picks the boot skeleton variant. */
+export const VAULT_STORAGE_KEY = "pzz-vault-v1"
+
+/**
+ * Whether a raw stored vault has no usable Source. Self-contained because
+ * index.astro serializes it into the inline head script with
+ * `String(bootVaultIsEmpty)` before hydration: it must not reference module
+ * constants, imports or closures. normalizeVault validates each row through
+ * this same function, so the boot skeleton and the wallet agree by construction.
+ */
+export function bootVaultIsEmpty(raw: string | null): boolean {
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    const sources =
+      parsed && typeof parsed === "object" && Array.isArray((parsed as { sources?: unknown }).sources)
+        ? (parsed as { sources: unknown[] }).sources
+        : []
+    return !sources.some((s) => {
+      if (!s || typeof s !== "object") return false
+      const row = s as Record<string, unknown>
+      return (
+        typeof row.id === "string" &&
+        typeof row.descriptor === "string" &&
+        (row.kind === "address" || row.kind === "extkey") &&
+        typeof row.label === "string"
+      )
+    })
+  } catch {
+    return true
+  }
+}
 
 export function newSourceId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `src-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -45,7 +75,7 @@ export function newSourceId(): string {
 export function loadVault(): VaultState {
   if (typeof localStorage === "undefined") return DEFAULT_VAULT
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(VAULT_STORAGE_KEY)
     if (!raw) return DEFAULT_VAULT
     return normalizeVault(JSON.parse(raw))
   } catch {
@@ -55,7 +85,7 @@ export function loadVault(): VaultState {
 
 export function saveVault(state: VaultState): void {
   if (typeof localStorage === "undefined") return
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(state))
 }
 
 export function normalizeVault(input: unknown): VaultState {
@@ -63,14 +93,7 @@ export function normalizeVault(input: unknown): VaultState {
   const candidate = input as Partial<VaultState>
   const sources = Array.isArray(candidate.sources)
     ? candidate.sources
-        .filter(
-          (s): s is VaultSource =>
-            !!s &&
-            typeof s.id === "string" &&
-            typeof s.descriptor === "string" &&
-            (s.kind === "address" || s.kind === "extkey") &&
-            typeof s.label === "string",
-        )
+        .filter((s): s is VaultSource => !bootVaultIsEmpty(JSON.stringify({ sources: [s] })))
         .map((source) => ({ ...source, invested: normalizeInvested(source.invested) }))
     : []
   const currency =
