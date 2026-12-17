@@ -146,9 +146,12 @@ registers a series: the gap chart carries a transparent `Line` on the same key s
 the axis and the tooltip see it. Both charts share one `labels` array from the
 Ledger, so the two time axes can never disagree.
 
-The envelope is the other three strategies run at their own defaults on the same
-`startIndex`, indexed by point rather than looked up by date, because every run
-shares the window. Running them costs ~2.6 ms on 1 500 candles.
+The envelope is the other three strategies run at their own defaults, reusing the
+same default runs the sidebar reads ([[src/lib/bench/run.ts#buildField]]), so the
+band adds no extra backtests. Their points are aligned to the selected run's
+dates by timestamp (`t`) rather than assumed to share an index: a profile whose
+warmup pushes its start later leaves a gap where it has no point that day. On the
+full 2,920-candle feed every run shares the window, so alignment is an identity.
 
 The box plot reads the same 36 grid cells as the heatmap: one box per row, over
 the six runs that share its y value. Sats alpha saturates at −100 % the moment a

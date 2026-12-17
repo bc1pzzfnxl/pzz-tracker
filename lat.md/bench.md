@@ -44,9 +44,10 @@ and a neutral dash pill. The intro copy under the sidebar heading states the sam
 rule: each pill is the profile's sats alpha against the baseline, or its equity
 alpha in dollars for a run that ends in cash.
 
-The sidebar reads the same runs as the results: the chosen profile reflects the
-live parameters and the result, while the other three keep their defaults so
-dragging a slider reruns one profile rather than four.
+The sidebar reads the same runs as the results through the run-policy module
+([[src/lib/bench/run.ts#sidebarProfiles]]): the chosen profile reflects the
+live parameters and the result, while the other three keep their default runs
+so dragging a slider reruns one profile rather than four.
 
 ## Parameters
 
@@ -116,6 +117,41 @@ on two years, and a stale choice is reset when a shorter feed lands. At 1,500
 candles the 200-week profile had only ~100 simulated days even in 4Y; 2,920 gives
 it a real window everywhere, and the mempool fallback is resampled to one close
 per day.
+
+### Run policy
+
+[[src/lib/bench/run.ts]] owns the bench's run policy so the page cannot restate it.
+
+[[src/lib/bench/run.ts#startIndexFor]] derives the effective start index
+`max(window start, strategy warmup)`, so no run begins before its own indicators
+are valid. [[src/lib/bench/run.ts#classifyProfile]] classifies a profile as ok,
+invalid params, needs-window (with the `Needs N years` or `Needs more history`
+reason) or run error, keeping the same error strings and flags the sidebar shows.
+[[src/lib/bench/run.ts#resultEndsInCash]] is the single ends-in-cash rule (final
+point `stratSats === 0`, never the scrubbed frame) shared by the sidebar rows
+and the duel verdict.
+
+The sidebar, the envelope band and the parameter grid share the same default runs
+and window policy instead of repeating backtests. [[src/lib/bench/run.ts#runSelection]]
+runs the selected profile once; [[src/lib/bench/run.ts#defaultProfileRuns]]
+computes the other profiles at their defaults once and retains their raw points;
+[[src/lib/bench/run.ts#sidebarProfiles]] builds the rows from those runs; and
+[[src/lib/bench/run.ts#buildField]] feeds the band from the same default
+outcomes with no second `runBench` call. Each default row keeps its own honest
+start (`max(window start, strategy warmup)`), so on short feeds a profile can
+start later than the selected run. [[src/lib/bench/run.ts#buildField]] aligns
+each other run's points to the selected run's dates by timestamp (`t`) through
+[[src/lib/bench/run.ts#alignPoints]], leaving a day before that run's start
+absent rather than shifting the series or substituting zero. On the normal
+2,920-candle feed every run shares the window and the plot is unchanged.
+
+The grid runs 36 backtests on the selected window through
+[[src/lib/bench/run.ts#evaluateGrid]], each cell floored at its own strategy
+warmup so no cell starts before its indicators are valid; invalid combinations
+become `NaN`, never a plausible zero. [[src/lib/bench/run.ts#gridAxes]] and
+[[src/lib/bench/run.ts#axisValues]] own the axis values and display labels. The
+contribution promise uses the same effective start through
+[[src/lib/bench/run.ts#contributionFor]].
 
 ## Results
 
