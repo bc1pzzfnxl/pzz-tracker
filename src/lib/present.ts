@@ -2,9 +2,11 @@
 // Everything here is presentation math: no fetching, no side effects.
 
 import type { ActivityEntry } from "@/lib/btc/activity"
-import { satsToFiat } from "@/lib/btc/portfolio"
+import { satsToFiat, type AllocationRow } from "@/lib/btc/portfolio"
 import type { Candle } from "@/lib/candles"
 import { APP_LOCALE } from "@/lib/locale"
+import type { Spot, SpotCurrency } from "@/lib/mempool"
+import { shortLabel } from "@/lib/vault"
 
 export type Series = Array<[timeMs: number, price: number]>
 
@@ -35,8 +37,8 @@ function valueAt(series: Series, timeMs: number): number | undefined {
 /** One bar of a hero range: a close, and the label the axis and tooltip show. */
 export type PortfolioBar = { label: string; value: number }
 
-/** One segment of the hero's range control and the bars it shows. */
-export type PortfolioRange = { value: string; label: string; bars: PortfolioBar[] }
+/** One segment of the hero's range control, the bars it shows and the change caption. */
+export type PortfolioRange = { value: string; label: string; changeLabel: string; bars: PortfolioBar[] }
 
 /** Hero ranges: last 7 days, five weekly buckets, last twelve monthly closes, and
     the whole history (monthly closes, capped at 60 bars). */
@@ -83,11 +85,69 @@ export function heroRanges(series: Series, sats: number): PortfolioRange[] {
   })
 
   return [
-    { value: "week", label: "Week", bars: week },
-    { value: "month", label: "Month", bars: month },
-    { value: "year", label: "Year", bars: year },
-    { value: "all", label: "All", bars: all },
+    { value: "week", label: "Week", changeLabel: "Last 7 d", bars: week },
+    { value: "month", label: "Month", changeLabel: "Last 5 w", bars: month },
+    { value: "year", label: "Year", changeLabel: "Last 12 mo", bars: year },
+    { value: "all", label: "All", changeLabel: "Since start", bars: all },
   ]
+}
+
+export type PriceMove = {
+  /** Today's spot price in the selected currency, or 0 before the first quote. */
+  price: number
+  /** The price roughly 24 h ago (the last history point at or before then). */
+  previous: number
+  /** The 24 h move in percent, or 0 when there is no positive previous price. */
+  percent: number
+}
+
+/** Today's price and its 24 h move from the spot quote and history series. */
+export function priceMove(
+  spot: Spot | null | undefined,
+  currency: SpotCurrency,
+  history: Series,
+  now = Date.now(),
+): PriceMove {
+  const price = spot ? spot[currency] : 0
+  const target = now - DAY
+  let previous: number | undefined
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i][0] <= target) {
+      previous = history[i][1]
+      break
+    }
+  }
+  if (previous == null) previous = history[0]?.[1] ?? price
+  return { price, previous, percent: previous > 0 ? (price / previous - 1) * 100 : 0 }
+}
+
+export type HeroChange = { amount: number; percent: number; label: string }
+
+/** The change shown under the hero value for the selected range. Falls back to
+    the 24 h spot move when the range has fewer than two bars or a zero first bar. */
+export function heroChange(
+  ranges: PortfolioRange[],
+  range: string,
+  sats: number,
+  price: number,
+  previous: number,
+): HeroChange {
+  const current = ranges.find((entry) => entry.value === range)
+  const bars = current?.bars ?? []
+  const first = bars[0]?.value ?? 0
+  const last = bars[bars.length - 1]?.value ?? satsToFiat(sats, price)
+  if (bars.length > 1 && first > 0) {
+    return {
+      amount: last - first,
+      percent: ((last - first) / first) * 100,
+      label: current?.changeLabel ?? "",
+    }
+  }
+  return {
+    amount: satsToFiat(sats, price - previous),
+    percent: previous > 0 ? (price / previous - 1) * 100 : 0,
+    label: "Last 24 h",
+  }
 }
 
 function sampleEvenly(series: Series, count: number): Series {
@@ -221,4 +281,64 @@ export function spotMarkers(activity: ActivityEntry[], fromMs: number, toMs: num
   }
   inside.sort((a, b) => b.sats - a.sats)
   return inside.slice(0, Math.max(0, limit)).sort((a, b) => a.timeMs - b.timeMs)
+}
+
+/** One source and what it is worth, in the card's currency. */
+export type AllocationClass = {
+  key: string
+  label: string
+  /** The amount held, in the card's currency. */
+  value: number
+  /** The same amount in sats - the unpriced truth, and the unit the rest of the page uses. */
+  sats: number
+  /** A CSS colour. */
+  color: string
+}
+
+/** One hue per source: three accents and a second step of two. The last colour
+    is reserved for the "Others" fold so every rendered row stays distinct. */
+export const ALLOCATION_COLORS = [
+  "var(--accent)",
+  "var(--data)",
+  "var(--positive)",
+  "var(--accent-strong)",
+  "var(--data-strong)",
+] as const
+/** The neutral that belongs to the "Others" row only and never to a source. */
+export const ALLOCATION_OTHERS_COLOR = "var(--fg-soft)"
+
+/**
+ * The Allocation tile's rows: sources with a positive balance, the largest
+ * `limit` (at most the palette size) kept, and the remainder folded into a
+ * single neutral "Others" row when it holds any sats.
+ */
+export function allocationClasses(
+  rows: AllocationRow[],
+  price: number,
+  options: { limit?: number } = {},
+): AllocationClass[] {
+  const limit = Math.max(
+    1,
+    Math.min(options.limit ?? ALLOCATION_COLORS.length, ALLOCATION_COLORS.length),
+  )
+  const live = rows.filter((row) => row.sats > 0)
+  const top = live.slice(0, limit)
+  const rest = live.slice(limit).reduce((sum, row) => sum + row.sats, 0)
+  const classes: AllocationClass[] = top.map((row, index) => ({
+    key: row.descriptor,
+    label: row.label ?? shortLabel(row.descriptor),
+    value: satsToFiat(row.sats, price),
+    sats: row.sats,
+    color: ALLOCATION_COLORS[index],
+  }))
+  if (rest > 0) {
+    classes.push({
+      key: "others",
+      label: "Others",
+      value: satsToFiat(rest, price),
+      sats: rest,
+      color: ALLOCATION_OTHERS_COLOR,
+    })
+  }
+  return classes
 }

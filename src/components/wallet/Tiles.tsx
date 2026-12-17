@@ -10,9 +10,20 @@ import { bucketUtxos, expensiveCount } from "@/lib/btc/consolidate"
 import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
 import type { Candle } from "@/lib/candles"
 import { APP_LOCALE, formatCount, formatList, plural } from "@/lib/locale"
-import { candlesFor, heroRanges, netFlow, pnlSeries, spotMarkers, timeLabel, type PortfolioRange } from "@/lib/present"
-import { shortLabel } from "@/lib/vault"
-import { AllocationBreakdown, type AllocationClass } from "./charts/allocation-breakdown"
+import {
+  allocationClasses,
+  candlesFor,
+  heroChange,
+  heroRanges,
+  netFlow,
+  pnlSeries,
+  priceMove,
+  spotMarkers,
+  timeLabel,
+  type AllocationClass,
+  type PortfolioRange,
+} from "@/lib/present"
+import { AllocationBreakdown } from "./charts/allocation-breakdown"
 import { FlowsArea } from "./charts/flows-area"
 import { HeroBars } from "./charts/hero-bars"
 import { PnlLines } from "./charts/pnl-lines"
@@ -23,17 +34,6 @@ import { useWallet } from "./WalletProvider"
 const DAY = 86_400_000
 /** How many of the wallet's transactions the price chart pins: badges, not a log. */
 const MARKER_LIMIT = 4
-/** The allocation bar's palette in source order: one hue per source, then a
-    second step of the same three accents, then a neutral for the "Others" row.
-    Three hues at two steps each stay distinguishable at 6 px wide. */
-const CLASS_COLORS = [
-  "var(--accent)",
-  "var(--data)",
-  "var(--positive)",
-  "var(--accent-strong)",
-  "var(--data-strong)",
-  "var(--fg-soft)",
-]
 /** A p2wpkh transfer weighs about 140 vB; used for the fee strip's typical cost. */
 const TYPICAL_TX_VB = 140
 /** Spot periods → Coinbase granularity (s) + candle count. 1Y is capped at 300
@@ -55,14 +55,8 @@ export function BitcoinMark({ className = "" }: { className?: string }) {
 
 export function usePrice() {
   const { spot, currency, history } = useWallet()
-  const price = spot ? spot[currency] : 0
-  const previous = React.useMemo(() => {
-    const target = Date.now() - DAY
-    for (let i = history.length - 1; i >= 0; i--) if (history[i][0] <= target) return history[i][1]
-    return history[0]?.[1] ?? price
-  }, [history, price])
-  const percent = previous > 0 ? (price / previous - 1) * 100 : 0
-  return { price, previous, percent, currency }
+  const move = React.useMemo(() => priceMove(spot, currency, history), [spot, currency, history])
+  return { ...move, currency }
 }
 
 export function HeroTile() {
@@ -76,14 +70,7 @@ export function HeroTile() {
 
   // The change follows the visible range; the 24 h spot move is the fallback
   // when a range has fewer than two bars (fresh wallet, feed down).
-  const bars = ranges.find((r) => r.value === range)?.bars ?? []
-  const first = bars[0]?.value ?? 0
-  const last = bars[bars.length - 1]?.value ?? value
-  const rangeLabels: Record<string, string> = { week: "Last 7 d", month: "Last 5 w", year: "Last 12 mo", all: "Since start" }
-  const change =
-    bars.length > 1 && first > 0
-      ? { amount: last - first, percent: ((last - first) / first) * 100, label: rangeLabels[range] ?? "" }
-      : { amount: satsToFiat(sats, price - previous), percent: previous > 0 ? (price / previous - 1) * 100 : 0, label: "Last 24 h" }
+  const change = heroChange(ranges, range, sats, price, previous)
 
   return (
     // The source breakdown lives in the Allocation tile, so the hero carries the
@@ -227,20 +214,10 @@ export function PnlTile() {
 export function AllocationTile() {
   const { allocationRows, status, refresh, currency } = useWallet()
   const { price } = usePrice()
-  const classes: AllocationClass[] = React.useMemo(() => {
-    const rows = allocationRows.filter((row) => row.sats > 0)
-    const top = rows.slice(0, 7)
-    const rest = rows.slice(7).reduce((sum, row) => sum + row.sats, 0)
-    const mapped = top.map((row, index) => ({
-      key: row.descriptor,
-      label: row.label ?? shortLabel(row.descriptor),
-      value: satsToFiat(row.sats, price),
-      sats: row.sats,
-      color: CLASS_COLORS[index % CLASS_COLORS.length],
-    }))
-    if (rest > 0) mapped.push({ key: "others", label: "Others", value: satsToFiat(rest, price), sats: rest, color: CLASS_COLORS[CLASS_COLORS.length - 1] })
-    return mapped
-  }, [allocationRows, price])
+  const classes: AllocationClass[] = React.useMemo(
+    () => allocationClasses(allocationRows, price),
+    [allocationRows, price],
+  )
 
   if (classes.length === 0) {
     if (status === "error")
