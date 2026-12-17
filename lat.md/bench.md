@@ -202,8 +202,9 @@ Pressing `Run the backtest` plays a duel on the equity chart first, then hands t
 curves in dollars (Strategy against the baseline, DCA or buy and hold) race
 across the chart for `DUEL_RACE_MS` (3.6 s) on
 [[src/lib/bench/reveal.ts#easeInOutCubic]], then settle for `DUEL_SETTLE_MS`
-(520 ms); at `DUEL_MS` the results take over
-([[src/lib/bench/reveal.ts#DUEL_MS]]). The legend carries the live dollar values
+(520 ms) and hold on the settled verdict pill for `DUEL_HOLD_MS` (280 ms)
+before the results take over at `DUEL_MS` (4.4 s,
+[[src/lib/bench/reveal.ts#DUEL_MS]]). The legend carries the live dollar values
 of both curves; the leader pill (Strategy leads, DCA leads or Level, with the
 signed gap) pops on every change (`bench-pop`); the tug-of-war bar under the
 legend swings its boundary and knob with `tanh(gap / 600)`; crossing rings flare
@@ -212,15 +213,21 @@ front reaches them; the leading head sends a slow ping (`bench-ping`). The duel
 shows no sats counters: [[src/components/bench/BenchPage.tsx#BenchBody]] mounts
 `DuelStage` instead of the results body while `scene === "duel"`.
 
-At `DUEL_RACE_MS` the finish settles: the winner's ring expands and the header
-pill swaps to the verdict pill
-([[src/components/bench/BenchPage.tsx#duelOutcome]], shared with `DuelHero`). At
-`DUEL_MS` the results body mounts behind a 200 ms fade (`bench-reveal-verdict`);
-the verdict lands with the hand-off and the metrics table, gap chart and money
-waterfall follow at the slots in
-[[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]] (80 / 150 / 220 ms after the
+At `DUEL_RACE_MS` the finish settles: the winner's ring expands over
+`DUEL_SETTLE_MS` and the header pill swaps to the verdict pill
+([[src/components/bench/BenchPage.tsx#duelOutcome]], shared with `DuelHero`);
+the hold keeps that pill on screen before the hand-off. At `DUEL_MS` the results
+body mounts without one blanket fade: its blocks land on the beats in
+[[src/lib/bench/reveal.ts#RUN_LAND]] through `bench-land` (opacity plus a short
+translateY, delay / duration / travel passed as CSS custom properties). The
+verdict pill leads (280 ms, 6 px, at 0 ms), the headline follows (360 ms, 8 px,
+at 80 ms) with its explanation (340 ms, 6 px, at 140 ms), then the two KPI
+cards (300 ms, 8 px, at 200 / 250 ms), the Timeline card (240 ms, 10 px, at
+300 ms) and the curves card (240 ms, 10 px, at 340 ms). The metrics table, gap
+chart and money waterfall follow at the slots in
+[[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]] (400 / 480 / 560 ms after the
 hand-off, rising 10 px over 240 ms via `bench-reveal-rise`; the two cascade
-charts mount on their slot with a 600 ms reveal). The scene settles 900 ms
+charts mount on their slot with a 600 ms reveal). The scene settles 1,200 ms
 after the hand-off. The durable `EquityCurves` chart mounts static
 (`animationDuration={0}`) because the duel already drew the race; `GapCurves`
 and `GapSplit` freeze their reveal duration at mount so later steps never

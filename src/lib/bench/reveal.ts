@@ -8,8 +8,11 @@ export const DUEL_RACE_MS = 3600
 /** Finish settle after the sweep (final ring and verdict pill), in ms. */
 export const DUEL_SETTLE_MS = 520
 
+/** Hold on the settled verdict pill after the settle, before the hand-off, in ms. */
+export const DUEL_HOLD_MS = 280
+
 /** Total duel intro length: the results hand-off starts here. */
-export const DUEL_MS = DUEL_RACE_MS + DUEL_SETTLE_MS
+export const DUEL_MS = DUEL_RACE_MS + DUEL_SETTLE_MS + DUEL_HOLD_MS
 
 /** Per-chart reveal for the cascade plots (gap and waterfall), in ms. */
 export const RUN_CHART_MS = 600
@@ -24,8 +27,29 @@ export const RUN_STEP = {
 } as const
 
 /** When each step starts, in ms after the hand-off: verdict, metrics table,
- *  gap chart, waterfall chart, settled (last chart drawn at 220 + 600). */
-export const RUN_STEP_AT_MS = [0, 0, 80, 150, 220, 900] as const
+ *  gap chart, waterfall chart, settled (last chart drawn at 560 + 600). */
+export const RUN_STEP_AT_MS = [0, 0, 400, 480, 560, 1200] as const
+
+/** One beat of the results landing: start after the hand-off, duration and
+ *  upward travel, in ms / px. */
+export interface LandingBeat {
+  at: number
+  ms: number
+  y: number
+}
+
+/** Landing beats of the verdict card and the panels right under it. The pill
+ *  leads; every next block starts while the previous one is still rising, so
+ *  the hand-off reads as one soft arrival instead of a single pop. */
+export const RUN_LAND = {
+  pill: { at: 0, ms: 280, y: 6 },
+  headline: { at: 80, ms: 360, y: 8 },
+  copy: { at: 140, ms: 340, y: 6 },
+  kpiFirst: { at: 200, ms: 300, y: 8 },
+  kpiSecond: { at: 250, ms: 300, y: 8 },
+  timeline: { at: 300, ms: 240, y: 10 },
+  curves: { at: 340, ms: 240, y: 10 },
+} as const satisfies Record<string, LandingBeat>
 
 /** Delay from one step to the next, in ms; 0 at or past the last step. */
 export function runStepDelay(step: number): number {

@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import {
+  DUEL_HOLD_MS,
   DUEL_MS,
   DUEL_RACE_MS,
   DUEL_SETTLE_MS,
   RUN_CHART_MS,
+  RUN_LAND,
   RUN_STEP,
   RUN_STEP_AT_MS,
   easeInOutCubic,
@@ -14,10 +16,36 @@ import {
 } from "./reveal"
 
 describe("run scene schedule", () => {
-  test("the duel runs long enough to read, then settles before the hand-off", () => {
+  test("the duel runs, settles, then holds on the verdict before the hand-off", () => {
     expect(DUEL_RACE_MS).toBeGreaterThanOrEqual(3000)
     expect(DUEL_SETTLE_MS).toBeGreaterThanOrEqual(300)
-    expect(DUEL_MS).toBe(DUEL_RACE_MS + DUEL_SETTLE_MS)
+    expect(DUEL_HOLD_MS).toBeGreaterThanOrEqual(200)
+    expect(DUEL_MS).toBe(DUEL_RACE_MS + DUEL_SETTLE_MS + DUEL_HOLD_MS)
+  })
+
+  test("the verdict lands in beats, pill first, then the cascade takes over", () => {
+    const beats = [
+      RUN_LAND.pill,
+      RUN_LAND.headline,
+      RUN_LAND.copy,
+      RUN_LAND.kpiFirst,
+      RUN_LAND.kpiSecond,
+      RUN_LAND.timeline,
+      RUN_LAND.curves,
+    ]
+    expect(RUN_LAND.pill.at).toBe(0)
+    expect(RUN_LAND.headline.at).toBeGreaterThan(RUN_LAND.pill.at)
+    for (let i = 1; i < beats.length; i++) {
+      expect(beats[i].at).toBeGreaterThanOrEqual(beats[i - 1].at)
+    }
+    for (const beat of beats) {
+      expect(beat.ms).toBeGreaterThanOrEqual(240)
+      expect(beat.y).toBeGreaterThan(0)
+      // Every landing beat is finished before the scene settles.
+      expect(beat.at + beat.ms).toBeLessThanOrEqual(RUN_STEP_AT_MS[RUN_STEP.done])
+    }
+    // The cascade starts only once the top of the verdict card has landed.
+    expect(RUN_STEP_AT_MS[RUN_STEP.table]).toBeGreaterThanOrEqual(RUN_LAND.curves.at)
   })
 
   test("the verdict lands with the hand-off and the cascade ends after the last chart", () => {

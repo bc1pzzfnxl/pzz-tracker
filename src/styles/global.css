@@ -755,24 +755,28 @@ html[data-boot="empty"] #boot-empty {
     }
 }
 
-/* Results hand-off: the verdict fades in without moving, then the stats
-   blocks rise in their staggered slots. Reduced motion never gets these
-   classes (the page reveals flat in one fade), but keep the safety net for a
-   mid-scene OS setting change. */
-.bench-reveal-verdict {
-    animation: bench-reveal-fade 200ms var(--ease-out) both;
+/* Results hand-off: the verdict pill, headline, copy and the panels under it
+   land on their own beats (delay, duration and travel come from the page as
+   --bench-land-delay / --bench-land-ms / --bench-land-y, so the numbers stay in
+   reveal.ts), then the stats blocks rise in their staggered slots. Reduced
+   motion never gets these classes (the page reveals flat in one fade), but
+   keep the safety net for a mid-scene OS setting change. */
+.bench-land {
+    animation: bench-land var(--bench-land-ms, 300ms) var(--ease-out) var(--bench-land-delay, 0ms) both;
 }
 
 .bench-reveal-rise {
     animation: bench-reveal-rise 240ms var(--ease-out) both;
 }
 
-@keyframes bench-reveal-fade {
+@keyframes bench-land {
     from {
         opacity: 0;
+        transform: translateY(var(--bench-land-y, 8px));
     }
     to {
         opacity: 1;
+        transform: translateY(0);
     }
 }
 
@@ -790,7 +794,7 @@ html[data-boot="empty"] #boot-empty {
 @media (prefers-reduced-motion: reduce) {
     .bench-pop,
     .bench-ping,
-    .bench-reveal-verdict,
+    .bench-land,
     .bench-reveal-rise {
         animation: none;
     }

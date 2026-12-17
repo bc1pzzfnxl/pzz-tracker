@@ -42,7 +42,7 @@ import {
 } from "@/lib/bench/strategies"
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
 import { defaultWindow, windowOptions } from "@/lib/bench/windows"
-import { RUN_CHART_MS, RUN_STEP, runStepDelay } from "@/lib/bench/reveal"
+import { RUN_CHART_MS, RUN_LAND, RUN_STEP, runStepDelay, type LandingBeat } from "@/lib/bench/reveal"
 import { DuelStage } from "./DuelStage"
 import {
   buildField,
@@ -77,6 +77,18 @@ const sats = formatSats
 function revealClass(shown: boolean, instant: boolean, animation: string): string {
   if (!shown) return "opacity-0"
   return instant ? "" : animation
+}
+
+/** One beat of the results landing ([[src/lib/bench/reveal.ts#RUN_LAND]]) as
+ *  custom properties for the `bench-land` keyframe; nothing when the scene was
+ *  cut short (skip or reduced motion), which shows the block flat. */
+function landStyle(instant: boolean, beat: LandingBeat): React.CSSProperties | undefined {
+  if (instant) return undefined
+  return {
+    "--bench-land-delay": `${beat.at}ms`,
+    "--bench-land-ms": `${beat.ms}ms`,
+    "--bench-land-y": `${beat.y}px`,
+  } as React.CSSProperties
 }
 
 type DuelTone = "positive" | "danger" | "neutral"
@@ -558,7 +570,6 @@ export function BenchBody() {
           replayDisabled={reduce}
           onReplay={replayRun}
           onSkip={skipRun}
-          verdictShown={runStep >= RUN_STEP.verdict}
           instant={flat}
         />
         <ViewTabs value={tab} onChange={selectTab} />
@@ -857,7 +868,7 @@ export function BenchBody() {
                       />
                     </div>
                   ) : (
-                    <div className={cn(result?.ok && !flat && "bench-reveal-verdict")}>{results}</div>
+                    <div>{results}</div>
                   )}
                   <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
                     <TextLink onClick={() => setPane("money")}>Adjust the money</TextLink>
@@ -1017,7 +1028,6 @@ function DuelHero({
   replayDisabled,
   onReplay,
   onSkip,
-  verdictShown,
   instant,
 }: {
   baselineName: string
@@ -1028,7 +1038,6 @@ function DuelHero({
   replayDisabled: boolean
   onReplay: () => void
   onSkip: () => void
-  verdictShown: boolean
   instant: boolean
 }) {
   const cur = result.points[Math.min(frame, result.points.length - 1)]
@@ -1058,11 +1067,31 @@ function DuelHero({
             ? "Strategy · sold out · in cash"
             : "Strategy · in cash"
 
+  // The verdict copy is plain strings so the pill, the headline and the
+  // explanation can land on their own beats (see RUN_LAND).
+  const verdictTitle = neverBought
+    ? `The strategy never bought: ${pct(s.equityAlpha)} in dollars, 0 sats`
+    : endsInCash
+      ? `The strategy finished in cash: ${pct(s.equityAlpha)} in dollars, no sats`
+      : tied
+        ? "Dead heat in sats (within 0.1%)"
+        : `${won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by ${formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats`
+  const verdictCopy = neverBought
+    ? "Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the entry thresholds, then run the backtest again."
+    : endsInCash
+      ? soldOut
+        ? "It sold everything on a bearish signal and never bought back. Sats alpha can only read −100%, which is why the dollar figure matters too."
+        : "It ended with no BTC left. Sats alpha can only read −100%, which is why the dollar figure matters too."
+      : tied
+        ? `Timing and ${baselineName} stacked the same BTC here. Equity alpha compares dollars left (${pct(s.equityAlpha)}).`
+        : `Sats alpha compares BTC stacked, equity alpha the dollars left (${pct(s.equityAlpha)}). They disagree when the strategy sells before a drop.`
+
   return (
     <div>
-      {/* No spoiler: the verdict stays in place (space reserved, no travel) and
-          fades in only once the race has settled. */}
-      <div className={revealClass(verdictShown, instant, "bench-reveal-verdict")}>
+      {/* No spoiler: the verdict lands only with the hand-off. The pill leads
+          (it is the duel's own verdict restated), then the headline and its
+          explanation follow on their own beats. */}
+      <div className={cn(!instant && "bench-land")} style={landStyle(instant, RUN_LAND.pill)}>
         <span
           className={cn(
             "typo-label-01-semibold inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 leading-snug tabular-nums",
@@ -1080,49 +1109,25 @@ function DuelHero({
           )}
           {outcome.label}
         </span>
-        {neverBought ? (
-          <>
-            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
-              The strategy never bought: {pct(s.equityAlpha)} in dollars, 0 sats
-            </p>
-            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-              Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the
-              entry thresholds, then run the backtest again.
-            </p>
-          </>
-        ) : endsInCash ? (
-          <>
-            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
-              The strategy finished in cash: {pct(s.equityAlpha)} in dollars, no sats
-            </p>
-            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-              {soldOut
-                ? "It sold everything on a bearish signal and never bought back. Sats alpha can only read −100%, which is why the dollar figure matters too."
-                : "It ended with no BTC left. Sats alpha can only read −100%, which is why the dollar figure matters too."}
-            </p>
-          </>
-        ) : tied ? (
-          <>
-            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">Dead heat in sats (within 0.1%)</p>
-            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-              Timing and {baselineName} stacked the same BTC here. Equity alpha compares dollars left ({pct(s.equityAlpha)}).
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
-              {won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by {formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats
-            </p>
-            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-              Sats alpha compares BTC stacked, equity alpha the dollars left ({pct(s.equityAlpha)}). They disagree when the
-              strategy sells before a drop.
-            </p>
-          </>
-        )}
       </div>
+      <p
+        className={cn("typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud", !instant && "bench-land")}
+        style={landStyle(instant, RUN_LAND.headline)}
+      >
+        {verdictTitle}
+      </p>
+      <p
+        className={cn("typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty", !instant && "bench-land")}
+        style={landStyle(instant, RUN_LAND.copy)}
+      >
+        {verdictCopy}
+      </p>
 
       <div className="mt-4 grid gap-3">
-        <div className="rounded-3xl border border-accent-border bg-accent-tint p-5">
+        <div
+          className={cn("rounded-3xl border border-accent-border bg-accent-tint p-5", !instant && "bench-land")}
+          style={landStyle(instant, RUN_LAND.kpiFirst)}
+        >
           <p className="typo-label-02-semibold text-accent-strong">{kpiLabel}</p>
           <p className="typo-heading-03-semibold mt-1 text-fg-loud tabular-nums">{sats(cur.stratSats)}</p>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-accent-soft">
@@ -1136,7 +1141,10 @@ function DuelHero({
             {cur.stratSats === 0 && !neverBought ? " · all in cash" : ""}
           </p>
         </div>
-        <div className="rounded-3xl border border-data-border bg-data-tint p-5">
+        <div
+          className={cn("rounded-3xl border border-data-border bg-data-tint p-5", !instant && "bench-land")}
+          style={landStyle(instant, RUN_LAND.kpiSecond)}
+        >
           <p className="typo-label-02-semibold text-data-strong">
             {baselineName[0].toUpperCase() + baselineName.slice(1)} sats
           </p>
@@ -1151,7 +1159,10 @@ function DuelHero({
         </div>
       </div>
 
-      <div className="mt-3 rounded-3xl bg-surface-white p-5">
+      <div
+        className={cn("mt-3 rounded-3xl bg-surface-white p-5", !instant && "bench-land")}
+        style={landStyle(instant, RUN_LAND.timeline)}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -1488,7 +1499,6 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
   const pts = result.points
   const s = result.stats
   const gap = s.finalStrat - s.finalBase
-  const verdictShown = step >= RUN_STEP.verdict
   const tableShown = step >= RUN_STEP.table
   const gapShown = step >= RUN_STEP.gap
   const waterfallShown = step >= RUN_STEP.waterfall
@@ -1515,7 +1525,10 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
   ]
   return (
     <div className="mt-3 grid gap-3">
-      <div className="rounded-3xl bg-surface-white p-5">
+      <div
+        className={cn("rounded-3xl bg-surface-white p-5", !instant && "bench-land")}
+        style={landStyle(instant, RUN_LAND.curves)}
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="typo-label-02-medium leading-snug text-fg-normal">
             {unit === "sats" ? "Curves in sats" : "Curves in dollars"} · {result.strategyName}
@@ -1530,7 +1543,6 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
                   : s.satsAlpha < 0
                     ? "text-danger-strong"
                     : "text-fg-normal",
-              revealClass(verdictShown, instant, "bench-reveal-verdict"),
             )}
           >
             Sats alpha {formatSignedPct(s.satsAlpha, 2)}{" "}

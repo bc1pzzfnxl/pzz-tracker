@@ -4,7 +4,7 @@ import * as React from "react"
 import { formatCount } from "@/lib/locale"
 import { formatDate } from "@/lib/chart-format"
 import { formatSignedUsd, formatUsd } from "@/lib/bench/format"
-import { DUEL_MS, DUEL_RACE_MS, easeInOutCubic, easeOutCubic, phaseAt, valueAt } from "@/lib/bench/reveal"
+import { DUEL_MS, DUEL_RACE_MS, DUEL_SETTLE_MS, easeInOutCubic, easeOutCubic, phaseAt, valueAt } from "@/lib/bench/reveal"
 import type { BenchResult } from "@/lib/bench/engine"
 import { cn } from "@/lib/utils"
 
@@ -152,7 +152,7 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
   return [ref, width]
 }
 
-/** rAF clock for the duel; calls `onDone` once when the settle ends. */
+/** rAF clock for the duel; calls `onDone` once when the hold ends. */
 function useDuelClock(durationMs: number, onDone: () => void): number {
   const [t, setT] = React.useState(0)
   const onDoneRef = React.useRef(onDone)
@@ -199,7 +199,8 @@ const verdictTone = (tone: DuelOutcome["tone"]) =>
  * running values, the leader badge pops when the lead changes, a ring flashes
  * where the curves cross, trade dots bloom as the front reaches them, and the
  * tug bar under the legend swings with the gap. After the finish settle the
- * bench hands the pane over to the detailed results.
+ * verdict pill holds for a beat, then the bench hands the pane over to the
+ * detailed results.
  */
 export function DuelStage({ result, strategyName, baselineName, outcome, onSettled, onSkip }: DuelStageProps) {
   const t = useDuelClock(DUEL_MS, onSettled)
@@ -223,7 +224,7 @@ export function DuelStage({ result, strategyName, baselineName, outcome, onSettl
   const gap = stratNow - baseNow
   const lead: "strat" | "base" | "even" = gap > DEADBAND ? "strat" : gap < -DEADBAND ? "base" : "even"
   const atFinish = t >= DUEL_RACE_MS
-  const settle = easeOutCubic(phaseAt(t, DUEL_RACE_MS, DUEL_MS))
+  const settle = easeOutCubic(phaseAt(t, DUEL_RACE_MS, DUEL_RACE_MS + DUEL_SETTLE_MS))
   const tug = Math.min(0.975, Math.max(0.025, 0.5 + 0.5 * Math.tanh(gap / TUG_SCALE)))
 
   const clipW = p <= 0 ? 0 : geo.x(head) + 2
