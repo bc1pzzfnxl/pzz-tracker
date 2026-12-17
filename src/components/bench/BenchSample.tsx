@@ -29,8 +29,8 @@ export function BenchSample() {
     <>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <aside className="rounded-3xl bg-surface-white p-5 lg:sticky lg:top-4">
-          <h2 className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Profiles</h2>
-          <p className="typo-body-02-regular mt-2 text-fg-soft text-pretty">
+          <h2 className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Profiles</h2>
+          <p className="typo-body-02-regular mt-2 text-fg-normal text-pretty">
             Select a profile to compare against the baseline. Every figure on the right reflects this choice.
           </p>
           <div className="mt-4 flex flex-col gap-1.5" aria-hidden>
@@ -38,9 +38,9 @@ export function BenchSample() {
               <div key={profile.id} className="flex w-full items-center gap-2.5 rounded-2xl border border-transparent px-2.5 py-3 sm:gap-3 sm:px-3">
                 <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
                 <span className="min-w-0 flex-1">
-                  <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">{profile.tag}</span>
+                  <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">{profile.tag}</span>
                   <span className="typo-label-02-semibold mt-0.5 block text-balance leading-snug text-fg-loud">{profile.name}</span>
-                  <span className="typo-label-01-regular mt-0.5 block leading-snug text-fg-soft">{profile.meta}</span>
+                  <span className="typo-label-01-regular mt-0.5 block leading-snug text-fg-normal">{profile.meta}</span>
                 </span>
                 <span className="typo-label-01-semibold inline-flex shrink-0 items-center rounded-full px-2 py-1 tabular-nums">
                   {profile.alpha}
@@ -62,7 +62,7 @@ export function BenchSample() {
         </div>
       </div>
 
-      <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-soft text-pretty">
+      <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-normal text-pretty">
         Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and the
         optimizer is in-sample.
       </p>

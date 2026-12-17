@@ -41,10 +41,11 @@ they fit). Drawdown is measured on the injection-adjusted NAV, not raw equity.
 other three strategies shaded behind them as a range and buy/sell points on the
 strategy curve), the gap to DCA over time
 — the margin two curves a few percent apart hide — a split of the final equity
-into paid-in capital, market result and fees, and the metrics table. "Parameter
-grid" holds 36 neighbouring backtests around the current setting with labelled
-axes and the best cell highlighted, plus a box plot per row showing whether a
-setting is robust or a coin toss. In-sample, never a prediction.
+into paid-in capital, market result and fees, and the metrics table, all stacked
+in one full-width column so every plot and its stats share the same edges.
+"Parameter grid" holds 36 neighbouring backtests around the current setting with
+labelled axes and the best cell highlighted, plus a box plot per row showing
+whether a setting is robust or a coin toss. In-sample, never a prediction.
 
 The two panes live in one shell (ADR 0003) at **one URL**: switching swaps them
 in place — no reload, no refetch, no URL change, state preserved, scroll reset.

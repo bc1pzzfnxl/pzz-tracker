@@ -458,10 +458,10 @@ export function BenchBody() {
     <div ref={rootRef} className="mt-8 pb-8">
       <div className="mb-4">
         <h1 className="typo-heading-02-semibold leading-tight text-fg-loud">Benchmark</h1>
-        <p className="typo-label-02-regular mt-1.5 leading-normal text-fg-soft">
+        <p className="typo-label-02-regular mt-1.5 leading-normal text-fg-normal">
           {status === "ready" && source ? (
             <>
-              Live: {source} daily, {formatCount(candles.length)} {plural(candles.length, "candle")}, USD
+              <span className="font-semibold text-accent-strong">Live:</span> {source} daily, {formatCount(candles.length)} {plural(candles.length, "candle")}, USD
             </>
           ) : status === "error" ? (
             "Couldn't load price history"
@@ -474,7 +474,7 @@ export function BenchBody() {
       {status === "error" ? (
         <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white px-6 text-center">
           <p className="typo-label-02-medium leading-snug text-balance text-fg-loud">Couldn't load the benchmark price history.</p>
-          <p className="typo-body-02-regular max-w-sm text-fg-soft text-pretty">Check your connection, then retry.</p>
+          <p className="typo-body-02-regular max-w-sm text-fg-normal text-pretty">Check your connection, then retry.</p>
           <button
             type="button"
             onClick={() => load()}
@@ -491,11 +491,11 @@ export function BenchBody() {
               <h2
                 id="profiles-title"
                 tabIndex={-1}
-                className="typo-label-01-semibold rounded-sm uppercase tracking-[0.08em] text-fg-soft outline-none"
+                className="typo-label-01-semibold rounded-sm uppercase tracking-[0.08em] text-accent-strong outline-none"
               >
                 Profiles
               </h2>
-              <p className="typo-body-02-regular mt-2 text-fg-soft text-pretty">
+              <p className="typo-body-02-regular mt-2 text-fg-normal text-pretty">
                 Select a profile to compare against the baseline. Every figure on the right reflects this choice. The
                 pill is each profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends
                 in cash.
@@ -560,7 +560,7 @@ export function BenchBody() {
                           <span
                             className={cn(
                               "typo-label-01-semibold uppercase tracking-[0.08em] transition-colors duration-150",
-                              active ? "text-accent-strong" : "text-fg-soft",
+                              active ? "text-accent-strong" : "text-fg-normal",
                             )}
                           >
                             {profile.desc.profile.tag}
@@ -568,12 +568,7 @@ export function BenchBody() {
                           <span className="typo-label-02-semibold mt-0.5 block text-balance leading-snug text-fg-loud">
                             {profile.desc.name}
                           </span>
-                          <span
-                            className={cn(
-                              "typo-label-01-regular mt-0.5 block leading-snug text-pretty transition-colors duration-150",
-                              active ? "text-fg-normal" : "text-fg-soft",
-                            )}
-                          >
+                          <span className="typo-label-01-regular mt-0.5 block leading-snug text-pretty text-fg-normal">
                             {meta}
                           </span>
                         </span>
@@ -581,7 +576,7 @@ export function BenchBody() {
                           className={cn(
                             "typo-label-01-semibold inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 tabular-nums",
                             !hasAlpha
-                              ? "bg-surface-soft text-fg-soft"
+                              ? "bg-surface-soft text-fg-normal"
                               : negative
                                 ? "bg-danger-tint text-danger-strong"
                                 : "bg-positive-tint text-positive-strong",
@@ -598,7 +593,7 @@ export function BenchBody() {
                             ? formatSignedPct(alpha as number, 1)
                             : "—"}
                           {hasAlpha ? (
-                            <span className="opacity-70">{profile.endsInCash ? "USD" : "sats"}</span>
+                            <span className="opacity-80">{profile.endsInCash ? "USD" : "sats"}</span>
                           ) : null}
                         </span>
                         <ArrowRight
@@ -606,7 +601,7 @@ export function BenchBody() {
                           size={14}
                           className={cn(
                             "max-[380px]:hidden transition-[color,transform] duration-200 ease-out motion-reduce:transition-none",
-                            active ? "translate-x-0.5 text-accent-strong" : "text-fg-soft",
+                            active ? "translate-x-0.5 text-accent-strong" : "text-fg-normal",
                           )}
                         />
                       </button>
@@ -629,7 +624,7 @@ export function BenchBody() {
               ) : pane === "money" ? (
                 <section className="rounded-3xl bg-surface-white p-6 sm:p-8">
                   <header className="mb-6">
-                    <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Money &amp; window</p>
+                    <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Money &amp; window</p>
                     <h2
                       ref={headingRef}
                       tabIndex={-1}
@@ -637,16 +632,16 @@ export function BenchBody() {
                     >
                       {desc.name}
                     </h2>
-                    <p className="typo-body-02-regular mt-2 max-w-prose text-fg-soft text-pretty">
+                    <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
                       Set what this profile trades with. Both sides receive the same money; only the timing differs.
                     </p>
                     <div className="mt-4 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3.5">
-                      <p className="typo-label-02-semibold text-fg-loud">How this profile works</p>
+                      <p className="typo-label-02-semibold text-accent-strong">How this profile works</p>
                       <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">{desc.profile.rule}</p>
                       <dl className="mt-3 grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
                         {desc.profile.how.map((row) => (
                           <div key={row.label}>
-                            <dt className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">{row.label}</dt>
+                            <dt className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">{row.label}</dt>
                             <dd className="typo-body-02-regular mt-1 text-fg-normal text-pretty">{row.text}</dd>
                           </div>
                         ))}
@@ -670,7 +665,7 @@ export function BenchBody() {
                     noisy={noisy}
                   />
                   <div className="mt-6 border-t border-border-sub pt-5">
-                    <p className="typo-label-02-medium text-fg-soft">Profile parameters</p>
+                    <p className="typo-label-02-semibold text-accent-strong">Profile parameters</p>
                     <div className="mt-4">
                       <StrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
                     </div>
@@ -697,7 +692,7 @@ export function BenchBody() {
               ) : (
                 <section className="rounded-3xl bg-surface-white p-6 sm:p-8">
                   <header className="mb-2">
-                    <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">Results</p>
+                    <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Results</p>
                     <h2
                       ref={headingRef}
                       tabIndex={-1}
@@ -717,7 +712,7 @@ export function BenchBody() {
             </div>
           </div>
 
-          <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-normal text-pretty">
             Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and
             the optimizer is in-sample.
           </p>
@@ -940,7 +935,7 @@ function DuelHero({
           <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
             The strategy never bought: {pct(s.equityAlpha)} in dollars, 0 sats
           </p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
             Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the
             entry thresholds, then run the backtest again.
           </p>
@@ -950,7 +945,7 @@ function DuelHero({
           <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
             The strategy finished in cash: {pct(s.equityAlpha)} in dollars, no sats
           </p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
             {soldOut
               ? "It sold everything on a bearish signal and never bought back. Sats alpha can only read −100%, which is why the dollar figure matters too."
               : "It ended with no BTC left. Sats alpha can only read −100%, which is why the dollar figure matters too."}
@@ -959,7 +954,7 @@ function DuelHero({
       ) : tied ? (
         <>
           <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">Dead heat in sats (within 0.1%)</p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
             Timing and {baselineName} stacked the same BTC here. Equity alpha compares dollars left ({pct(s.equityAlpha)}).
           </p>
         </>
@@ -968,14 +963,14 @@ function DuelHero({
           <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
             {won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by {formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats
           </p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
             Sats alpha compares BTC stacked, equity alpha the dollars left ({pct(s.equityAlpha)}). They disagree when the
             strategy sells before a drop.
           </p>
         </>
       )}
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <div className="mt-4 grid gap-3">
         <div className="rounded-3xl border border-accent-border bg-accent-tint p-5">
           <p className="typo-label-02-semibold text-accent-strong">{kpiLabel}</p>
           <p className="typo-heading-03-semibold mt-1 text-fg-loud tabular-nums">{sats(cur.stratSats)}</p>
@@ -1034,7 +1029,7 @@ function DuelHero({
             />
           </div>
         </div>
-        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-soft text-pretty">
+        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
           {atStart
             ? "Start of the simulation: the strategy still holds cash, the baseline has already bought."
             : `Values above are for ${day(cur.t)}.`}{" "}
@@ -1200,7 +1195,7 @@ function MoneyFields({
 function Caveat({ children }: { children: React.ReactNode }) {
   return (
     <p className="typo-body-02-regular mt-2 flex max-w-prose items-start gap-2 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3 text-fg-normal text-pretty">
-      <TriangleAlert aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-fg-soft" />
+      <TriangleAlert aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-fg-normal" />
       <span>{children}</span>
     </p>
   )
@@ -1224,13 +1219,13 @@ function Notice({
     <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white p-6 text-center">
       <p
         className={`typo-heading-02-semibold leading-tight text-balance ${
-          muted ? "animate-pulse text-fg-soft motion-reduce:animate-none" : "text-fg-loud"
+          muted ? "animate-pulse text-fg-normal motion-reduce:animate-none" : "text-fg-loud"
         }`}
       >
         {title}
       </p>
-      {body ? <p className="typo-body-02-regular max-w-prose text-fg-soft text-pretty">{body}</p> : null}
-      {hint ? <p className="typo-body-02-regular max-w-prose text-fg-soft text-pretty">{hint}</p> : null}
+      {body ? <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">{body}</p> : null}
+      {hint ? <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">{hint}</p> : null}
       {action}
     </div>
   )
@@ -1253,7 +1248,7 @@ function ResetLink({ onClick, children }: { onClick: () => void; children: React
     <button
       type="button"
       onClick={onClick}
-      className="typo-label-01-medium text-fg-soft underline underline-offset-2 outline-none transition-colors duration-150 pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+      className="typo-label-01-medium text-fg-normal underline underline-offset-2 outline-none transition-colors duration-150 pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
     >
       {children}
     </button>
@@ -1307,7 +1302,7 @@ function ViewTabs({ value, onChange }: { value: "ledger" | "lab"; onChange: (v: 
           className={`typo-label-02-medium -mb-px border-b-2 pb-2 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus ${
             value === t.id
               ? "border-accent font-semibold text-accent-strong"
-              : "border-transparent text-fg-soft pointer-fine:hover:text-fg-loud"
+              : "border-transparent text-fg-normal pointer-fine:hover:text-fg-loud"
           }`}
         >
           {t.label}
@@ -1348,16 +1343,16 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
     ["Trades / fees", `${formatCount(s.trades)} · ${usd(s.fees)}`, baselineName],
   ]
   return (
-    <div className="mt-3 grid gap-3 lg:grid-cols-5">
-      <div className="rounded-3xl bg-surface-white p-5 lg:col-span-3">
+    <div className="mt-3 grid gap-3">
+      <div className="rounded-3xl bg-surface-white p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="typo-label-02-medium leading-snug text-fg-soft">
+          <p className="typo-label-02-medium leading-snug text-fg-normal">
             {unit === "sats" ? "Curves in sats" : "Curves in dollars"} · {result.strategyName}
           </p>
           <p
             className={`typo-label-02-semibold leading-snug tabular-nums ${
               !Number.isFinite(s.satsAlpha)
-                ? "text-fg-soft"
+                ? "text-fg-normal"
                 : s.satsAlpha > 0
                   ? "text-positive-strong"
                   : s.satsAlpha < 0
@@ -1366,7 +1361,22 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
             }`}
           >
             Sats alpha {formatSignedPct(s.satsAlpha, 2)}{" "}
-            <span className="text-fg-soft">· Equity alpha {formatSignedPct(s.equityAlpha, 2)}</span>
+            <span className="text-fg-normal">
+              · Equity alpha{" "}
+              <span
+                className={
+                  !Number.isFinite(s.equityAlpha)
+                    ? undefined
+                    : s.equityAlpha > 0
+                      ? "text-positive-strong"
+                      : s.equityAlpha < 0
+                        ? "text-danger-strong"
+                        : undefined
+                }
+              >
+                {formatSignedPct(s.equityAlpha, 2)}
+              </span>
+            </span>
           </p>
         </div>
         <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} />
@@ -1398,42 +1408,42 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
           </div>
         </div>
         {peloton ? (
-          <p className="typo-body-02-regular mt-2 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
             The band shows the other strategies, each at its defaults: what the same money did without this pick.
           </p>
         ) : null}
       </div>
-      <div className="overflow-hidden rounded-3xl bg-surface-white lg:col-span-2">
+      <div className="overflow-hidden rounded-3xl bg-surface-white">
         <table className="w-full text-left tabular-nums">
           <thead>
-            <tr className="typo-label-01-medium text-fg-soft">
-              <th className="px-2 py-3 font-medium leading-snug sm:px-3">Metric</th>
-              <th className="px-2 py-3 font-medium leading-snug sm:px-3">Strategy</th>
-              <th className="px-2 py-3 font-medium leading-snug sm:px-3">Baseline</th>
+            <tr className="typo-label-01-medium text-fg-normal">
+              <th className="px-2 py-3 font-medium leading-snug text-fg-normal sm:px-4">Metric</th>
+              <th className="px-2 py-3 font-medium leading-snug text-accent-strong sm:px-4">Strategy</th>
+              <th className="px-2 py-3 font-medium leading-snug text-data-strong sm:px-4">Baseline</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(([k, a, b]) => (
               <tr key={k} className="border-t border-border-soft">
-                <td className="typo-label-02-medium px-2 py-3 leading-snug text-fg-normal text-pretty sm:px-3">{k}</td>
-                <td className="typo-label-02-semibold px-2 py-3 leading-snug text-fg-loud sm:px-3">{a}</td>
-                <td className="typo-label-02-medium px-2 py-3 leading-snug text-fg-normal text-pretty sm:px-3">{b}</td>
+                <td className="typo-label-02-medium px-2 py-3 leading-snug text-fg-normal text-pretty sm:px-4">{k}</td>
+                <td className="typo-label-02-semibold px-2 py-3 leading-snug text-fg-loud sm:px-4">{a}</td>
+                <td className="typo-label-02-medium px-2 py-3 leading-snug text-data-strong text-pretty sm:px-4">{b}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="typo-body-02-regular max-w-prose px-2 py-3 text-fg-soft text-pretty sm:px-3">
+        <p className="typo-body-02-regular max-w-prose px-2 py-3 text-fg-normal text-pretty sm:px-4">
           Zero look-ahead: signals at close fill at next open, fees + slippage included.
         </p>
       </div>
 
-      <div className="rounded-3xl bg-surface-white p-5 lg:col-span-3">
+      <div className="rounded-3xl bg-surface-white p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="typo-label-02-medium text-fg-soft">Gap to {baselineName}, dollars</p>
+          <p className="typo-label-02-semibold text-data-strong">Gap to {baselineName}, dollars</p>
           <p className="typo-label-02-semibold tabular-nums text-fg-loud">{formatSignedUsd(gap)}</p>
         </div>
         <GapCurves points={pts} labels={labels} baselineName={baselineName} />
-        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-soft text-pretty">
+        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
           {gap >= 0 ? "Above" : "Below"} zero the strategy is {gap >= 0 ? "ahead of" : "behind"} the baseline at the end
           of the window. The two curves hide their own margin; this is it.
           {widest && Math.abs(widest.value) > Math.abs(gap) + 1 ? (
@@ -1449,10 +1459,10 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
           {usd(s.finalBase)}.
         </p>
       </div>
-      <div className="rounded-3xl bg-surface-white p-5 lg:col-span-2">
-        <p className="typo-label-02-medium text-fg-soft">Where the money came from</p>
+      <div className="rounded-3xl bg-surface-white p-5">
+        <p className="typo-label-02-medium text-fg-normal">Where the money came from</p>
         <GapSplit result={result} />
-        <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-soft text-pretty">
+        <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
           Your own dollars, the market's share, and what trading cost ({usd(s.fees)} here, already inside the final bar).
         </p>
       </div>
@@ -1544,7 +1554,7 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
     [value],
   )
   return (
-    <div className="mt-3 h-56" aria-hidden>
+    <div className="mt-3 h-64 sm:h-72" aria-hidden>
       <LineChart data={rows} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 14, right: 8, bottom: 38, left: 62 }} animationDuration={600}>
         <Grid horizontal />
         {peloton ? (
@@ -1604,7 +1614,7 @@ function GapCurves({ points, labels, baselineName }: { points: BenchPoint[]; lab
     [baselineName],
   )
   return (
-    <div className="mt-3 h-36" aria-hidden>
+    <div className="mt-3 h-44 sm:h-52" aria-hidden>
       <LineChart data={data} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 10, right: 8, bottom: 32, left: 58 }} animationDuration={600}>
         <Grid horizontal highlightRowValues={[0]} />
         <Line dataKey="gap" stroke="transparent" strokeWidth={0} showHighlight={false} fadeEdges={false} />
@@ -1639,12 +1649,12 @@ function GapSplit({ result }: { result: BenchResult }) {
   )
 
   if (!split) {
-    return <p className="typo-body-02-regular mt-3 text-fg-soft text-pretty">There is no equity result to split on this window.</p>
+    return <p className="typo-body-02-regular mt-3 text-fg-normal text-pretty">There is no equity result to split on this window.</p>
   }
 
   return (
     <>
-      <div className="mt-3 h-44" aria-hidden>
+      <div className="mt-3 h-48 sm:h-56" aria-hidden>
         <BarChart
           className="h-full"
           data={rows}
@@ -1714,7 +1724,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="typo-label-03-semibold leading-snug text-balance text-fg-loud">Try neighbouring settings</h2>
-          <p className="typo-body-02-regular mt-1 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-1 max-w-prose text-fg-normal text-pretty">
             Each cell re-runs the whole backtest on the same window. Click or tap a cell to load its settings.
           </p>
         </div>
@@ -1744,11 +1754,11 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
         <table className="border-separate border-spacing-1">
           <thead>
             <tr>
-              <th className="typo-label-01-regular w-24 pr-2 text-right align-bottom leading-normal text-fg-soft">
+              <th className="typo-label-01-regular w-24 pr-2 text-right align-bottom leading-normal text-fg-normal">
                 {axes.ayDisplay} (rows) / {axes.axDisplay} (columns)
               </th>
               {axes.xs.map((xv) => (
-                <th key={xv} className="typo-label-01-medium px-1 pb-1 text-center font-medium text-fg-soft tabular-nums">
+                <th key={xv} className="typo-label-01-medium px-1 pb-1 text-center font-medium text-fg-normal tabular-nums">
                   {xv}
                 </th>
               ))}
@@ -1757,7 +1767,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
           <tbody>
             {axes.ys.map((yv) => (
               <tr key={yv}>
-                <th className="typo-label-01-medium pr-1 text-right font-medium text-fg-soft tabular-nums">{yv}</th>
+                <th className="typo-label-01-medium pr-1 text-right font-medium text-fg-normal tabular-nums">{yv}</th>
                 {axes.xs.map((xv) => {
                   const v = cell(xv, yv)
                   const active = Number(params[axes.axName]) === xv && Number(params[axes.ayName]) === yv
@@ -1796,7 +1806,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
           </tbody>
         </table>
       </div>
-      <p className="typo-body-02-regular mt-2 max-w-prose text-fg-soft text-pretty">
+      <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
         Green means the strategy beat {baselineName} over {formatCount(s.days)} days, measured in{" "}
         {metric === "sats" ? "Sats alpha" : "Equity alpha"}. In-sample result, not a prediction.
       </p>
@@ -1828,11 +1838,11 @@ function Spread({ rows, axDisplay, ayDisplay, metric }: {
     <section className="mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="typo-label-02-semibold leading-snug text-balance text-fg-loud">Spread across {axDisplay}</h3>
-        {spread ? <p className="typo-label-01-regular text-fg-soft">One box per {ayDisplay}</p> : null}
+        {spread ? <p className="typo-label-01-regular text-fg-normal">One box per {ayDisplay}</p> : null}
       </div>
       {spread ? (
         <>
-          <div className="mt-3 h-44" aria-hidden>
+          <div className="mt-3 h-48 sm:h-56" aria-hidden>
             <BarChart
               className="h-full"
               data={rows}
@@ -1870,7 +1880,7 @@ function Spread({ rows, axDisplay, ayDisplay, metric }: {
               />
             </BarChart>
           </div>
-          <p className="typo-body-02-regular mt-2 max-w-prose text-fg-soft text-pretty">
+          <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
             Each box is the middle half of the runs at one {ayDisplay}, across every {axDisplay},{" "}
             {metric === "sats" ? "in sats alpha" : "in equity alpha"}; the line across it is the median, the whiskers
             the rest. A box clear of zero is robust, a box straddling it is a coin toss.

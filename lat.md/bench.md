@@ -158,6 +158,12 @@ contribution promise uses the same effective start through
 The Results pane holds the duel verdict, the two tinted sat counters, the replay
 timeline and the two result tabs.
 
+All of it stacks in one full-width column: the verdict, both counters, the
+timeline, the curves, the metrics table, the gap chart and the money split share
+the same left and right edges, so every plot and its stats line up vertically.
+
+The Results pane labels its three overline roles (Profiles, Money & window, Results) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
+
 The verdict opens with an outcome pill (`Beat DCA`, `Lagged DCA`, `Dead heat`,
 `Never bought`, or a neutral `In cash · beat DCA by 74.6% in dollars` when the
 run ends in cash; icon plus colour), the Strategy cards and series use the accent

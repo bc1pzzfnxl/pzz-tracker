@@ -589,7 +589,7 @@ select {
     --chart-marker-background: var(--surface-white);
     --chart-marker-border: var(--border-sub);
     --chart-marker-foreground: var(--fg-loud);
-    --chart-label: var(--fg-soft);
+    --chart-label: var(--fg-normal);
     --chart-scale-mix: var(--surface-white);
     --chart-scale-01: var(--surface-soft);
     --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
