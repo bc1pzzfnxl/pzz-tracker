@@ -22,23 +22,24 @@ Eight tiles, each answering one question:
 
 The header switches to a second pane, **Benchmark**, which backtests four
 strategies (Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W
-SMA Valuation — a TS port of the `pzz-bench` Go engine with its param registry)
+SMA Valuation - a TS port of the `pzz-bench` Go engine with its param registry)
 against DCA/lump-sum on real daily market data (Binance klines, mempool
-fallback). The pane is a **three-step setup** — Strategy, Money, Results — with a
-stepper that stays put while the card slides between steps. Strategy is a list of
-expandable rows: each row carries the profile at a glance (rule, headline alpha,
-trade count) and expands to its equity curve, how it trades, its real parameters,
-and `Choose`. Money is
-one question — invest now, weekly, or both — and shows what the plan actually
-contributes; the baseline follows from the mode. Both portfolios are simulated
-over the **same window** — from the strategy's warmup boundary — so a long-warmup
-strategy cannot be judged against a DCA that compounded for years while it waited.
-The window options come from the series actually loaded (2,920 daily candles, so
-1Y/2Y/4Y are only offered where they fit). Drawdown is measured on the
-injection-adjusted NAV, not raw equity.
+fallback). The pane is a **Workbench**: profiles stay on the left as a list with
+their rule, trade count and alpha pill, and the right pane moves through the
+empty prompt, Money and Results with no stepper - choosing a profile opens Money,
+`Run the backtest` opens Results, and changing your mind returns to either pane
+without losing the run. Money asks one question - invest now, weekly, or both -
+and shows what the plan actually contributes; the baseline follows from the mode,
+and the chosen profile's real parameter controls sit below with its rule and how
+it trades. Both portfolios are simulated over the **same window** - from the
+strategy's warmup boundary - so a long-warmup strategy cannot be judged against a
+DCA that compounded for years while it waited. The window options come from the
+series actually loaded (2,920 daily candles, so 1Y/2Y/4Y are only offered where
+they fit). Drawdown is measured on the injection-adjusted NAV, not raw equity.
 
 "Curves & metrics" holds four cards: the equity curves (dollars or sats, with the
-other three strategies shaded behind them as a range), the gap to DCA over time
+other three strategies shaded behind them as a range and buy/sell points on the
+strategy curve), the gap to DCA over time
 — the margin two curves a few percent apart hide — a split of the final equity
 into paid-in capital, market result and fees, and the metrics table. "Parameter
 grid" holds 36 neighbouring backtests around the current setting with labelled

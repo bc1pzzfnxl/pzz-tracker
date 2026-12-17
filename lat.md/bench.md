@@ -215,5 +215,5 @@ a warning can never read as a data series. See
 
 The retired prototype surface (`StrategyRow`, `Wizard`, the step flow and the
 vendored collapsible) has been removed; the Workbench in
-[[src/components/bench/BenchPage.tsx#BenchBody]] is the only bench UI. `ProfileRun`
-is declared locally in `BenchPage.tsx`.
+[[src/components/bench/BenchPage.tsx#BenchBody]] is the only bench UI.
+`ProfileRun` and the run policy live in [[src/lib/bench/run.ts]].

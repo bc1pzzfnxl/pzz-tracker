@@ -16,9 +16,11 @@ export interface BenchConfig {
   feeRate: number // decimal, e.g. 0.001
   slippageRate: number // decimal, e.g. 0.0005
   baseline: BaselineType
-  /** Absolute candle index where BOTH portfolios start. The UI fixes this
-   *  across the parameter grid so every cell is compared on the same window,
-   *  same days and same invested capital. Defaults to the strategy warmup. */
+  /** Absolute candle index where BOTH portfolios start. The UI computes it as
+   *  the later of the window start and each strategy's warmup, so no run or
+   *  parameter-grid cell begins before its indicators are valid. Defaults to
+   *  the strategy warmup (or the later of window start and warmup with
+   *  `windowDays`). */
   startIndex?: number
   /** Trailing window length in candles; the start is clamped to at least the
    *  strategy warmup so indicators still warm up on pre-window candles. */
