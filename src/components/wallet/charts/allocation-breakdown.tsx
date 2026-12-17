@@ -10,8 +10,8 @@
 import * as React from "react"
 
 import { ChartCard } from "@/components/ui/chart-card"
-import { formatFiat, formatSats } from "@/lib/btc/portfolio"
-import { formatPercent } from "@/lib/chart-format"
+import { formatFiat } from "@/lib/btc/portfolio"
+import { formatPercent, formatSats } from "@/lib/chart-format"
 import type { SpotCurrency } from "@/lib/mempool"
 import { cn } from "@/lib/utils"
 import { TileHeading } from "./parts"
@@ -127,7 +127,7 @@ function AllocationBreakdown({
                           off ? "text-fg-disable" : "text-fg-soft",
                         )}
                       >
-                        {formatSats(item.sats, locale)} sats
+                        {formatSats(item.sats, locale)}
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -167,7 +167,7 @@ function AllocationBreakdown({
           </div>
 
           <p className="sr-only">
-            Allocation of {money(total)} ({formatSats(totalSats, locale)} sats):{" "}
+            Allocation of {money(total)} ({formatSats(totalSats, locale)}):{" "}
             {shown.map((item, index) => `${item.label} ${formatPercent(shares[index] ?? 0, { locale, maximumFractionDigits: 1 })} (${money(item.value)})`).join(", ")}.
           </p>
         </>

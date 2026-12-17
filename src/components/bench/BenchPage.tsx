@@ -45,7 +45,8 @@ import {
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
 import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIndex } from "@/lib/bench/windows"
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
-import { APP_LOCALE, formatCount, plural } from "@/lib/locale"
+import { formatDate } from "@/lib/chart-format"
+import { formatCount, plural } from "@/lib/locale"
 import { Slider } from "./Slider"
 import type { ProfileRun } from "./StrategyRow"
 import { cn } from "@/lib/utils"
@@ -56,8 +57,7 @@ type Pane = "empty" | "money" | "results"
 /** One strategy's equity over the window, keyed by its id. */
 type FieldRun = { id: string; points: BenchPoint[] }
 
-const shortDay = (t: number) =>
-  new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
+const shortDay = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
 
 const usd = formatUsd
 const sats = formatSats
@@ -1047,7 +1047,7 @@ function DuelHero({
   const tied = !Number.isFinite(s.satsAlpha) || Math.abs(s.satsAlpha) < 0.05
   const won = s.satsAlpha > 0
   const pct = (v: number) => formatSignedPct(v, 1)
-  const day = (t: number) => new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
+  const day = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
   const shortWindow = s.days < 180
 
   const cashAlpha = s.equityAlpha
@@ -1500,7 +1500,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
   }, [pts])
   const labels = React.useMemo(
     () =>
-      pts.map((point) => new Date(point.t).toLocaleDateString(APP_LOCALE, { month: "short", year: "2-digit" })),
+      pts.map((point) => formatDate(point.t, { month: "short", year: "2-digit" })),
     [pts],
   )
   const rows: Array<[string, string, string]> = [

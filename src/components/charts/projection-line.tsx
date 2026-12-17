@@ -3,6 +3,7 @@
 import { type CurveFactory, curveLinear } from "d3-shape";
 import { m } from "motion/react";
 import { type ReactNode, useCallback, useId, useMemo } from "react";
+import { formatNumber } from "@/lib/chart-format";
 import { useChartStable, useYScale } from "./chart-context";
 import { LinePath, linePathD } from "./line-path";
 import { type PatternPresetId, renderPatternPreset } from "./pattern-preset";
@@ -486,7 +487,7 @@ function ProjectionHorizon({
           x={x + radius}
           y={labelBelow ? y + radius + LABEL_GAP : y - radius - LABEL_GAP}
         >
-          {formatLabel ? formatLabel(value) : value.toLocaleString()}
+          {formatLabel ? formatLabel(value) : formatNumber(value, { maximumFractionDigits: 3 })}
         </text>
       ) : null}
     </>

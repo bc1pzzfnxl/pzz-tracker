@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
+import { formatSats } from "@/lib/chart-format"
 import { formatCount, plural } from "@/lib/locale"
 import type { Spot, SpotCurrency } from "@/lib/mempool"
 import { shortLabel, type Invested, type VaultSource } from "@/lib/vault"
@@ -144,8 +145,8 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
             : status !== "ready" || sats == null
               ? "Loading balance…"
               : spot
-                ? `${formatSats(sats)} sats · ${formatFiat(satsToFiat(sats, spot[currency]), currency)}`
-                : `${formatSats(sats)} sats`
+                ? `${formatSats(sats)} · ${formatFiat(satsToFiat(sats, spot[currency]), currency)}`
+                : formatSats(sats)
           return (
             <li key={source.id} className="flex flex-col gap-3 rounded-2xl border border-border-soft p-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">

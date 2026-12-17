@@ -3,7 +3,8 @@
 import * as React from "react"
 import { consolidationPlan } from "@/lib/btc/consolidate"
 import type { ScriptStandard } from "@/lib/btc/descriptor"
-import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
+import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
+import { formatNumber, formatSats } from "@/lib/chart-format"
 import { formatCount, plural } from "@/lib/locale"
 import { addressesOf } from "@/lib/vault"
 import { Modal } from "./Modal"
@@ -56,7 +57,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
 
   const copy = async () => {
     if (!plan || rate == null) return
-    const text = `Consolidate ${formatCount(plan.inputs)} coins into ${formatCount(plan.outputs)} ${plural(plan.outputs, "output")} at ${rate} sat/vB: ~${formatCount(plan.vsize)} vB, fee ${formatCount(plan.feeSats)} sats, net ${formatCount(plan.netSats)} sats.`
+    const text = `Consolidate ${formatCount(plan.inputs)} coins into ${formatCount(plan.outputs)} ${plural(plan.outputs, "output")} at ${rate} sat/vB: ~${formatNumber(plan.vsize)} vB, fee ${formatSats(plan.feeSats)}, net ${formatSats(plan.netSats)}.`
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
@@ -126,9 +127,9 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
 
       {plan ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <PlanStat label="Size" value={`~${formatSats(plan.vsize)} vB`} />
-          <PlanStat label="Fee" value={`${formatSats(plan.feeSats)} sats`} hint={formatFiat(satsToFiat(plan.feeSats, price), currency)} />
-          <PlanStat label="You keep" value={`${formatSats(plan.netSats)} sats`} hint={formatFiat(satsToFiat(plan.netSats, price), currency)} />
+          <PlanStat label="Size" value={`~${formatNumber(plan.vsize)} vB`} />
+          <PlanStat label="Fee" value={formatSats(plan.feeSats)} hint={formatFiat(satsToFiat(plan.feeSats, price), currency)} />
+          <PlanStat label="You keep" value={formatSats(plan.netSats)} hint={formatFiat(satsToFiat(plan.netSats, price), currency)} />
           <PlanStat
             label="Cost"
             value={`${plan.costPct < 0.01 && plan.costPct > 0 ? "<0.01" : plan.costPct.toFixed(2)}%`}

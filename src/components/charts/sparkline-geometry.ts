@@ -7,6 +7,7 @@ import {
   area as d3Area,
   line as d3Line,
 } from "d3-shape";
+import { formatNumber } from "@/lib/chart-format";
 
 export type SparklineCurve = "linear" | "monotone" | "natural" | "step";
 
@@ -260,10 +261,11 @@ export function sparklineIndexAtX(
 }
 
 function formatCompact(value: number): string {
-  return new Intl.NumberFormat("en", {
+  return formatNumber(value, {
+    locale: "en",
     notation: "compact",
     maximumFractionDigits: 1,
-  }).format(value);
+  });
 }
 
 /** Screen-reader summary, e.g. "12 points, from 3.1K to 4.2K, up 35%". */

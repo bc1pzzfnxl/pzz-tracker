@@ -4,8 +4,9 @@ import * as React from "react"
 import { Loading } from "@/components/ui/loading"
 import { fetchTx, type TxResponse } from "@/lib/api"
 import { summarizeTx, type TxParty } from "@/lib/btc/tx"
-import { formatFiat, formatSats, satsToFiat } from "@/lib/btc/portfolio"
-import { APP_LOCALE, formatCount, plural } from "@/lib/locale"
+import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
+import { formatDate, formatNumber, formatSats } from "@/lib/chart-format"
+import { formatCount, plural } from "@/lib/locale"
 import type { SpotCurrency } from "@/lib/mempool"
 import { watchedAddresses } from "@/lib/vault"
 import { Modal } from "./Modal"
@@ -111,16 +112,16 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
         {summary && (
           <>
             <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label="Fee" value={summary.feeSats != null ? `${formatSats(summary.feeSats)} sats` : "—"} hint={summary.satPerVb != null ? `${summary.satPerVb.toFixed(1)} sat/vB` : undefined} />
-              <Stat label="Size" value={`${formatSats(summary.vsize)} vB`} />
+              <Stat label="Fee" value={summary.feeSats != null ? formatSats(summary.feeSats) : "—"} hint={summary.satPerVb != null ? `${summary.satPerVb.toFixed(1)} sat/vB` : undefined} />
+              <Stat label="Size" value={`${formatNumber(summary.vsize)} vB`} />
               <Stat
                 label="Block time"
-                value={summary.timeMs != null ? new Date(summary.timeMs).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" }) : "In mempool"}
-                hint={summary.timeMs != null ? new Date(summary.timeMs).toLocaleTimeString(APP_LOCALE, { hour: "2-digit", minute: "2-digit" }) : undefined}
+                value={summary.timeMs != null ? formatDate(summary.timeMs, { month: "short", day: "numeric", year: "numeric" }) : "In mempool"}
+                hint={summary.timeMs != null ? formatDate(summary.timeMs, { hour: "2-digit", minute: "2-digit", hour12: false }) : undefined}
               />
               <Stat
                 label="Net to you"
-                value={`${summary.netSats > 0 ? "+" : summary.netSats < 0 ? "−" : ""}${formatSats(Math.abs(summary.netSats))} sats`}
+                value={`${summary.netSats > 0 ? "+" : summary.netSats < 0 ? "−" : ""}${formatSats(Math.abs(summary.netSats))}`}
                 hint={formatFiat(satsToFiat(Math.abs(summary.netSats), price), currency)}
                 tone={summary.netSats > 0 ? "in" : summary.netSats < 0 ? "out" : undefined}
               />
@@ -219,7 +220,7 @@ function PartyList({ title, parties, price, currency }: { title: string; parties
               )}
             </div>
             <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">
-              {formatSats(party.sats)} <span className="typo-label-01-regular text-fg-soft">sats</span>
+              {formatSats(party.sats)}
               <span className="typo-label-01-regular ml-2 text-fg-soft">{formatFiat(satsToFiat(party.sats, price), currency)}</span>
             </p>
           </li>
