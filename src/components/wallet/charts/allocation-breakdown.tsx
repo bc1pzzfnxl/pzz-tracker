@@ -13,21 +13,10 @@ import { ChartCard } from "@/components/ui/chart-card"
 import { formatFiat, formatSats } from "@/lib/btc/portfolio"
 import { formatPercent } from "@/lib/chart-format"
 import type { SpotCurrency } from "@/lib/mempool"
+import type { AllocationClass } from "@/lib/present"
 import { cn } from "@/lib/utils"
 import { TileHeading } from "./parts"
 import { APP_LOCALE } from "@/lib/locale"
-
-/** One source and what it is worth, in the card's currency. */
-type AllocationClass = {
-  key: string
-  label: string
-  /** The amount held, in the card's currency. */
-  value: number
-  /** The same amount in sats - the unpriced truth, and the unit the rest of the page uses. */
-  sats: number
-  /** A CSS colour. */
-  color: string
-}
 
 type AllocationBreakdownProps = Omit<React.ComponentProps<"div">, "children"> & {
   title?: string

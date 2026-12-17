@@ -1,6 +1,21 @@
 import { describe, expect, test } from "bun:test"
-import { candlesFor, heroRanges, netFlow, pnlSeries, spotMarkers, type Series } from "./present"
+import {
+  ALLOCATION_COLORS,
+  ALLOCATION_OTHERS_COLOR,
+  allocationClasses,
+  candlesFor,
+  heroChange,
+  heroRanges,
+  netFlow,
+  pnlSeries,
+  priceMove,
+  spotMarkers,
+  type PortfolioRange,
+  type Series,
+} from "./present"
 import type { ActivityEntry } from "@/lib/btc/activity"
+import type { AllocationRow } from "@/lib/btc/portfolio"
+import type { Spot } from "@/lib/mempool"
 
 const DAY = 86_400_000
 /** 2026-11-08 12:00 UTC, so "today" is 2026-11-08 whatever the machine's zone. */
@@ -182,5 +197,188 @@ describe("candlesFor", () => {
       expect(candle.high).toBe(Math.max(candle.open, candle.close))
       expect(candle.low).toBe(Math.min(candle.open, candle.close))
     }
+  })
+})
+
+describe("priceMove", () => {
+  const spot = { time: NOW, USD: 105, EUR: 96, GBP: 84, CAD: 141, CHF: 92, AUD: 158, JPY: 15_800 } satisfies Spot
+
+  test("takes the last history point at or before 24 h ago", () => {
+    const history: Series = [
+      [NOW - 3 * DAY, 90],
+      [NOW - DAY, 100],
+      [NOW - 12 * 3_600_000, 102],
+      [NOW, 104],
+    ]
+    const move = priceMove(spot, "USD", history, NOW)
+    expect(move.price).toBe(105)
+    expect(move.previous).toBe(100)
+    expect(move.percent).toBeCloseTo(5, 10)
+  })
+
+  test("the 24 h boundary itself is included", () => {
+    const history: Series = [
+      [NOW - 2 * DAY, 80],
+      [NOW - DAY, 100],
+      [NOW - 3_600_000, 102],
+    ]
+    expect(priceMove(spot, "USD", history, NOW).previous).toBe(100)
+  })
+
+  test("uses the currency's own quote", () => {
+    const move = priceMove(spot, "EUR", [[NOW - DAY, 96]], NOW)
+    expect(move.price).toBe(96)
+    expect(move.previous).toBe(96)
+    expect(move.percent).toBe(0)
+  })
+
+  test("falls back to the earliest point when history is younger than a day", () => {
+    const history: Series = [
+      [NOW - 12 * 3_600_000, 80],
+      [NOW - 3_600_000, 90],
+    ]
+    const move = priceMove(spot, "USD", history, NOW)
+    expect(move.previous).toBe(80)
+    expect(move.percent).toBeCloseTo((105 / 80 - 1) * 100, 10)
+  })
+
+  test("empty history keeps the current price as previous, so the move is flat", () => {
+    expect(priceMove(spot, "USD", [], NOW)).toEqual({ price: 105, previous: 105, percent: 0 })
+  })
+
+  test("no quote and a zero previous price never divide by zero", () => {
+    expect(priceMove(null, "USD", [[NOW - DAY, 100]], NOW)).toEqual({ price: 0, previous: 100, percent: -100 })
+    expect(priceMove(spot, "USD", [[NOW - DAY, 0]], NOW)).toEqual({ price: 105, previous: 0, percent: 0 })
+    expect(priceMove(null, "USD", [], NOW)).toEqual({ price: 0, previous: 0, percent: 0 })
+  })
+})
+
+describe("heroChange", () => {
+  const ranges: PortfolioRange[] = [
+    { value: "week", label: "Week", changeLabel: "Last 7 d", bars: [{ label: "a", value: 100 }, { label: "b", value: 120 }] },
+    { value: "month", label: "Month", changeLabel: "Last 5 w", bars: [{ label: "a", value: 200 }, { label: "b", value: 150 }] },
+    { value: "year", label: "Year", changeLabel: "Last 12 mo", bars: [{ label: "a", value: 50 }, { label: "b", value: 75 }] },
+    { value: "all", label: "All", changeLabel: "Since start", bars: [{ label: "a", value: 10 }, { label: "b", value: 11 }] },
+  ]
+
+  test("uses the first and last bar of the selected range", () => {
+    expect(heroChange(ranges, "week", BTC, PRICE, 90)).toEqual({ amount: 20, percent: 20, label: "Last 7 d" })
+    const down = heroChange(ranges, "month", BTC, PRICE, 90)
+    expect(down.amount).toBe(-50)
+    expect(down.percent).toBeCloseTo(-25, 10)
+    expect(down.label).toBe("Last 5 w")
+  })
+
+  test("every range carries its own change caption", () => {
+    const labels = ranges.map((range) => heroChange(ranges, range.value, BTC, PRICE, 90).label)
+    expect(labels).toEqual(["Last 7 d", "Last 5 w", "Last 12 mo", "Since start"])
+    const fromHero = heroRanges(
+      Array.from({ length: 10 }, (_, i) => [NOW - (9 - i) * DAY, PRICE] as [number, number]),
+      BTC,
+    )
+    expect(fromHero.map((range) => range.changeLabel)).toEqual(["Last 7 d", "Last 5 w", "Last 12 mo", "Since start"])
+  })
+
+  test("a zero first bar falls back to the 24 h spot move", () => {
+    const zeroFirst: PortfolioRange[] = [
+      { value: "week", label: "Week", changeLabel: "Last 7 d", bars: [{ label: "a", value: 0 }, { label: "b", value: 120 }] },
+    ]
+    const change = heroChange(zeroFirst, "week", BTC, PRICE, 80_000)
+    expect(change.label).toBe("Last 24 h")
+    expect(change.amount).toBe(20_000)
+    expect(change.percent).toBeCloseTo(25, 10)
+  })
+
+  test("single-bar and empty ranges fall back to the 24 h spot move", () => {
+    const single: PortfolioRange[] = [
+      { value: "week", label: "Week", changeLabel: "Last 7 d", bars: [{ label: "a", value: 100 }] },
+    ]
+    const expected = { amount: 20_000, percent: 25, label: "Last 24 h" }
+    expect(heroChange(single, "week", BTC, PRICE, 80_000)).toEqual(expected)
+    expect(heroChange([], "week", BTC, PRICE, 80_000)).toEqual(expected)
+    expect(heroChange(ranges, "missing", BTC, PRICE, 80_000)).toEqual(expected)
+  })
+
+  test("the 24 h fallback is flat when previous is zero or negative", () => {
+    const change = heroChange([], "week", BTC, 100, 0)
+    expect(change).toEqual({ amount: 100, percent: 0, label: "Last 24 h" })
+  })
+})
+
+describe("allocationClasses", () => {
+  const row = (n: number, sats: number, label?: string): AllocationRow => ({
+    descriptor: `bc1qsource${n}0000000000000000000000000000000000`,
+    label,
+    sats,
+    share: 0,
+  })
+
+  test("drops rows with no positive balance and returns nothing when all are empty", () => {
+    const classes = allocationClasses([row(1, 0), row(2, 500)], PRICE)
+    expect(classes.map((entry) => entry.key)).toEqual([row(2, 500).descriptor])
+    expect(allocationClasses([row(1, 0)], PRICE)).toEqual([])
+    expect(allocationClasses([], PRICE)).toEqual([])
+  })
+
+  test("maps the top rows and folds the rest into Others with summed sats and value", () => {
+    const rows = Array.from({ length: ALLOCATION_COLORS.length + 3 }, (_, i) => row(i, (i + 1) * BTC, `Source ${i}`))
+    const classes = allocationClasses(rows, PRICE)
+    expect(classes).toHaveLength(ALLOCATION_COLORS.length + 1)
+    expect(classes.slice(0, ALLOCATION_COLORS.length).map((entry) => entry.sats)).toEqual(
+      rows.slice(0, ALLOCATION_COLORS.length).map((entry) => entry.sats),
+    )
+    for (const [index, entry] of classes.slice(0, ALLOCATION_COLORS.length).entries()) {
+      expect(entry.key).toBe(rows[index].descriptor)
+      expect(entry.label).toBe(`Source ${index}`)
+      expect(entry.value).toBeCloseTo((entry.sats / BTC) * PRICE, 10)
+      expect(entry.color).toBe(ALLOCATION_COLORS[index])
+    }
+    const folded = rows.slice(ALLOCATION_COLORS.length)
+    const expectedSats = folded.reduce((sum, entry) => sum + entry.sats, 0)
+    const others = classes.at(-1)
+    expect(others).toEqual({
+      key: "others",
+      label: "Others",
+      value: (expectedSats / BTC) * PRICE,
+      sats: expectedSats,
+      color: ALLOCATION_OTHERS_COLOR,
+    })
+  })
+
+  test("Others appears only when there is a remainder to fold", () => {
+    const exact = Array.from({ length: ALLOCATION_COLORS.length }, (_, i) => row(i, BTC))
+    const noneLeft = allocationClasses(exact, PRICE)
+    expect(noneLeft).toHaveLength(ALLOCATION_COLORS.length)
+    expect(noneLeft.some((entry) => entry.key === "others")).toBe(false)
+
+    const withExtra = allocationClasses([...exact, row(99, BTC)], PRICE)
+    expect(withExtra.at(-1)?.key).toBe("others")
+    expect(withExtra.at(-1)?.sats).toBe(BTC)
+  })
+
+  test("every rendered row, including Others, gets a unique colour", () => {
+    const rows = Array.from({ length: 20 }, (_, i) => row(i, (20 - i) * BTC))
+    const classes = allocationClasses(rows, PRICE)
+    const colours = classes.map((entry) => entry.color)
+    expect(new Set(colours).size).toBe(classes.length)
+    expect(ALLOCATION_COLORS).not.toContain(ALLOCATION_OTHERS_COLOR)
+  })
+
+  test("the limit can lower the kept rows but never exceeds the palette", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => row(i, (12 - i) * BTC))
+    const two = allocationClasses(rows, PRICE, { limit: 2 })
+    expect(two.map((entry) => entry.key)).toEqual([row(0, 0).descriptor, row(1, 0).descriptor, "others"])
+    expect(two[2].sats).toBe(rows.slice(2).reduce((sum, entry) => sum + entry.sats, 0))
+
+    const huge = allocationClasses(rows, PRICE, { limit: 100 })
+    expect(huge).toHaveLength(ALLOCATION_COLORS.length + 1)
+    expect(new Set(huge.map((entry) => entry.color)).size).toBe(huge.length)
+  })
+
+  test("falls back to the short descriptor when a row has no label", () => {
+    const rows = [row(1, BTC), row(2, BTC, "Cold storage")]
+    const classes = allocationClasses(rows, PRICE)
+    expect(classes[0].label).toBe("bc1qso…0000")
+    expect(classes[1].label).toBe("Cold storage")
   })
 })

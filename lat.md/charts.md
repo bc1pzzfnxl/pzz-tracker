@@ -86,6 +86,12 @@ so two sources share the card's height evenly and eight still fit. Clicking a
 source takes it out of the split and recomputes the rest; the row stays, muted,
 and "Show all" puts it back.
 
+`allocationClasses` in `src/lib/present.ts` owns the row fold and palette: empty
+sources are dropped, the largest `ALLOCATION_COLORS.length` sources each get a
+distinct source colour, and any remainder is folded into a single neutral
+"Others" row (`ALLOCATION_OTHERS_COLOR`) that never reuses a source colour, so
+no rendered row wraps around the palette.
+
 ## Pinned transactions
 
 The Bitcoin tile marks the wallet's own biggest moves as a rug under the price: one 2 px tick per day, on the timeline.
@@ -171,7 +177,9 @@ the bottom of a plot covers the pill instead of its last row hiding under it.
 
 The chart layer holds no arithmetic; the series it draws are tested upstream.
 
-`heroRanges`, `candlesFor`, `pnlSeries`, `netFlow` and `spotMarkers` live in
-`src/lib/present.ts` and are covered by `src/lib/present.test.ts`, including the
-rule that every All-range bar carries its own month label so the tooltip can
-name it, and that a marker is picked by size inside the window, never by date.
+`heroRanges`, `heroChange`, `priceMove`, `allocationClasses`, `candlesFor`,
+`pnlSeries`, `netFlow` and `spotMarkers` live in `src/lib/present.ts` and are
+covered by `src/lib/present.test.ts`, including the rule that every All-range
+bar carries its own month label so the tooltip can name it, that the hero change
+follows the selected range with a 24 h fallback and owns its range captions, and
+that a marker is picked by size inside the window, never by date.
