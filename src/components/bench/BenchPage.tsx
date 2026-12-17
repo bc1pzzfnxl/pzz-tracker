@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowRight, Check, MousePointerClick, TrendingDown, TrendingUp, Wallet } from "lucide-react"
+import { ArrowRight, Check, MousePointerClick, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
 import { Band } from "@/components/charts/band"
 import { Bar } from "@/components/charts/bar"
 import { BarChart } from "@/components/charts/bar-chart"
@@ -12,6 +12,7 @@ import { Grid } from "@/components/charts/grid"
 import { Line } from "@/components/charts/line"
 import { LineChart } from "@/components/charts/line-chart"
 import { ProfitLossLine, profitLossColor } from "@/components/charts/profit-loss-line"
+import { Scatter } from "@/components/charts/scatter"
 import { ChartTooltip } from "@/components/charts/tooltip"
 import { waterfallData } from "@/components/charts/waterfall"
 import { XAxis } from "@/components/charts/x-axis"
@@ -19,14 +20,23 @@ import { YAxis } from "@/components/charts/y-axis"
 import { cachedBenchCandles, loadBenchCandles } from "@/lib/bench/cache"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { Loading } from "@/components/ui/loading"
+import { useIsomorphicLayoutEffect, useReducedMotion } from "@/hooks/use-chart-motion"
 import { BenchSample } from "./BenchSample"
 import { splitOutcome } from "@/lib/bench/decompose"
-import { runBench, weeklyDeposits, type BenchPoint, type BenchResult, type Ohlc } from "@/lib/bench/engine"
+import {
+  runBench,
+  weeklyDeposits,
+  type BenchPoint,
+  type BenchResult,
+  type BenchTrade,
+  type Ohlc,
+} from "@/lib/bench/engine"
 import {
   buildStrategy,
   defaultParams,
   describeStrategy,
   STRATEGIES,
+  StrategyBuildError,
   type ParamSpec,
   type ParamValues,
   type Strategy,
@@ -96,7 +106,16 @@ export function BenchBody() {
   const [capital, setCapital] = React.useState(1000)
   const [periodYears, setPeriodYears] = React.useState(2)
   const [tab, setTab] = React.useState<"ledger" | "lab">("ledger")
-  const [metric, setMetric] = React.useState<"sats" | "equity">("sats")
+  const [metricState, setMetricState] = React.useState<"sats" | "equity">("sats")
+  // "auto" lets the run pick the reading: a strategy that ends in cash holds 0
+  // BTC, so sats alpha reads −100% by construction and the dollar figure is the
+  // meaningful one. A manual pick sticks until another profile is chosen.
+  const metricChoice = React.useRef<"auto" | "sats" | "equity">("auto")
+  const metric = metricState
+  const setMetric = (m: "sats" | "equity") => {
+    metricChoice.current = m
+    setMetricState(m)
+  }
   // The curves start in dollars, the unit the equity is actually held in; sats
   // is the second reading, for the KPI the bench is built around.
   const [curveUnit, setCurveUnit] = React.useState<"usd" | "sats">("usd")
@@ -111,6 +130,50 @@ export function BenchBody() {
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     [],
   )
+
+  // Glide: one shared accent tint slides between the profile rows instead of
+  // the old and new rows cross-fading in place. Rows are measured against
+  // the relative list; a hidden bench (`hidden` in AppShell) measures 0, so
+  // nothing is painted until the pane is visible.
+  const reducePill = useReducedMotion()
+  const activeProfileId = pane !== "empty" ? strategyId : null
+  const profileListRef = React.useRef<HTMLDivElement | null>(null)
+  const profileRowRefs = React.useRef<Record<string, HTMLButtonElement | null>>({})
+  const [pill, setPill] = React.useState<{ top: number; height: number } | null>(null)
+  const [pillReady, setPillReady] = React.useState(false)
+
+  const measurePill = React.useCallback(() => {
+    const row = activeProfileId ? profileRowRefs.current[activeProfileId] : null
+    if (!row || row.offsetHeight === 0) {
+      setPill(null)
+      return
+    }
+    setPill((prev) => {
+      const next = { top: row.offsetTop, height: row.offsetHeight }
+      return prev && prev.top === next.top && prev.height === next.height ? prev : next
+    })
+  }, [activeProfileId])
+
+  useIsomorphicLayoutEffect(() => {
+    measurePill()
+  }, [measurePill, status])
+
+  React.useEffect(() => {
+    const list = profileListRef.current
+    if (!list || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => measurePill())
+    observer.observe(list)
+    for (const row of Object.values(profileRowRefs.current)) if (row) observer.observe(row)
+    return () => observer.disconnect()
+  }, [measurePill, status])
+
+  // Turn the slide on only after the pill has been placed and painted once
+  // while visible, so revealing the bench never slides it in from the top.
+  React.useEffect(() => {
+    if (!pill || pillReady) return
+    const frame = requestAnimationFrame(() => setPillReady(true))
+    return () => cancelAnimationFrame(frame)
+  }, [pill, pillReady])
 
   // A pane swap lands focus on the question now asked; on a phone it also
   // scrolls the pane into view because the profile list comes first.
@@ -202,6 +265,10 @@ export function BenchBody() {
     if (id !== strategyId) {
       setStrategyId(id)
       setParams(defaultParams(describeStrategy(id)))
+      // A new profile re-picks the unit; a run ending in cash opens on dollars.
+      metricChoice.current = "auto"
+      const next = profiles.find((p) => p.desc.id === id)
+      if (next?.endsInCash) setCurveUnit("usd")
     }
     setPlaying(false)
     setPane("money")
@@ -220,13 +287,26 @@ export function BenchBody() {
 
   const plan = React.useMemo(() => moneyPlan(mode, capital, dca), [mode, capital, dca])
 
-  const built = React.useMemo<Strategy | undefined>(() => {
+  // The build is either a strategy or a message naming the controls that clash;
+  // the panel marks those controls, the list row only says to check them.
+  const build = React.useMemo<{
+    strategy: Strategy | undefined
+    error: { message: string; params: string[] } | null
+  }>(() => {
     try {
-      return buildStrategy(strategyId, params)
-    } catch {
-      return undefined
+      return { strategy: buildStrategy(strategyId, params), error: null }
+    } catch (e) {
+      return {
+        strategy: undefined,
+        error: {
+          message: e instanceof Error ? e.message : "These parameters do not build a valid strategy.",
+          params: e instanceof StrategyBuildError ? e.params : [],
+        },
+      }
     }
   }, [strategyId, params])
+  const built = build.strategy
+  const buildError = build.error
 
   // One shared window for the hero AND every card: full candle array in, explicit
   // start out. The options are derived from the series actually loaded, so "4Y"
@@ -272,6 +352,7 @@ export function BenchBody() {
           trades: null,
           available: false,
           error: error instanceof Error ? error.message : "These parameters do not build a valid strategy.",
+          invalidParams: true,
           reason: null,
         }
       }
@@ -357,6 +438,12 @@ export function BenchBody() {
       return { ok: false as const, error: e instanceof Error ? e.message : "Couldn't run the backtest on this window." }
     }
   }, [candles, runCfg, built])
+
+  React.useEffect(() => {
+    if (metricChoice.current !== "auto" || !result) return
+    const lastSats = result.ok ? (result.value.points.at(-1)?.stratSats ?? 0) : null
+    setMetricState(lastSats === 0 ? "equity" : "sats")
+  }, [result])
 
   // The sidebar list reads the same run as the results: the chosen profile uses
   // the live parameters, the others keep their defaults.
@@ -570,11 +657,23 @@ export function BenchBody() {
                 Profiles
               </h2>
               <p className="typo-label-02-regular mt-2 leading-6 text-fg-soft">
-                Select a profile to compare against the baseline. Every figure on the right reflects this choice.
+                Select a profile to compare against the baseline. Every figure on the right reflects this choice. The
+                pill is each profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends
+                in cash.
               </p>
-              <div className="mt-4 flex flex-col gap-1.5">
+              <div ref={profileListRef} className="relative mt-4 flex flex-col gap-1.5">
+                {pill && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-x-0 top-0 z-0 rounded-2xl border border-accent-border bg-accent-tint",
+                      pillReady && !reducePill && "transition-[transform,height] duration-[260ms] ease-out",
+                    )}
+                    style={{ height: pill.height, transform: `translateY(${pill.top}px)` }}
+                  />
+                )}
                 {profiles.map((profile) => {
-                    const active = pane !== "empty" && strategyId === profile.desc.id
+                    const active = activeProfileId === profile.desc.id
                     const alpha = profile.endsInCash ? profile.equityAlpha : profile.satsAlpha
                     const hasAlpha = profile.available && alpha !== null && Number.isFinite(alpha)
                     const negative = hasAlpha && (alpha as number) < 0
@@ -584,36 +683,44 @@ export function BenchBody() {
                             ? `${formatCount(profile.trades)} ${plural(profile.trades, "trade")}`
                             : "—"
                         }`
-                      : (profile.reason ?? profile.error ?? "Unavailable on this window")
+                      : (profile.reason ?? (profile.invalidParams ? "Check parameters" : "Unavailable on this window"))
                     return (
                       <button
                         key={profile.desc.id}
+                        ref={(el) => {
+                          profileRowRefs.current[profile.desc.id] = el
+                        }}
                         type="button"
                         aria-pressed={active}
                         onClick={() => selectProfile(profile.desc.id)}
                         className={cn(
-                          "group flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left outline-none transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100",
-                          active
-                            ? "border-accent-border bg-accent-tint"
-                            : "border-transparent pointer-fine:hover:bg-accent-soft",
+                          "group relative z-10 flex w-full items-center gap-3 rounded-2xl border border-transparent bg-transparent px-3 py-3 text-left outline-none transition-[transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100",
+                          !active && "pointer-fine:hover:bg-accent-soft",
                           "focus-visible:ring-2 focus-visible:ring-focus",
                         )}
                       >
                         <span
                           aria-hidden
                           className={cn(
-                            "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150",
+                            "flex size-5 shrink-0 items-center justify-center rounded-full border transition-[transform,background-color,border-color,color] duration-200 ease-out motion-reduce:transition-none",
                             active
-                              ? "border-accent bg-accent text-accent-on"
-                              : "border-border-sub bg-surface-white text-transparent",
+                              ? "scale-100 border-accent bg-accent text-accent-on"
+                              : "scale-95 border-border-sub bg-surface-white text-transparent",
                           )}
                         >
-                          <Check size={12} strokeWidth={3} />
+                          <Check
+                            size={12}
+                            strokeWidth={3}
+                            className={cn(
+                              "transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none",
+                              active ? "scale-100 opacity-100" : "scale-50 opacity-0",
+                            )}
+                          />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span
                             className={cn(
-                              "typo-label-01-semibold uppercase tracking-[0.08em]",
+                              "typo-label-01-semibold uppercase tracking-[0.08em] transition-colors duration-150",
                               active ? "text-accent-strong" : "text-fg-soft",
                             )}
                           >
@@ -624,7 +731,7 @@ export function BenchBody() {
                           </span>
                           <span
                             className={cn(
-                              "typo-label-01-regular mt-0.5 block",
+                              "typo-label-01-regular mt-0.5 block transition-colors duration-150",
                               active ? "text-fg-normal" : "text-fg-soft",
                             )}
                           >
@@ -648,12 +755,20 @@ export function BenchBody() {
                               <TrendingUp aria-hidden size={12} strokeWidth={2.5} />
                             )
                           ) : null}
-                          {hasAlpha ? formatSignedPct(alpha as number, 1) : "—"}
+                          {hasAlpha
+                            ? formatSignedPct(alpha as number, 1)
+                            : "—"}
+                          {hasAlpha ? (
+                            <span className="opacity-70">{profile.endsInCash ? "USD" : "sats"}</span>
+                          ) : null}
                         </span>
                         <ArrowRight
                           aria-hidden
                           size={14}
-                          className={active ? "text-accent-strong" : "text-fg-soft"}
+                          className={cn(
+                            "transition-[color,transform] duration-200 ease-out motion-reduce:transition-none",
+                            active ? "translate-x-0.5 text-accent-strong" : "text-fg-soft",
+                          )}
                         />
                       </button>
                     )
@@ -686,6 +801,18 @@ export function BenchBody() {
                     <p className="typo-description-02-medium mt-2 leading-relaxed text-fg-soft">
                       Set what this profile trades with. Both sides receive the same money; only the timing differs.
                     </p>
+                    <div className="mt-4 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3.5">
+                      <p className="typo-label-02-semibold text-fg-loud">How this profile works</p>
+                      <p className="typo-description-02-medium mt-1.5 leading-relaxed text-fg-normal">{desc.profile.rule}</p>
+                      <dl className="mt-3 grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
+                        {desc.profile.how.map((row) => (
+                          <div key={row.label}>
+                            <dt className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">{row.label}</dt>
+                            <dd className="typo-label-01-regular mt-1 leading-5 text-fg-normal">{row.text}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
                   </header>
                   <MoneyFields
                     mode={mode}
@@ -706,7 +833,7 @@ export function BenchBody() {
                   <div className="mt-6 border-t border-border-sub pt-5">
                     <p className="typo-label-02-medium text-fg-soft">Profile parameters</p>
                     <div className="mt-4">
-                      <StrategyParams desc={desc} values={params} onParam={setParam} />
+                      <StrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
                     </div>
                   </div>
                   <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -714,7 +841,18 @@ export function BenchBody() {
                       <TextLink onClick={() => setPane("empty")}>Change profile</TextLink>
                       <ResetLink onClick={resetMoney}>Reset money</ResetLink>
                     </div>
-                    <PrimaryButton onClick={() => setPane("results")}>Run the backtest</PrimaryButton>
+                    <PrimaryButton
+                      disabled={!built}
+                      onClick={() => {
+                        if (buildError) {
+                          focusParam(buildError.params[0])
+                          return
+                        }
+                        setPane("results")
+                      }}
+                    >
+                      Run the backtest
+                    </PrimaryButton>
                   </div>
                 </section>
               ) : (
@@ -765,50 +903,79 @@ function paramText(spec: ParamSpec, value: number | string | boolean): string {
   return `${rounded}${unitFor(spec.name)}`
 }
 
-/** The chosen profile's real parameter controls, tuned before running it. */
+/** Put focus on the first control a build error names. */
+function focusParam(name: string | undefined) {
+  if (!name) return
+  const wrap = document.getElementById(`profile-param-${name}`)
+  const target =
+    wrap?.querySelector<HTMLElement>('[role="slider"]') ??
+    wrap?.querySelector<HTMLElement>("input, button, [tabindex]")
+  target?.focus({ preventScroll: false })
+  wrap?.scrollIntoView({ block: "nearest" })
+}
+
+/** The chosen profile's real parameter controls, tuned before running it.
+ *  Values that cannot form a strategy mark the controls they name right here,
+ *  instead of writing the error into the profile list. */
 function StrategyParams({
   desc,
   values,
   onParam,
+  error,
 }: {
   desc: StrategyDesc
   values: ParamValues
   onParam: (name: string, value: number | string | boolean) => void
+  error: { message: string; params: string[] } | null
 }) {
+  const invalid = React.useMemo(() => new Set(error?.params ?? []), [error])
   return (
-    <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-      {desc.specs.map((spec) => (
-        <div key={spec.name}>
-          {spec.kind === "int" || spec.kind === "float" ? (
-            <Slider
-              label={spec.display}
-              display={paramText(spec, values[spec.name] ?? spec.default)}
-              min={spec.min ?? 0}
-              max={spec.max ?? 100}
-              step={spec.step ?? 1}
-              value={Number(values[spec.name] ?? spec.default)}
-              onChange={(value) => onParam(spec.name, value)}
-            />
-          ) : spec.kind === "bool" ? (
-            <Choice
-              label={spec.display}
-              value={(values[spec.name] ?? spec.default) === true ? "on" : "off"}
-              options={[
-                { value: "on", label: "Yes" },
-                { value: "off", label: "No" },
-              ]}
-              onChange={(value) => onParam(spec.name, value === "on")}
-            />
-          ) : (
-            <Choice
-              label={spec.display}
-              value={String(values[spec.name] ?? spec.default)}
-              options={(spec.options ?? []).map((option) => ({ value: option, label: option }))}
-              onChange={(value) => onParam(spec.name, value)}
-            />
-          )}
-        </div>
-      ))}
+    <div>
+      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+        {desc.specs.map((spec) => (
+          <div key={spec.name} id={`profile-param-${spec.name}`}>
+            {spec.kind === "int" || spec.kind === "float" ? (
+              <Slider
+                label={spec.display}
+                display={paramText(spec, values[spec.name] ?? spec.default)}
+                min={spec.min ?? 0}
+                max={spec.max ?? 100}
+                step={spec.step ?? 1}
+                value={Number(values[spec.name] ?? spec.default)}
+                onChange={(value) => onParam(spec.name, value)}
+                invalid={invalid.has(spec.name)}
+              />
+            ) : spec.kind === "bool" ? (
+              <Choice
+                label={spec.display}
+                value={(values[spec.name] ?? spec.default) === true ? "on" : "off"}
+                options={[
+                  { value: "on", label: "Yes" },
+                  { value: "off", label: "No" },
+                ]}
+                onChange={(value) => onParam(spec.name, value === "on")}
+              />
+            ) : (
+              <Choice
+                label={spec.display}
+                value={String(values[spec.name] ?? spec.default)}
+                options={(spec.options ?? []).map((option) => ({ value: option, label: option }))}
+                onChange={(value) => onParam(spec.name, value)}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      {error ? (
+        <p
+          key={error.params.join("|") || error.message}
+          role="status"
+          className="bench-alert-in typo-label-02-medium mt-4 flex items-start gap-2 rounded-2xl border border-danger-border bg-danger-soft px-4 py-3 leading-5 text-danger-strong"
+        >
+          <TriangleAlert aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
+          <span>{error.message}</span>
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -825,12 +992,25 @@ function TextLink({ onClick, children }: { onClick: () => void; children: React.
   )
 }
 
-function PrimaryButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+function PrimaryButton({
+  onClick,
+  children,
+  disabled = false,
+}: {
+  onClick: () => void
+  children: React.ReactNode
+  disabled?: boolean
+}) {
   return (
     <button
       type="button"
+      aria-disabled={disabled || undefined}
       onClick={onClick}
-      className="typo-label-02-semibold flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 text-accent-on shadow-sm outline-none transition-[transform,background-color] duration-150 ease-out pointer-fine:hover:bg-accent-strong active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white"
+      className={cn(
+        "typo-label-02-semibold flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 text-accent-on shadow-sm outline-none transition-[transform,background-color,color,opacity] duration-150 ease-out pointer-fine:hover:bg-accent-strong active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white",
+        disabled &&
+          "bg-surface-subdued text-fg-disable shadow-none pointer-fine:hover:bg-surface-subdued active:scale-100 motion-reduce:active:scale-100",
+      )}
     >
       {children}
     </button>
@@ -870,15 +1050,33 @@ function DuelHero({
   const day = (t: number) => new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
   const shortWindow = s.days < 180
 
+  const cashAlpha = s.equityAlpha
   const outcome = neverBought
     ? { label: "Never bought", tone: "danger" as const }
     : endsInCash
-      ? { label: "Ended in cash", tone: "danger" as const }
+      ? {
+          // Ending in cash is a state, not a defeat: the dollar result is the verdict.
+          label:
+            Number.isFinite(cashAlpha) && Math.abs(cashAlpha) >= 0.05
+              ? `In cash · ${cashAlpha > 0 ? "beat" : "lagged"} ${baselineName} by ${formatSignedPct(Math.abs(cashAlpha), 1).replace("+", "")} in dollars`
+              : "In cash · level with the baseline in dollars",
+          tone: "neutral" as const,
+        }
       : tied
         ? { label: "Dead heat", tone: "neutral" as const }
         : won
           ? { label: `Beat ${baselineName}`, tone: "positive" as const }
           : { label: `Lagged ${baselineName}`, tone: "danger" as const }
+  const kpiLabel =
+    cur.stratSats > 0
+      ? "Strategy sats"
+      : neverBought
+        ? "Strategy · never bought"
+        : atStart
+          ? "Strategy · no BTC yet"
+          : soldOut
+            ? "Strategy · sold out · in cash"
+            : "Strategy · in cash"
 
   return (
     <div>
@@ -941,9 +1139,7 @@ function DuelHero({
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <div className="rounded-3xl border border-accent-border bg-accent-tint p-5">
-          <p className="typo-label-02-semibold text-accent-strong">
-            {cur.stratSats === 0 ? "Strategy · no BTC yet" : "Strategy sats"}
-          </p>
+          <p className="typo-label-02-semibold text-accent-strong">{kpiLabel}</p>
           <p className="typo-heading-03-semibold mt-1 text-fg-loud tabular-nums">{sats(cur.stratSats)}</p>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-accent-soft">
             <div
@@ -951,7 +1147,10 @@ function DuelHero({
               style={{ transform: `scaleX(${Math.min(1, cur.stratSats / Math.max(1, s.satsStrat))})` }}
             />
           </div>
-          <p className="typo-label-02-medium mt-2 text-fg-normal">{usd(cur.stratEquity)}</p>
+          <p className="typo-label-02-medium mt-2 text-fg-normal">
+            {usd(cur.stratEquity)}
+            {cur.stratSats === 0 && !neverBought ? " · all in cash" : ""}
+          </p>
         </div>
         <div className="rounded-3xl border border-data-border bg-data-tint p-5">
           <p className="typo-label-02-semibold text-data-strong">
@@ -1006,11 +1205,11 @@ function DuelHero({
           {formatCount(s.trades)} {plural(s.trades, "trade")}
         </p>
         {shortWindow && (
-          <p className="typo-label-02-medium mt-1 text-data-strong">
+          <Caveat>
             Short window: this strategy needs {formatCount(s.indicatorWarmup)} days of history before it can trade,
             leaving only {formatCount(s.days)} to compare. Shorten the periods or choose a longer window, then run the
             backtest again.
-          </p>
+          </Caveat>
         )}
       </div>
     </div>
@@ -1149,12 +1348,23 @@ function MoneyFields({
         </span>
       </p>
       {noisy ? (
-        <p className="typo-label-02-medium mt-2 text-data-strong">
+        <Caveat>
           {usd(dca)} a week is under a tenth of the {usd(capital)} you start with, so the weekly buys barely move the
           result. Raise the weekly buy, or choose Invest now to test the lump sum on its own.
-        </p>
+        </Caveat>
       ) : null}
     </div>
+  )
+}
+
+/** A caveat about how far to trust a run, not a data series: neutral surface
+ *  and a warning icon, so the amber stays the baseline's colour. */
+function Caveat({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="typo-label-02-medium mt-2 flex items-start gap-2 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3 leading-5 text-fg-normal">
+      <TriangleAlert aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-fg-soft" />
+      <span>{children}</span>
+    </p>
   )
 }
 
@@ -1304,7 +1514,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
       <div className="rounded-3xl bg-surface-white p-5 lg:col-span-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="typo-label-02-medium text-fg-soft">
-            {unit === "sats" ? "Sats stacked" : "Equity curves"} · {result.strategyName}
+            {unit === "sats" ? "Curves in sats" : "Curves in dollars"} · {result.strategyName}
           </p>
           <p
             className={`typo-label-02-semibold ${
@@ -1317,16 +1527,22 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
                     : "text-fg-normal"
             }`}
           >
-            Sats α {formatSignedPct(s.satsAlpha, 2)}{" "}
-            <span className="text-fg-soft">· Eq α {formatSignedPct(s.equityAlpha, 2)}</span>
+            Sats alpha {formatSignedPct(s.satsAlpha, 2)}{" "}
+            <span className="text-fg-soft">· Equity alpha {formatSignedPct(s.equityAlpha, 2)}</span>
           </p>
         </div>
-        <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} />
+        <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} />
         <div className="mt-2 flex flex-wrap items-center gap-4">
           <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-accent" />Strategy</span>
           <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-data" />Baseline</span>
           {peloton ? (
             <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-3 rounded-[3px] bg-fg-soft/25" />Other strategies</span>
+          ) : null}
+          {result.trades.some((trade) => trade.side === "BUY") ? (
+            <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-positive" />Buy</span>
+          ) : null}
+          {result.trades.some((trade) => trade.side === "SELL") ? (
+            <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-danger" />Sell</span>
           ) : null}
           <div className="ml-auto">
             <ChartSegmentedControl
@@ -1409,50 +1625,84 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
 /** The strategy's equity against the baseline's, on Bklit's line chart so the
  *  curve answers a hover: which day, which value, and by how much. The band
  *  behind them is the field: min and max of the other strategies that day.
- *  `unit` switches the whole plot — dollars of equity, or sats stacked. */
-function EquityCurves({ points, labels, peloton, unit }: {
+ *  `unit` switches the whole plot — dollars of equity, or sats stacked. Each
+ *  trade paints a point on the strategy curve on its fill day: green for a
+ *  buy, red for a sell. */
+function EquityCurves({ points, labels, peloton, unit, trades }: {
   points: BenchPoint[]
   labels: string[]
   peloton: BenchPoint[][] | null
   unit: "usd" | "sats"
+  trades: BenchTrade[]
 }) {
-  const rows = React.useMemo(
-    () =>
-      points.map((point, index) => {
-        const row: Record<string, unknown> = {
-          date: new Date(point.t),
-          strategy: unit === "sats" ? point.stratSats : point.stratEquity,
-          baseline: unit === "sats" ? point.baseSats : point.baseEquity,
+  const rows = React.useMemo(() => {
+    const byTime = new Map<number, BenchTrade>()
+    for (const trade of trades) byTime.set(trade.time, trade)
+    return points.map((point, index) => {
+      const row: Record<string, unknown> = {
+        date: new Date(point.t),
+        strategy: unit === "sats" ? point.stratSats : point.stratEquity,
+        baseline: unit === "sats" ? point.baseSats : point.baseEquity,
+      }
+      const trade = byTime.get(point.t)
+      if (trade) {
+        const marker: Record<string, unknown> = {
+          value: unit === "sats" ? point.stratSats : point.stratEquity,
+          tag: trade.tag,
+          price: trade.price,
         }
-        // Indexed, not looked up by date: every run shares the same window, so
-        // the i-th point of each one is the same day. A run that cannot line up
-        // leaves a gap in the band instead of shifting it.
-        if (peloton) {
-          let low = Number.POSITIVE_INFINITY
-          let high = Number.NEGATIVE_INFINITY
-          for (const run of peloton) {
-            const other = run[index]
-            const value = unit === "sats" ? other?.stratSats : other?.stratEquity
-            if (typeof value !== "number" || !Number.isFinite(value)) continue
-            low = Math.min(low, value)
-            high = Math.max(high, value)
-          }
-          if (Number.isFinite(low) && Number.isFinite(high)) {
-            row.othersLow = low
-            row.othersHigh = high
-          }
+        if (trade.side === "BUY") {
+          row.buy = marker.value
+          row.buyTag = marker.tag
+          row.buyPrice = marker.price
+        } else {
+          row.sell = marker.value
+          row.sellTag = marker.tag
+          row.sellPrice = marker.price
         }
-        return row
-      }),
-    [points, peloton, unit],
-  )
+      }
+      // Indexed, not looked up by date: every run shares the same window, so
+      // the i-th point of each one is the same day. A run that cannot line up
+      // leaves a gap in the band instead of shifting it.
+      if (peloton) {
+        let low = Number.POSITIVE_INFINITY
+        let high = Number.NEGATIVE_INFINITY
+        for (const run of peloton) {
+          const other = run[index]
+          const value = unit === "sats" ? other?.stratSats : other?.stratEquity
+          if (typeof value !== "number" || !Number.isFinite(value)) continue
+          low = Math.min(low, value)
+          high = Math.max(high, value)
+        }
+        if (Number.isFinite(low) && Number.isFinite(high)) {
+          row.othersLow = low
+          row.othersHigh = high
+        }
+      }
+      return row
+    })
+  }, [points, peloton, unit, trades])
   const value = React.useMemo(() => (unit === "sats" ? sats : usd), [unit])
   const axisValue = React.useMemo(() => (unit === "sats" ? formatCompactSats : usd), [unit])
+  // Weekly-deposit strategies buy almost every week: 100+ full-size dots merge
+  // into a beaded chain that buries the curve, so dense trade sets shrink.
+  const dense = trades.length > 40
+  const dotRadius = dense ? 2.25 : 4
+  const dotOutline = dense ? 0.75 : 1.5
   const tooltipRows = React.useCallback(
-    (point: Record<string, unknown>) => [
-      { color: "var(--accent)", label: "Strategy", value: value(Number(point.strategy)) },
-      { color: "var(--data)", label: "Baseline", value: value(Number(point.baseline)) },
-    ],
+    (point: Record<string, unknown>) => {
+      const rows = [
+        { color: "var(--accent)", label: "Strategy", value: value(Number(point.strategy)) },
+        { color: "var(--data)", label: "Baseline", value: value(Number(point.baseline)) },
+      ]
+      if (typeof point.buyPrice === "number") {
+        rows.push({ color: "var(--positive)", label: `Buy · ${String(point.buyTag ?? "")}`, value: usd(point.buyPrice) })
+      }
+      if (typeof point.sellPrice === "number") {
+        rows.push({ color: "var(--danger)", label: `Sell · ${String(point.sellTag ?? "")}`, value: usd(point.sellPrice) })
+      }
+      return rows
+    },
     [value],
   )
   return (
@@ -1472,6 +1722,26 @@ function EquityCurves({ points, labels, peloton, unit }: {
         ) : null}
         <Line dataKey="baseline" stroke="var(--data)" strokeWidth={2.5} fadeEdges={false} />
         <Line dataKey="strategy" stroke="var(--accent)" strokeWidth={2.5} fadeEdges={false} />
+        <Scatter
+          dataKey="buy"
+          fill="var(--positive)"
+          radius={dotRadius}
+          strokeWidth={0}
+          outlineWidth={dotOutline}
+          outlineColor="var(--chart-background)"
+          fadeOnHover={false}
+          showActiveHighlight={false}
+        />
+        <Scatter
+          dataKey="sell"
+          fill="var(--danger)"
+          radius={dotRadius}
+          strokeWidth={0}
+          outlineWidth={dotOutline}
+          outlineColor="var(--chart-background)"
+          fadeOnHover={false}
+          showActiveHighlight={false}
+        />
         <YAxis numTicks={4} formatValue={axisValue} />
         <XAxis numTicks={5} labels={labels} labelClassName="text-[10px]" />
         <ChartTooltip rows={tooltipRows} dotSize={4} />
@@ -1614,8 +1884,8 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
           label="Measured in"
           value={metric}
           options={[
-            { value: "sats", label: "Sats α" },
-            { value: "equity", label: "Equity α" },
+            { value: "sats", label: "Sats alpha" },
+            { value: "equity", label: "Equity alpha" },
           ]}
           onChange={(v) => setMetric(v as "sats" | "equity")}
         />
@@ -1690,7 +1960,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
       </div>
       <p className="typo-label-01-regular mt-2 text-fg-soft">
         Green means the strategy beat {baselineName} over {formatCount(s.days)} days, measured in{" "}
-        {metric === "sats" ? "sats" : "dollars"}. In-sample result, not a prediction.
+        {metric === "sats" ? "Sats alpha" : "Equity alpha"}. In-sample result, not a prediction.
       </p>
 
       <Spread rows={spread} axDisplay={axes.axDisplay} ayDisplay={axes.ayDisplay} metric={metric} />
@@ -1764,8 +2034,8 @@ function Spread({ rows, axDisplay, ayDisplay, metric }: {
           </div>
           <p className="typo-label-01-regular mt-1 text-fg-soft">
             Each box is the middle half of the runs at one {ayDisplay}, across every {axDisplay},{" "}
-            {metric === "sats" ? "in sats α" : "in equity α"}; the line across it is the median, the whiskers the rest. A
-            box clear of zero is robust, a box straddling it is a coin toss.
+            {metric === "sats" ? "in sats alpha" : "in equity alpha"}; the line across it is the median, the whiskers
+            the rest. A box clear of zero is robust, a box straddling it is a coin toss.
           </p>
           <p className="sr-only">
             {rows
@@ -1787,11 +2057,11 @@ function Spread({ rows, axDisplay, ayDisplay, metric }: {
           {single === null
             ? `Every row collapses to one value, so there is nothing to spread.`
             : `Every neighbouring setting lands on ${formatSignedPct(single, 1)} ${
-                metric === "sats" ? "in sats" : "in dollars"
+                metric === "sats" ? "in sats alpha" : "in equity alpha"
               }: the boxes would be one line.`}{" "}
           {metric === "sats"
-            ? "Sats α can only read −100% once a strategy exits to fiat. Switch to Equity α to compare the dollars."
-            : "Switch to Sats α to compare the BTC stacked."}
+            ? "Sats alpha can only read −100% once a strategy exits to fiat. Switch to Equity alpha to compare the dollars."
+            : "Switch to Sats alpha to compare the BTC stacked."}
         </p>
       )}
     </section>

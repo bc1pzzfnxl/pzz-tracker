@@ -630,19 +630,28 @@ select {
     --skullet-highlight: color-mix(in oklab, var(--surface-soft) 85%, var(--fg-loud));
 }
 
-/* The static pre-hydration skeleton: plain markup, same shimmer pace as
-   skullet's slow sweep, held still under reduced motion. */
-.boot-skeleton {
-    border-radius: var(--skullet-radius);
-    background:
-        linear-gradient(
-                100deg,
-                var(--skullet-base) 35%,
-                var(--skullet-highlight) 50%,
-                var(--skullet-base) 65%
-            )
-            0 0 / 220% 100% var(--skullet-base);
-    animation: boot-skeleton-sweep 2.4s linear infinite;
+@layer components {
+    /* The static pre-hydration skeleton: plain markup, same shimmer pace as
+       skullet's slow sweep, held still under reduced motion. Layered so the
+       radius utilities (rounded-full, rounded-none) can override the default. */
+    .boot-skeleton {
+        border-radius: var(--skullet-radius);
+        background:
+            linear-gradient(
+                    100deg,
+                    var(--skullet-base) 35%,
+                    var(--skullet-highlight) 50%,
+                    var(--skullet-base) 65%
+                )
+                0 0 / 220% 100% var(--skullet-base);
+        animation: boot-skeleton-sweep 2.4s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .boot-skeleton {
+            animation: none;
+        }
+    }
 }
 
 @keyframes boot-skeleton-sweep {
@@ -654,8 +663,51 @@ select {
     }
 }
 
+/* The boot frame shows one grid variant: the head script sets data-boot="empty"
+   before paint when the stored vault has no valid source. */
+#boot-empty {
+    display: none;
+}
+
+html[data-boot="empty"] #boot-full {
+    display: none;
+}
+
+html[data-boot="empty"] #boot-empty {
+    display: grid;
+}
+
+.boot-sun {
+    display: none;
+}
+
+.dark .boot-moon {
+    display: none;
+}
+
+.dark .boot-sun {
+    display: block;
+}
+
+/* One line of bench alert copy entering: the short rise and fade are the only
+   motion on an inline error, and reduced motion shows it in place. */
+.bench-alert-in {
+    animation: bench-alert-in 160ms var(--ease-out);
+}
+
+@keyframes bench-alert-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .boot-skeleton {
+    .bench-alert-in {
         animation: none;
     }
 }

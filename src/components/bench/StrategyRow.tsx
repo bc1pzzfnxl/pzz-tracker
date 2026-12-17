@@ -30,7 +30,9 @@ export interface ProfileRun {
   available: boolean
   /** Build error (contradictory periods), shown in red. */
   error: string | null
-  /** Window problem ("Needs 4 years"), shown in amber. */
+  /** True when the error came from building the strategy with these values. */
+  invalidParams?: boolean
+  /** Window problem ("Needs 4 years"), shown neutral with the rest of the copy. */
   reason: string | null
 }
 
@@ -236,7 +238,7 @@ export function StrategyRow({
                     className="mt-3 flex items-center justify-center rounded-2xl border border-border-sub bg-surface-soft px-4 text-center"
                     style={{ height: sparkHeight + 16 }}
                   >
-                    <span className="typo-label-02-medium text-data-strong">{reason ?? "Needs more history"}</span>
+                    <span className="typo-label-02-medium text-fg-normal">{reason ?? "Needs more history"}</span>
                   </div>
                 )}
                 <p className="typo-label-02-medium mt-6 text-fg-soft">How it trades</p>

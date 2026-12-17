@@ -758,7 +758,7 @@ function TooltipBoxInner({
   if (!entrance) {
     return createPortal(
       <div
-        className={cn("pointer-events-none absolute z-50", className)}
+        className={cn("pointer-events-none absolute z-[60]", className)}
         data-slot="tooltip-panel"
         ref={tooltipRef}
         style={{ left: staticPosition.left, top: staticPosition.top }}
@@ -778,7 +778,7 @@ function TooltipBoxInner({
   return createPortal(
     <m.div
       animate={{ opacity: 1 }}
-      className={cn("pointer-events-none absolute z-50", className)}
+      className={cn("pointer-events-none absolute z-[60]", className)}
       data-slot="tooltip-panel"
       exit={{ opacity: 0 }}
       initial={{ opacity: 0 }}

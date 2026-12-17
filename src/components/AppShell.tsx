@@ -64,11 +64,15 @@ export function AppShell() {
   const [benchSeen, setBenchSeen] = React.useState(false)
   const [sourcesOpen, setSourcesOpen] = React.useState(false)
 
-  // Drop the static pre-hydration skeleton now that React owns the page, and
-  // keep skullet's shape memory in-session only: the wallet promises nothing
+  // Drop the static pre-hydration skeleton in a layout effect so React's first
+  // measured skeleton paints in the same frame: no frame with both or neither.
+  React.useLayoutEffect(() => {
+    document.getElementById("boot-skeleton")?.remove()
+  }, [])
+
+  // Keep skullet's shape memory in-session only: the wallet promises nothing
   // persists beyond the vault itself, so clear stored shapes on entry and exit.
   React.useEffect(() => {
-    document.getElementById("boot-skeleton")?.remove()
     forgetShapes()
     const clear = () => forgetShapes()
     window.addEventListener("pagehide", clear)

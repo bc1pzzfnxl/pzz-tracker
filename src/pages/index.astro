@@ -27,6 +27,30 @@ const OG_DESCRIPTION =
         } catch {}
       })()
     </script>
+    <script is:inline>
+      // Pick the boot skeleton variant before first paint with the same emptiness
+      // rule as WalletPage: a vault with no valid source shows the empty grid.
+      (() => {
+        try {
+          const raw = localStorage.getItem("pzz-vault-v1")
+          const parsed = raw ? JSON.parse(raw) : null
+          const sources =
+            parsed && Array.isArray(parsed.sources)
+              ? parsed.sources.filter(
+                  (s) =>
+                    s &&
+                    typeof s.id === "string" &&
+                    typeof s.descriptor === "string" &&
+                    (s.kind === "address" || s.kind === "extkey") &&
+                    typeof s.label === "string",
+                )
+              : []
+          if (sources.length === 0) document.documentElement.dataset.boot = "empty"
+        } catch {
+          document.documentElement.dataset.boot = "empty"
+        }
+      })()
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=6" />
     <link rel="canonical" href={`${SITE}/`} />
     <meta name="description" content={DESCRIPTION} />
@@ -57,159 +81,493 @@ const OG_DESCRIPTION =
     })} />
   </head>
   <body class="bg-surface-page text-fg-loud">
-    <!-- Static first paint, removed by AppShell on mount: the page is never
-         blank while the React island downloads. Same layout and surface as the
-         live wallet grid so the handoff does not shift. -->
+    <!-- Static first paint, removed by AppShell in a layout effect: the page is
+         never blank while the React island downloads. It mirrors the measured
+         skullet skeleton in both vault variants (empty / full) so the handoff
+         keeps the same boxes and shapes. -->
     <div id="boot-skeleton" aria-hidden="true" class="min-h-dvh bg-surface-page p-3 sm:p-4 xl:p-6">
       <div class="mx-auto max-w-[1440px]">
-        <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <header class="relative flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div class="flex min-w-0 items-center gap-2.5">
             <img src="/logo.svg?v=3" alt="" width="32" height="32" class="size-8 shrink-0 select-none" />
-            <span class="boot-skeleton h-5 w-28"></span>
+            <span class="typo-heading-01-semibold truncate text-fg-loud">pzz-tracker</span>
           </div>
-          <span class="boot-skeleton h-9 w-52 rounded-full"></span>
-          <div class="flex items-center gap-2">
-            <span class="boot-skeleton size-9 rounded-full"></span>
-            <span class="boot-skeleton h-9 w-20 rounded-full"></span>
-            <span class="boot-skeleton h-9 w-24 rounded-full"></span>
+          <div class="flex items-center gap-3">
+            <span class="flex size-9 shrink-0 select-none items-center justify-center rounded-full border border-border-soft text-fg-normal">
+              <svg class="boot-moon" aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+              <svg class="boot-sun" aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+            </span>
+            <span class="typo-label-02-medium flex h-9 items-center gap-1 rounded-full border border-border-soft bg-surface-white px-3 text-fg-loud">
+              USD
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+            <span class="typo-label-02-medium flex h-9 select-none items-center rounded-full bg-fg-loud px-4 text-fg-white">Sources</span>
+          </div>
+          <div class="flex w-full justify-center sm:absolute sm:top-1/2 sm:left-1/2 sm:w-auto sm:-translate-x-1/2 sm:-translate-y-1/2">
+            <div class="relative flex w-fit items-center rounded-full bg-surface-base p-px">
+              <span class="typo-label-03-semibold relative flex items-center justify-center rounded-full px-4 py-[9px] whitespace-nowrap text-fg-loud">
+                <span class="pointer-events-none absolute inset-y-0 left-0 w-full rounded-full bg-surface-white shadow-[0_1px_2px_var(--thumb-shadow),0_0_0_1px_var(--border-soft)]"></span>
+                <span class="relative flex items-center">Wallet</span>
+              </span>
+              <span class="typo-label-03-medium relative flex items-center justify-center rounded-full px-4 py-[9px] whitespace-nowrap text-fg-normal">Benchmark</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- Empty vault: EmptyHero is live from the first React frame, so the
+             boot frame carries its copy and the Spot + Fees tiles. -->
+        <div id="boot-empty" class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12 xl:gap-4">
+          <div class="md:col-span-2 xl:col-span-8">
+            <div class="flex h-full min-h-[520px] flex-col justify-between rounded-3xl bg-surface-white p-5">
+              <div>
+                <p class="typo-label-02-medium text-fg-soft">Portfolio value</p>
+                <p class="typo-heading-04-semibold mt-2 text-fg-soft">No source tracked yet</p>
+              </div>
+              <div class="mt-6">
+                <h2 class="typo-heading-02-semibold text-fg-loud">Track your first source</h2>
+                <p class="typo-description-02-medium mt-2 max-w-md text-fg-soft">
+                  Paste a Bitcoin address or an extended pubkey (xpub, ypub or zpub). We check its addresses up to the last one
+                  that has activity. No keys, no login; everything stays in this browser.
+                </p>
+                <span class="typo-label-02-medium mt-4 inline-flex h-10 select-none items-center rounded-full bg-accent px-5 text-accent-on">Add a source</span>
+              </div>
+              <div class="mt-6 grid gap-2 sm:grid-cols-3">
+                <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
+                  <p class="typo-label-02-medium text-fg-normal">Allocation</p>
+                  <p class="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
+                </div>
+                <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
+                  <p class="typo-label-02-medium text-fg-normal">PnL</p>
+                  <p class="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
+                </div>
+                <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
+                  <p class="typo-label-02-medium text-fg-normal">Activity</p>
+                  <p class="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="md:col-span-2 xl:col-span-4">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="boot-skeleton block size-6 shrink-0 rounded-full"></span>
+                  <div class="min-w-0"><span class="boot-skeleton block h-[13px] w-[46px]"></span></div>
+                </div>
+                <span class="boot-skeleton block h-9 w-[208px] shrink-0 rounded-full"></span>
+              </div>
+              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span class="boot-skeleton block h-[27px] w-[153px]"></span>
+                <div class="flex items-baseline gap-1.5">
+                  <span class="boot-skeleton block h-3 w-[58px]"></span>
+                  <span class="boot-skeleton block h-3 w-[71px]"></span>
+                </div>
+              </div>
+              <span class="boot-skeleton block min-h-[188px] flex-1 rounded-none"></span>
+              <span class="boot-skeleton block h-3 w-[78px]"></span>
+            </div>
+          </div>
+          <div class="md:col-span-2 xl:col-span-12">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="grid grid-cols-2 gap-4 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)] lg:items-center lg:gap-0 lg:divide-x lg:divide-border-soft">
+                <div class="col-span-2 lg:col-span-1 lg:pr-5">
+                  <span class="boot-skeleton block h-5 w-[79px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-3 w-[275px]"></span>
+                </div>
+                <div class="lg:px-5">
+                  <span class="boot-skeleton block h-3 w-[61px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[70px]"></span>
+                </div>
+                <div class="lg:px-5">
+                  <span class="boot-skeleton block h-3 w-[47px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[55px]"></span>
+                </div>
+                <div class="lg:px-5">
+                  <span class="boot-skeleton block h-3 w-[42px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[55px]"></span>
+                </div>
+                <div class="lg:pl-5">
+                  <span class="boot-skeleton block h-3 w-[96px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[67px]"></span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12 xl:gap-4">
-          <div class="rounded-3xl bg-surface-white p-5 md:col-span-2 xl:col-span-8">
-            <div class="flex min-h-[400px] h-full flex-col justify-between gap-6">
-              <div>
-                <span class="boot-skeleton block h-3.5 w-28"></span>
-                <span class="boot-skeleton mt-4 block h-9 w-48"></span>
-                <span class="boot-skeleton mt-3 block h-3.5 w-40"></span>
+        <!-- Tracked vault: every tile matches the sample geometry skullet measures. -->
+        <div id="boot-full" class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12 xl:gap-4">
+          <!-- Hero -->
+          <div class="md:col-span-2 xl:col-span-8">
+            <div class="flex h-full min-h-[440px] flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <span class="boot-skeleton block h-[13px] w-24"></span>
+                  <span class="boot-skeleton mt-[18px] block h-[31px] w-[172px]"></span>
+                  <div class="mt-1.5 flex items-center gap-1.5">
+                    <span class="boot-skeleton block h-3 w-[58px]"></span>
+                    <span class="boot-skeleton block h-3 w-[38px]"></span>
+                    <span class="boot-skeleton block h-3 w-[46px]"></span>
+                  </div>
+                </div>
+                <span class="boot-skeleton block h-9 w-[272px] shrink-0 rounded-full"></span>
               </div>
-              <span class="boot-skeleton block min-h-[240px] flex-1 rounded-2xl"></span>
+              <span class="boot-skeleton block min-h-0 flex-1 rounded-none"></span>
             </div>
           </div>
-          <div class="rounded-3xl bg-surface-white p-5 xl:col-span-4">
-            <span class="boot-skeleton block h-4 w-24"></span>
-            <span class="boot-skeleton mt-3 block h-3 w-40"></span>
-            <div class="mt-6 flex flex-col gap-4">
-              <div class="flex items-center gap-3">
-                <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
-                <span class="boot-skeleton block h-3.5 flex-1"></span>
-                <span class="boot-skeleton block h-3.5 w-16"></span>
-              </div>
-              <div class="flex items-center gap-3">
-                <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
-                <span class="boot-skeleton block h-3.5 flex-1"></span>
-                <span class="boot-skeleton block h-3.5 w-14"></span>
-              </div>
-              <div class="flex items-center gap-3">
-                <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
-                <span class="boot-skeleton block h-3.5 flex-1"></span>
-                <span class="boot-skeleton block h-3.5 w-16"></span>
-              </div>
-              <div class="flex items-center gap-3">
-                <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
-                <span class="boot-skeleton block h-3.5 flex-1"></span>
-                <span class="boot-skeleton block h-3.5 w-12"></span>
-              </div>
-            </div>
-          </div>
-
-          <div class="rounded-3xl bg-surface-white p-5 xl:col-span-7">
-            <div class="flex min-h-[320px] h-full flex-col gap-5">
+          <!-- Activity: six rows -->
+          <div class="xl:col-span-4">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
               <div class="flex items-start justify-between gap-3">
-                <span class="boot-skeleton block h-4 w-32"></span>
-                <div class="flex flex-col items-end gap-2">
-                  <span class="boot-skeleton block h-3 w-20"></span>
-                  <span class="boot-skeleton block h-5 w-28"></span>
+                <div class="min-w-0">
+                  <span class="boot-skeleton block h-5 w-[70px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-3 w-40"></span>
+                </div>
+                <span class="boot-skeleton block h-5 w-12 shrink-0 rounded-full"></span>
+              </div>
+              <ul class="flex min-h-0 flex-1 flex-col">
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center gap-3 py-2.5">
+                    <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                      <span class="boot-skeleton block h-[13px] w-[60px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[106px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="boot-skeleton block h-[13px] w-[98px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[49px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center gap-3 py-2.5">
+                    <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                      <span class="boot-skeleton block h-[13px] w-[30px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[125px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="boot-skeleton block h-[13px] w-[98px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[49px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center gap-3 py-2.5">
+                    <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                      <span class="boot-skeleton block h-[13px] w-[60px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[133px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="boot-skeleton block h-[13px] w-[98px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[49px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center gap-3 py-2.5">
+                    <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                      <span class="boot-skeleton block h-[13px] w-[60px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[134px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="boot-skeleton block h-[13px] w-[111px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[60px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center gap-3 py-2.5">
+                    <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                      <span class="boot-skeleton block h-[13px] w-[30px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[121px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="boot-skeleton block h-[13px] w-[89px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[42px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center gap-3 py-2.5">
+                    <span class="boot-skeleton block size-7 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                      <span class="boot-skeleton block h-[13px] w-[60px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[127px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="boot-skeleton block h-[13px] w-[111px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[60px]"></span>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <!-- Unrealized PnL -->
+          <div class="xl:col-span-7">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <div class="min-w-0"><span class="boot-skeleton block h-[13px] w-[100px]"></span></div>
+                  </div>
+                </div>
+                <div class="flex flex-col items-end text-right">
+                  <span class="boot-skeleton block h-3 w-[60px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-[27px] w-[135px]"></span>
+                  <div class="mt-0.5 flex items-center gap-1.5">
+                    <span class="boot-skeleton block h-[13px] w-[54px]"></span>
+                    <span class="boot-skeleton block h-[13px] w-[92px]"></span>
+                  </div>
                 </div>
               </div>
-              <span class="boot-skeleton block min-h-[196px] flex-1 rounded-2xl"></span>
+              <span class="boot-skeleton block min-h-[196px] flex-1 rounded-none"></span>
+              <ul class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <li class="flex items-center gap-1.5">
+                  <span class="boot-skeleton block size-2 shrink-0 rounded-full"></span>
+                  <span class="boot-skeleton block h-3 w-[31px]"></span>
+                </li>
+                <li class="flex items-center gap-1.5">
+                  <span class="boot-skeleton block size-2 shrink-0 rounded-full"></span>
+                  <span class="boot-skeleton block h-3 w-[60px]"></span>
+                </li>
+              </ul>
             </div>
           </div>
-          <div class="rounded-3xl bg-surface-white p-5 md:col-span-2 xl:col-span-5">
-            <div class="flex min-h-[360px] h-full flex-col gap-5">
+          <!-- Coins: five UTXO rows + coin-size strip -->
+          <div class="md:col-span-2 xl:col-span-5">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
               <div class="flex items-start justify-between gap-3">
-                <span class="boot-skeleton block h-4 w-20"></span>
-                <span class="boot-skeleton block h-6 w-20 rounded-full"></span>
-              </div>
-              <div class="flex flex-col gap-4">
-                <span class="boot-skeleton block h-3.5 w-full"></span>
-                <span class="boot-skeleton block h-3.5 w-full"></span>
-                <span class="boot-skeleton block h-3.5 w-full"></span>
-                <span class="boot-skeleton block h-3.5 w-4/5"></span>
-              </div>
-              <span class="boot-skeleton block min-h-[90px] flex-1 rounded-2xl"></span>
-            </div>
-          </div>
-
-          <div class="rounded-3xl bg-surface-white p-5 xl:col-span-7">
-            <div class="flex min-h-[420px] h-full flex-col gap-5">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-2">
-                  <span class="boot-skeleton block size-6 rounded-full"></span>
-                  <span class="boot-skeleton block h-4 w-20"></span>
+                <div class="min-w-0">
+                  <span class="boot-skeleton block h-5 w-[52px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-3 w-[170px]"></span>
                 </div>
-                <span class="boot-skeleton block h-6 w-24 rounded-full"></span>
+                <span class="boot-skeleton block h-5 w-[62px] shrink-0 rounded-full"></span>
               </div>
-              <span class="boot-skeleton block min-h-[320px] flex-1 rounded-2xl"></span>
+              <ul class="flex min-h-0 flex-1 flex-col">
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center justify-between gap-3 py-2.5">
+                    <div class="min-w-0">
+                      <span class="boot-skeleton block h-[14px] w-[98px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[75px]"></span>
+                    </div>
+                    <span class="boot-skeleton block h-[13px] w-[71px] shrink-0"></span>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center justify-between gap-3 py-2.5">
+                    <div class="min-w-0">
+                      <span class="boot-skeleton block h-[14px] w-[98px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[75px]"></span>
+                    </div>
+                    <span class="boot-skeleton block h-[13px] w-[71px] shrink-0"></span>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center justify-between gap-3 py-2.5">
+                    <div class="min-w-0">
+                      <span class="boot-skeleton block h-[14px] w-[98px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[73px]"></span>
+                    </div>
+                    <span class="boot-skeleton block h-[13px] w-[71px] shrink-0"></span>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center justify-between gap-3 py-2.5">
+                    <div class="min-w-0">
+                      <span class="boot-skeleton block h-[14px] w-[85px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[69px]"></span>
+                    </div>
+                    <span class="boot-skeleton block h-[13px] w-[58px] shrink-0"></span>
+                  </div>
+                </li>
+                <li class="flex flex-1 border-b border-border-soft last:border-b-0">
+                  <div class="flex min-h-[52px] w-full items-center justify-between gap-3 py-2.5">
+                    <div class="min-w-0">
+                      <span class="boot-skeleton block h-[14px] w-[85px]"></span>
+                      <span class="boot-skeleton mt-1 block h-3 w-[68px]"></span>
+                    </div>
+                    <span class="boot-skeleton block h-[13px] w-[58px] shrink-0"></span>
+                  </div>
+                </li>
+              </ul>
+              <div class="rounded-2xl bg-surface-soft p-3">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="boot-skeleton block h-3 w-[58px]"></span>
+                </div>
+                <div class="mt-2 flex h-12 items-end gap-2">
+                  <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                    <span class="boot-skeleton block h-3 w-[46px]"></span>
+                    <span class="boot-skeleton block h-[2px] w-full rounded-t-md"></span>
+                  </div>
+                  <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                    <span class="boot-skeleton block h-3 w-2"></span>
+                    <span class="boot-skeleton block h-5 w-full rounded-t-md"></span>
+                  </div>
+                  <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                    <span class="boot-skeleton block h-3 w-2"></span>
+                    <span class="boot-skeleton block h-[30px] w-full rounded-t-md"></span>
+                  </div>
+                  <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                    <span class="boot-skeleton block h-3 w-[46px]"></span>
+                    <span class="boot-skeleton block h-[2px] w-full rounded-t-md"></span>
+                  </div>
+                </div>
+                <div class="mt-1 flex gap-2">
+                  <span class="boot-skeleton mx-auto block h-3 w-[34px]"></span>
+                  <span class="boot-skeleton mx-auto block h-3 w-[48px]"></span>
+                  <span class="boot-skeleton mx-auto block h-3 w-[44px]"></span>
+                  <span class="boot-skeleton mx-auto block h-3 w-[31px]"></span>
+                </div>
+                <span class="boot-skeleton mt-3 block h-9 w-[194px] rounded-full"></span>
+              </div>
             </div>
           </div>
-          <div class="rounded-3xl bg-surface-white p-5 xl:col-span-5">
-            <div class="flex min-h-[420px] h-full flex-col gap-5">
+          <!-- Bitcoin spot -->
+          <div class="xl:col-span-7">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="boot-skeleton block size-6 shrink-0 rounded-full"></span>
+                    <div class="min-w-0"><span class="boot-skeleton block h-[13px] w-[46px]"></span></div>
+                  </div>
+                </div>
+                <span class="boot-skeleton block h-9 w-[208px] shrink-0 rounded-full"></span>
+              </div>
+              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span class="boot-skeleton block h-[27px] w-[153px]"></span>
+                <div class="flex items-baseline gap-1.5">
+                  <span class="boot-skeleton block h-3 w-[58px]"></span>
+                  <span class="boot-skeleton block h-3 w-[71px]"></span>
+                </div>
+              </div>
+              <span class="boot-skeleton block min-h-[188px] flex-1 rounded-none"></span>
+              <span class="boot-skeleton block h-3 w-[78px]"></span>
+            </div>
+          </div>
+          <!-- Allocation -->
+          <div class="xl:col-span-5">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
               <div class="flex items-start justify-between gap-3">
-                <span class="boot-skeleton block h-4 w-24"></span>
-                <span class="boot-skeleton block h-3 w-16"></span>
+                <div class="flex min-w-0 items-center gap-2">
+                  <div class="min-w-0">
+                    <span class="boot-skeleton block h-[13px] w-[67px]"></span>
+                    <span class="boot-skeleton mt-1.5 block h-3 w-[184px]"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-end justify-between gap-3">
+                <div>
+                  <span class="boot-skeleton block h-3 w-[27px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-[27px] w-[153px]"></span>
+                </div>
+                <span class="boot-skeleton block h-3 w-[81px]"></span>
               </div>
               <span class="boot-skeleton block h-2.5 w-full rounded-full"></span>
-              <div class="flex flex-col gap-4">
-                <span class="boot-skeleton block h-3.5 w-full"></span>
-                <span class="boot-skeleton block h-3.5 w-full"></span>
-                <span class="boot-skeleton block h-3.5 w-full"></span>
-                <span class="boot-skeleton block h-3.5 w-3/4"></span>
+              <ul class="flex min-h-0 flex-1 flex-col">
+                <li class="flex min-h-[38px] flex-1">
+                  <div class="flex w-full items-center gap-3 rounded-xl px-1 text-left">
+                    <span class="boot-skeleton block size-2 shrink-0 rounded-full"></span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span class="boot-skeleton block h-[13px] w-[84px]"></span>
+                      <span class="boot-skeleton block h-3 w-[95px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end gap-0.5">
+                      <span class="boot-skeleton block h-[13px] w-[45px]"></span>
+                      <span class="boot-skeleton block h-3 w-[68px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex min-h-[38px] flex-1">
+                  <div class="flex w-full items-center gap-3 rounded-xl px-1 text-left">
+                    <span class="boot-skeleton block size-2 shrink-0 rounded-full"></span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span class="boot-skeleton block h-[13px] w-[32px]"></span>
+                      <span class="boot-skeleton block h-3 w-[87px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end gap-0.5">
+                      <span class="boot-skeleton block h-[13px] w-[45px]"></span>
+                      <span class="boot-skeleton block h-3 w-[60px]"></span>
+                    </div>
+                  </div>
+                </li>
+                <li class="flex min-h-[38px] flex-1">
+                  <div class="flex w-full items-center gap-3 rounded-xl px-1 text-left">
+                    <span class="boot-skeleton block size-2 shrink-0 rounded-full"></span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span class="boot-skeleton block h-[13px] w-[58px]"></span>
+                      <span class="boot-skeleton block h-3 w-[87px]"></span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end gap-0.5">
+                      <span class="boot-skeleton block h-[13px] w-[22px]"></span>
+                      <span class="boot-skeleton block h-3 w-[60px]"></span>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+              <div class="flex min-h-[26px] items-center justify-between gap-3">
+                <span class="boot-skeleton block h-3 w-[152px]"></span>
               </div>
             </div>
           </div>
-
-          <div class="rounded-3xl bg-surface-white p-5 md:col-span-2 xl:col-span-12">
-            <div class="flex min-h-[280px] h-full flex-col gap-5">
-              <div class="flex items-start justify-between gap-3">
-                <span class="boot-skeleton block h-4 w-16"></span>
-                <div class="flex flex-col items-end gap-2">
-                  <span class="boot-skeleton block h-3 w-24"></span>
-                  <span class="boot-skeleton block h-5 w-28"></span>
+          <!-- Flows -->
+          <div class="md:col-span-2 xl:col-span-12">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-2">
+                  <div class="min-w-0">
+                    <span class="boot-skeleton block h-[13px] w-[39px]"></span>
+                    <span class="boot-skeleton mt-1.5 block h-3 w-[294px]"></span>
+                  </div>
+                </div>
+                <div class="flex flex-col items-end text-right">
+                  <span class="boot-skeleton block h-3 w-[86px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-[27px] w-[135px]"></span>
+                  <div class="mt-1 flex items-center gap-1.5">
+                    <span class="boot-skeleton block h-3 w-[35px]"></span>
+                    <span class="boot-skeleton block h-3 w-[34px]"></span>
+                  </div>
                 </div>
               </div>
-              <span class="boot-skeleton block min-h-[168px] flex-1 rounded-2xl"></span>
+              <span class="boot-skeleton block min-h-[168px] flex-1 rounded-none"></span>
             </div>
           </div>
-
-          <div class="rounded-3xl bg-surface-white p-5 md:col-span-2 xl:col-span-12">
-            <div class="grid grid-cols-2 gap-4 lg:grid-cols-6 lg:items-center">
-              <div class="col-span-2 lg:col-span-2">
-                <span class="boot-skeleton block h-4 w-20"></span>
-                <span class="boot-skeleton mt-3 block h-3 w-36"></span>
-              </div>
-              <div class="flex flex-col gap-2">
-                <span class="boot-skeleton block h-3 w-16"></span>
-                <span class="boot-skeleton block h-5 w-14"></span>
-              </div>
-              <div class="flex flex-col gap-2">
-                <span class="boot-skeleton block h-3 w-14"></span>
-                <span class="boot-skeleton block h-5 w-12"></span>
-              </div>
-              <div class="flex flex-col gap-2">
-                <span class="boot-skeleton block h-3 w-14"></span>
-                <span class="boot-skeleton block h-5 w-12"></span>
-              </div>
-              <div class="flex flex-col gap-2">
-                <span class="boot-skeleton block h-3 w-28"></span>
-                <span class="boot-skeleton block h-5 w-20"></span>
+          <!-- Network fees -->
+          <div class="md:col-span-2 xl:col-span-12">
+            <div class="flex flex-col gap-4 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased">
+              <div class="grid grid-cols-2 gap-4 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)] lg:items-center lg:gap-0 lg:divide-x lg:divide-border-soft">
+                <div class="col-span-2 lg:col-span-1 lg:pr-5">
+                  <span class="boot-skeleton block h-5 w-[79px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-3 w-[275px]"></span>
+                </div>
+                <div class="lg:px-5">
+                  <span class="boot-skeleton block h-3 w-[61px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[70px]"></span>
+                </div>
+                <div class="lg:px-5">
+                  <span class="boot-skeleton block h-3 w-[47px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[55px]"></span>
+                </div>
+                <div class="lg:px-5">
+                  <span class="boot-skeleton block h-3 w-[42px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[55px]"></span>
+                </div>
+                <div class="lg:pl-5">
+                  <span class="boot-skeleton block h-3 w-[96px]"></span>
+                  <span class="boot-skeleton mt-1.5 block h-6 w-[67px]"></span>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <p class="mt-4 flex justify-center">
-          <span class="boot-skeleton block h-3 w-80 max-w-full"></span>
+        <p class="typo-label-01-regular mt-4 text-center text-fg-soft">
+          Watch-only: addresses go to mempool.space, Blockstream and Coinbase through proxied feeds. Never paste a private key. <span class="underline underline-offset-2">Compare strategies in the benchmark</span>
         </p>
       </div>
     </div>

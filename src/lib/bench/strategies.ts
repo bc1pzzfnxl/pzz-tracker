@@ -263,11 +263,20 @@ export const STRATEGIES: StrategyDesc[] = [
     name: "Dual MA Crossover",
     profile: {
       tag: "Trend",
-      rule: "Buys when the fast average rises through the slow one, sells when it falls back.",
+      rule: "Buys with all available cash when the fast average crosses above the slow one, and sells everything back to cash when it crosses below while Exit to fiat is on; otherwise it holds through the bearish cross.",
       how: [
-        { label: "Enter", text: "Fast average crosses above the slow one" },
-        { label: "Exit", text: "Reverse cross, sold back to cash" },
-        { label: "Cash", text: "Sits out while the fast one stays below" },
+        {
+          label: "Enter",
+          text: "The fast moving average (SMA or EMA) crosses above the slow one; if the window opens already bullish, it buys on the first decidable day",
+        },
+        {
+          label: "Exit",
+          text: "Slow MA crosses above fast MA, selling all BTC to cash; Exit to fiat set to No holds through the bearish cross instead",
+        },
+        {
+          label: "Cash",
+          text: "Stays in cash while the fast MA is below the slow one; new deposits wait for the next bullish cross",
+        },
       ],
     },
     specs: [
@@ -280,8 +289,12 @@ export const STRATEGIES: StrategyDesc[] = [
     build: (p) => {
       const fast = Math.round(num(p, "fast", 21))
       const slow = Math.round(num(p, "slow", 55))
-      if (!(fast >= 2 && slow >= 3)) throw new Error("Fast MA must be at least 2 and slow MA at least 3.")
-      if (fast >= slow) throw new Error(`Fast MA (${fast}) must be shorter than slow MA (${slow}).`)
+      if (!(fast >= 2 && slow >= 3)) {
+        throw new StrategyBuildError("Fast MA must be at least 2 and slow MA at least 3.", ["fast", "slow"])
+      }
+      if (fast >= slow) {
+        throw new StrategyBuildError(`Fast MA (${fast}) must be shorter than slow MA (${slow}).`, ["fast", "slow"])
+      }
       return new MaCross(str(p, "matype", "EMA") === "SMA" ? "SMA" : "EMA", fast, slow, bool(p, "exitToFiat", true))
     },
   },
@@ -290,11 +303,20 @@ export const STRATEGIES: StrategyDesc[] = [
     name: "RSI Dip Accumulator",
     profile: {
       tag: "Reversion",
-      rule: "Keeps dry powder and buys harder into oversold dips, with optional profit-taking.",
+      rule: "Keeps dry powder and buys in slices: a Base Buy % slice of cash when new money lands with RSI at or under 70, a Dip Buy % slice of cash every day RSI is under Oversold, and optionally sells TP Sell % above Take Profit RSI.",
       how: [
-        { label: "Enter", text: "RSI under the oversold line takes the whole stack" },
-        { label: "Exit", text: "RSI over the take-profit line, if one is set" },
-        { label: "Cash", text: "Waits in cash, sizing each deposit" },
+        {
+          label: "Enter",
+          text: "RSI under Oversold buys Dip Buy % of available cash each day it stays there; when new money lands with RSI at or under 70 (initial capital included), it buys Base Buy % of cash instead",
+        },
+        {
+          label: "Exit",
+          text: "RSI above Take Profit RSI sells TP Sell % of the BTC held; TP Sell % at 0 never sells",
+        },
+        {
+          label: "Cash",
+          text: "Dry powder waits in cash for a dip or for a later deposit that lands with RSI at or under 70",
+        },
       ],
     },
     specs: [
@@ -315,12 +337,21 @@ export const STRATEGIES: StrategyDesc[] = [
       const takeProfit = num(p, "takeProfit", 0) / 100
       // Mirrors the Go guards: an out-of-range period used to build a strategy
       // whose RSI is all NaN, so it silently ran with 0 trades and 0 sats.
-      if (!(period >= 2 && period <= 100)) throw new Error("RSI period must be between 2 and 100.")
+      if (!(period >= 2 && period <= 100)) {
+        throw new StrategyBuildError("RSI period must be between 2 and 100.", ["period"])
+      }
       if (!(oversold >= 5 && oversold < overbought && overbought <= 95)) {
-        throw new Error("Oversold must be below Take Profit RSI, with Oversold at least 5 and Take Profit RSI at most 95.")
+        throw new StrategyBuildError(
+          "Oversold must be below Take Profit RSI, with Oversold at least 5 and Take Profit RSI at most 95.",
+          ["oversold", "overbought"],
+        )
       }
       if (!(baseBuy > 0) || !(dipBuy > 0) || takeProfit < 0) {
-        throw new Error("Base buy and dip buy must be above 0, and take profit cannot be negative.")
+        throw new StrategyBuildError("Base buy and dip buy must be above 0, and take profit cannot be negative.", [
+          "baseBuy",
+          "dipBuy",
+          "takeProfit",
+        ])
       }
       return new RsiDca(period, oversold, overbought, clamp(baseBuy), clamp(dipBuy), clamp(takeProfit))
     },
@@ -330,11 +361,20 @@ export const STRATEGIES: StrategyDesc[] = [
     name: "MACD Momentum Trend",
     profile: {
       tag: "Momentum",
-      rule: "Rides MACD crossovers, optionally only when they happen above the zero line.",
+      rule: "Rides MACD crossovers: buys with all available cash when MACD crosses above its signal line and sells everything when it crosses back below. With the zero-line filter on, it buys only when MACD is below zero.",
       how: [
-        { label: "Enter", text: "MACD crosses above its signal line" },
-        { label: "Exit", text: "Crosses back under the signal line" },
-        { label: "Cash", text: "Stays out between signals" },
+        {
+          label: "Enter",
+          text: "MACD crosses above its signal line; if the window opens already bullish and the filter allows it, it buys on the first decidable day",
+        },
+        {
+          label: "Exit",
+          text: "MACD crosses below its signal line: all BTC sold to cash",
+        },
+        {
+          label: "Cash",
+          text: "Holds cash between signals; with Zero-line filter on, bullish crosses at or above zero are skipped",
+        },
       ],
     },
     specs: [
@@ -349,9 +389,15 @@ export const STRATEGIES: StrategyDesc[] = [
       const slow = Math.round(num(p, "slow", 26))
       const signal = Math.round(num(p, "signal", 9))
       if (!(fast >= 2 && slow >= 5 && signal >= 2)) {
-        throw new Error("MACD fast must be at least 2, slow at least 5, and signal at least 2.")
+        throw new StrategyBuildError("MACD fast must be at least 2, slow at least 5, and signal at least 2.", [
+          "fast",
+          "slow",
+          "signal",
+        ])
       }
-      if (fast >= slow) throw new Error(`MACD fast (${fast}) must be shorter than slow (${slow}).`)
+      if (fast >= slow) {
+        throw new StrategyBuildError(`MACD fast (${fast}) must be shorter than slow (${slow}).`, ["fast", "slow"])
+      }
       return new MacdTrend(fast, slow, signal, bool(p, "zeroLine", true))
     },
   },
@@ -360,11 +406,20 @@ export const STRATEGIES: StrategyDesc[] = [
     name: "200W SMA Valuation",
     profile: {
       tag: "Valuation",
-      rule: "Accumulates below a multiple of the 200-week average, hoards cash above it.",
+      rule: "Buys with all available cash whenever price is at or under the overvalued multiple of its trend SMA, and hoards cash while price is above it. It never sells.",
       how: [
-        { label: "Enter", text: "Price at or under the overvalued multiple" },
-        { label: "Exit", text: "Never sells, it only stops buying" },
-        { label: "Cash", text: "Hoards while price is above the multiple" },
+        {
+          label: "Enter",
+          text: "Price divided by the trend SMA is at or under Overvalued x (including below 1x): spends all available cash at the next open",
+        },
+        {
+          label: "Exit",
+          text: "Never sells; it only stops buying",
+        },
+        {
+          label: "Cash",
+          text: "Stores new deposits while the ratio is above Overvalued x and deploys them once it falls back under",
+        },
       ],
     },
     specs: [
@@ -377,12 +432,25 @@ export const STRATEGIES: StrategyDesc[] = [
     build: (p) => {
       const weeks = Math.round(num(p, "weeks", 200))
       const ratio = num(p, "ratio", 2.5)
-      if (!(weeks >= 20 && weeks <= 300)) throw new Error("Trend SMA must be between 20 and 300 weeks.")
-      if (!(ratio > 1)) throw new Error("Overvalued ratio must be above 1.")
+      if (!(weeks >= 20 && weeks <= 300)) {
+        throw new StrategyBuildError("Trend SMA must be between 20 and 300 weeks.", ["weeks"])
+      }
+      if (!(ratio > 1)) throw new StrategyBuildError("Overvalued ratio must be above 1.", ["ratio"])
       return new Macro200W(weeks, 3, ratio)
     },
   },
 ]
+
+/** A parameter combination that cannot build a strategy, naming the controls
+ *  involved so the bench can mark them instead of only printing the message. */
+export class StrategyBuildError extends Error {
+  readonly params: string[]
+  constructor(message: string, params: string[]) {
+    super(message)
+    this.name = "StrategyBuildError"
+    this.params = params
+  }
+}
 
 export function describeStrategy(id: string): StrategyDesc {
   const d = STRATEGIES.find((s) => s.id === id)

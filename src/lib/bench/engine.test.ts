@@ -185,6 +185,29 @@ describe("zero look-ahead (mirror TestZeroLookaheadFill)", () => {
   })
 })
 
+describe("trade markers", () => {
+  test("every trade shares its fill candle's timestamp with a simulated point", () => {
+    const prices = [
+      ...Array.from({ length: 40 }, (_, i) => 200 - i * 2),
+      ...Array.from({ length: 40 }, (_, i) => 120 + i * 3),
+      ...Array.from({ length: 40 }, (_, i) => 240 - i * 2),
+    ]
+    const candles: Ohlc[] = prices.map((p, i) => ({
+      time: Date.UTC(2024, 0, 1 + i),
+      open: p,
+      high: p,
+      low: p,
+      close: p,
+    }))
+    const res = runBench(candles, cfg, new MacdTrend(5, 10, 3, false))
+    expect(res.trades.length).toBeGreaterThan(0)
+    const times = new Set(res.points.map((p) => p.t))
+    for (const trade of res.trades) expect(times.has(trade.time)).toBe(true)
+    // One pending signal per candle, so no two trades share a point.
+    expect(new Set(res.trades.map((t) => t.time)).size).toBe(res.trades.length)
+  })
+})
+
 describe("RSI_DCA", () => {
   test("buys the dip when RSI goes oversold", () => {
     // Steady bleed: RSI(14) sinks below 30.

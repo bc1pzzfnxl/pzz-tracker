@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Slider as PaneloSlider } from "@/components/ui/slider"
+import { cn } from "@/lib/utils"
 
 interface SliderProps {
   label: string
@@ -12,6 +13,8 @@ interface SliderProps {
   value: number
   onChange: (v: number) => void
   disabled?: boolean
+  /** The value is out of a valid combination: label, value and control go danger. */
+  invalid?: boolean
 }
 
 /**
@@ -20,7 +23,7 @@ interface SliderProps {
  * from there). Values are rounded to kill binary float noise (1.7000000000000002),
  * so strict-equality checks against axis values (1.7) cannot fail.
  */
-export function Slider({ label, display, min, max, step, value, onChange, disabled = false }: SliderProps) {
+export function Slider({ label, display, min, max, step, value, onChange, disabled = false, invalid = false }: SliderProps) {
   const clampRound = React.useCallback(
     (v: number) => {
       const c = Math.min(max, Math.max(min, v))
@@ -32,8 +35,22 @@ export function Slider({ label, display, min, max, step, value, onChange, disabl
   return (
     <div className={disabled ? "opacity-45" : undefined}>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="typo-label-02-medium shrink-0 text-fg-normal">{label}</span>
-        <span className="typo-label-02-semibold min-w-0 truncate text-end text-fg-loud tabular-nums">{display}</span>
+        <span
+          className={cn(
+            "typo-label-02-medium shrink-0 transition-colors duration-150 ease-out motion-reduce:transition-none",
+            invalid ? "text-danger-strong" : "text-fg-normal",
+          )}
+        >
+          {label}
+        </span>
+        <span
+          className={cn(
+            "typo-label-02-semibold min-w-0 truncate text-end tabular-nums transition-colors duration-150 ease-out motion-reduce:transition-none",
+            invalid ? "text-danger-strong" : "text-fg-loud",
+          )}
+        >
+          {display}
+        </span>
       </div>
       <PaneloSlider
         aria-label={label}
@@ -42,6 +59,7 @@ export function Slider({ label, display, min, max, step, value, onChange, disabl
         step={step}
         value={[value]}
         disabled={disabled}
+        invalid={invalid}
         onValueChange={(next) => {
           const n = next[0]
           if (n !== undefined) onChange(clampRound(n))

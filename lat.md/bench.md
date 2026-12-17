@@ -31,11 +31,18 @@ rather than leaving the user on an explanation.
 Each sidebar row is one strategy: tag, name, a meta line, a signed alpha pill and
 an arrow.
 
-The meta line carries the trade count, plus `ends in cash` when it does. The chosen
-row uses `bg-accent-tint` with an accent check; its alpha reads equity alpha when
-the run ends in cash and sats alpha otherwise, with a trending icon in addition
-to the colour. Unavailable profiles show why (`Needs 4 years`, a build error) in
-the meta line and a neutral dash pill.
+The meta line carries the trade count, plus `Ends in cash` when it does. The
+chosen row is marked by one shared accent tint (`bg-accent-tint` with an accent
+border) that sits behind the rows and slides between them over 260 ms with the
+repo's `--ease-out` token; the accent check pops in place. With no profile chosen
+(`empty`), the tint is hidden. Reduced motion snaps the tint to its row instead
+of sliding it. Its alpha reads equity alpha when the run ends in cash and sats
+alpha otherwise, with a trending icon in addition to the colour and a unit suffix
+(`USD` or `sats`) inside the pill so the two readings are never confused.
+Unavailable profiles show why (`Needs 4 years`, a build error) in the meta line
+and a neutral dash pill. The intro copy under the sidebar heading states the same
+rule: each pill is the profile's sats alpha against the baseline, or its equity
+alpha in dollars for a run that ends in cash.
 
 The sidebar reads the same runs as the results: the chosen profile reflects the
 live parameters and the result, while the other three keep their defaults so
@@ -50,6 +57,36 @@ They are sliders for numeric specs and segmented controls for boolean or
 enumerated specs. Tuning updates the sidebar alpha and the result on
 the spot; changing the profile resets the parameters to that profile's defaults,
 and `Start over` resets the profile, money and pane.
+
+An invalid combination is flagged on the controls it names, not in the list:
+building the strategy throws a
+[[src/lib/bench/strategies.ts#StrategyBuildError]] carrying the offending
+parameter names, and [[src/components/bench/BenchPage.tsx#StrategyParams]] marks
+each of those sliders in the danger ramp (label and value `text-danger-strong`,
+fill `bg-danger`, thumb ring `ring-danger/50`, colour transitions 150 ms) and
+shows one inline alert line below the grid (`role="status"`, `TriangleAlert`,
+danger tint, 160 ms rise-and-fade entrance keyed on the parameter set so
+dragging does not replay it; reduced motion shows it in place). The profile row
+stays neutral (`Check parameters`, grey dash pill) and `Run the backtest` goes
+muted (`aria-disabled`); clicking it keeps the reader in the panel and focuses
+the first offending control instead of opening Results. A valid combination
+clears the alert and restores the accent fill.
+
+## Strategy descriptions
+
+The Money pane opens with the chosen profile's real trading rule under `How this
+profile works`: [[src/lib/bench/strategies.ts#StrategyProfile]] carries a `rule`
+sentence and `Enter`, `Exit`, `Cash` rows, shown above the money controls.
+
+It sits in a neutral surface under the pane intro. Each row states what the
+strategy actually does with its parameters:
+
+| Profile | Enter | Exit | Cash |
+| --- | --- | --- | --- |
+| Dual MA Crossover | fast MA (SMA or EMA) crosses above slow, or window opens bullish on the first decidable day | slow crosses above fast, selling all to cash; `Exit to fiat` off holds through | waits while fast is below slow; deposits wait for the next bullish cross |
+| RSI Dip Accumulator | RSI under oversold buys `Dip Buy %` of cash each day; new money with RSI at or under 70 buys `Base Buy %` (initial capital included) | RSI above `Take Profit RSI` sells `TP Sell %` of BTC; 0 never sells | dry powder waits for a dip or a later deposit landing at RSI 70 or below |
+| MACD Momentum Trend | MACD crosses above signal, or window opens bullish and the filter allows it | MACD crosses below signal, all BTC to cash | holds cash between signals; zero-line filter skips bullish crosses at or above zero |
+| 200W SMA Valuation | close / trend SMA at or under `Overvalued x` spends all cash at next open | never sells; only stops buying | hoards deposits while the ratio is above `Overvalued x`, deploys once under |
 
 ## The money model
 
@@ -85,19 +122,60 @@ per day.
 The Results pane holds the duel verdict, the two tinted sat counters, the replay
 timeline and the two result tabs.
 
-The verdict opens with an outcome pill (`Beat DCA`, `Lagged DCA`, `Ended in
-cash`, `Dead heat`, `Never bought`; icon plus colour), the Strategy cards and
-series use the accent tint and the baseline uses the data amber, then two tabs,
-Curves & metrics and Parameter grid, act as a real tablist with arrow, Home and
-End keys. Keeping Strategy in the accent means a strategy is never mistaken for a
-positive outcome. The bottom row returns to
-Money, the profile list, or `Start over`.
+The verdict opens with an outcome pill (`Beat DCA`, `Lagged DCA`, `Dead heat`,
+`Never bought`, or a neutral `In cash · beat DCA by 74.6% in dollars` when the
+run ends in cash; icon plus colour), the Strategy cards and series use the accent
+tint and the baseline uses the data amber, then two tabs, Curves & metrics and
+Parameter grid, act as a real tablist with arrow, Home and End keys. Keeping
+Strategy in the accent means a strategy is never mistaken for a positive outcome.
+The bottom row returns to Money, the profile list, or `Start over`.
+
+Ending in cash is a state, not a defeat: the pill is neutral and states the
+dollar comparison, since a run holding no BTC reads −100% in sats by construction.
+The Strategy card label follows the scrubbed day rather than the final state:
+`Strategy sats` while it holds BTC, `Strategy · no BTC yet` at the start before
+its first buy, `Strategy · sold out · in cash` when it sold out and never bought
+back, `Strategy · in cash` for any other flat day, and `Strategy · never bought`
+when the rule never fired. A flat day also appends `· all in cash` to the dollar
+figure under the card.
+
+Choosing a profile that ends in cash opens the Parameter grid measured in equity
+alpha (and the curves in dollars); other profiles open it in sats alpha. A manual
+pick in either control sticks until another profile is chosen, and the Sats alpha
+and Equity alpha readings both stay one click away.
+
+One vocabulary names the two readings across the whole pane: **sats alpha** and
+**equity alpha** for the percentages ("Sats alpha" / "Equity alpha" on labels and
+in the Lab's `Measured in`, lowercase in running prose), never an `α` glyph or
+`Eq α`; **dollars** / **sats** for units in prose, with **USD** only as the
+compact suffix inside the sidebar pill. The curves panel title echoes the unit
+control (`Curves in dollars` / `Curves in sats`), and the Lab footnote says which
+alpha the grid is measured in.
+
+### Trade points
+
+`EquityCurves` in [[src/components/bench/BenchPage.tsx#EquityCurves]] marks every
+trade from `BenchResult.trades` on the strategy curve on its fill day.
+
+The trade's `time` matches the `t` of the candle it filled on, so the marker
+sits on that day's strategy point; one pending signal per candle means a point
+holds at most one trade. Two `Scatter` series (`buy`, `sell`) draw the dots:
+green `--positive` for buys, red `--danger` for sells. The legend adds `Buy` or
+`Sell` only when that side traded, and the tooltip appends `Buy · tag` or
+`Sell · tag` with the fill price. Above 40 trades (weekly-deposit profiles) the
+dots shrink from radius 4 to 2.25 so a hundred buys read as a dotted trace
+instead of burying the line.
 
 ## Caveats
 
 The palette is global: the wallet and the benchmark share the same vivid ramps
 ([[docs/adr/0011-vivid-bench-palette.md]]).
 
+Amber is reserved for the baseline (the DCA or buy-and-hold series, its card and
+its controls). Caveats about trust — the short-window notice under the replay and
+the noisy-plan note in Money — use a neutral `Caveat` box with a warning icon, so
+a warning can never read as a data series. See
+[[src/components/bench/BenchPage.tsx#Caveat]].
+
 The prototype-only `StrategyRow` and `Wizard` components are no longer imported
-by the bench page; the untracked prototype surface under
-`src/components/prototypes/` still uses them.
+by the bench page.

@@ -105,7 +105,7 @@ _Éviter_ : wizard, stepper, onglets.
 
 **Profile Row** :
 Une ligne de la liste des profils du Workbench : tag, nom, méta (trades, `Ends
-in cash`), pastille d'alpha signée et flèche. La ligne choisie prend
+in cash`), pastille d'alpha signée avec son unité (`USD` ou `sats`) et flèche. La ligne choisie prend
 `bg-accent-tint` et une coche accent ; ses paramètres se règlent dans le
 panneau Money, sous `Profile parameters`. Les autres profils restent à leurs
 valeurs par défaut.
@@ -116,6 +116,20 @@ Les vrais contrôles du profil choisi (sliders pour les nombres, segmented
 controls pour les booléens et énumérations), rendus dans le panneau Money. Les
 régler met à jour l'alpha de la liste et le résultat immédiatement.
 _Éviter_ : settings, tuning panel, draft.
+
+**How this profile works** :
+Le bloc du panneau Money qui décrit le comportement réel du profil choisi : une
+phrase de règle (`StrategyProfile.rule`) puis trois lignes Enter, Exit et Cash
+avec les noms exacts des paramètres qu'elles utilisent. Il reste au-dessus des
+contrôles pour être lu avant de régler quoi que ce soit.
+_Éviter_ : strategy summary, card blurb, tooltip.
+
+**Trade point** :
+Un point sur la courbe de la stratégie au jour de remplissage d'un trade : vert
+(`--positive`) pour un achat, rouge (`--danger`) pour une vente, avec le tag et le
+prix de remplissage dans le tooltip. Au-delà de 40 trades, le rayon diminue pour
+que les achats hebdomadaires ne noient pas la courbe.
+_Éviter_ : marker, badge, annotation, pin.
 
 **Money mode** :
 La seule question du modèle monétaire - Invest now, Invest weekly, Both. La
@@ -138,8 +152,10 @@ _Éviter_ : mock, fixture, dummy data.
 
 **Boot Skeleton** :
 Le squelette HTML statique de `index.astro`, servi avant l'hydratation de l'îlot
-`client:only` et retiré par AppShell au montage. Même grille et mêmes tokens que
-les Skeleton mesurés, shimmer CSS seul, arrêté sous reduced-motion.
+`client:only` et retiré par AppShell dans un layout effect. Deux variantes
+(grille vide / grille pleine) choisies avant paint par un script inline lisant
+le vault ; en-tête, pied de page et géométrie de chaque tuile calés sur les
+Skeleton mesurés, mêmes tokens, shimmer CSS seul, arrêté sous reduced-motion.
 _Éviter_ : splash screen, initial loader, SSR shell.
 
 **Chart Chrome** :
@@ -172,13 +188,16 @@ _Éviter_ : sweep (terme d'exchange), batching.
 
 **Sats Alpha** :
 `(sats stratégie − sats baseline) / sats baseline × 100`. Le KPI primaire :
-le market timing a-t-il accumulé plus de sats que le DCA imbécile ?
-_Éviter_ : alpha tout court (préciser sats ou equity).
+le market timing a-t-il accumulé plus de sats que le DCA imbécile ? À l'écrit :
+`Sats alpha` en libellé, `sats alpha` dans la prose.
+_Éviter_ : alpha tout court (préciser sats ou equity), `Sats α`, `Eq α`.
 
 **Equity Alpha** :
 La même comparaison sur la valeur fiat finale. Le timing peut gagner en
-dollars (vendu avant une chute) tout en perdant en sats, et inversement.
-_Éviter_ : ROI (qui ignore les injections périodiques).
+dollars (vendu avant une chute) tout en perdant en sats, et inversement. À
+l'écrit : `Equity alpha` en libellé, `equity alpha` dans la prose ; l'unité est
+`dollars` en prose et `USD` en suffixe compact.
+_Éviter_ : ROI (qui ignore les injections périodiques), `Equity α`, `Eq α`.
 
 **Simulated Window** :
 La fenêtre réellement simulée : de la fin du warmup des indicateurs à la

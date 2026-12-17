@@ -46,17 +46,13 @@ status line shows a shimmer bar instead of `loading market data…`.
 
 ## Boot skeleton
 
-The page is a `client:only="react"` island ([[src/pages/index.astro]]), so the first HTML is a static `#boot-skeleton` mirroring the header and tile grid.
+The client-only island's first HTML is a static `#boot-skeleton` mirroring the measured skeleton in both vault variants ([[src/pages/index.astro]], [[src/styles/global.css]]).
 
-It uses the same tokens and a CSS shimmer; the
-theme class is already on `<html>`, so it paints in the correct appearance
-before any JavaScript runs. `AppShell` removes it on mount, and skullet's first
-measured skeleton takes over at the same geometry.
+An inline head script reads `pzz-vault-v1` before paint and sets `data-boot="empty"` when no valid source exists (the same rule as [[src/components/wallet/WalletPage.tsx#WalletScope]]); CSS then shows either the empty grid (EmptyHero copy, Spot, Fees) or the full eight-tile grid. Both variants repeat the real header and footer and mirror each tile's sample geometry — Activity's six rows, Coins' five UTXOs and coin-size strip, the four chart blocks, Fees' columns — so the bars land in the same boxes as the skullet skeleton that takes over.
 
-The inline shimmer is pure CSS and stops under `prefers-reduced-motion`; inside
-the app skullet handles reduced motion itself (bars hold still). The hand-off
-keeps layout shift low: a throttled audit measured a cumulative layout shift of
-about 0.03.
+It uses the same tokens and a CSS shimmer (`--skullet-radius` as the default bar radius, so `rounded-full` and `rounded-none` match skullet's pills and blocks); the theme class is already on `<html>`, so it paints in the correct appearance before any JavaScript runs. The inline shimmer is pure CSS and stops under `prefers-reduced-motion`; inside the app skullet handles reduced motion itself (bars hold still).
+
+[[src/components/AppShell.tsx#AppShell]] removes the boot frame in a layout effect, so React's first measured skeleton paints in the same frame with no overlap or blank frame; skullet's shape memory is still cleared on entry and `pagehide`. The hand-off keeps layout shift low: a throttled audit measured a cumulative layout shift of about 0.03.
 
 ## Choosing `client:only` over SSR
 

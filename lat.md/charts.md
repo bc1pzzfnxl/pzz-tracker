@@ -164,6 +164,9 @@ Custom tooltip content carries its own padding, and the panel takes the tiles' r
 `src/styles/global.css` rebinds to 20 px on `[data-slot="tooltip-panel"]` only:
 raising the token globally would retune every `rounded-xl` in the app.
 
+The panel sits at `z-[60]`, above the `z-50` date pill, so a tall tooltip near
+the bottom of a plot covers the pill instead of its last row hiding under it.
+
 ## Tests
 
 The chart layer holds no arithmetic; the series it draws are tested upstream.
