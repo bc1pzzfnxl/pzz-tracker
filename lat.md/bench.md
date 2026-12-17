@@ -177,5 +177,7 @@ the noisy-plan note in Money — use a neutral `Caveat` box with a warning icon,
 a warning can never read as a data series. See
 [[src/components/bench/BenchPage.tsx#Caveat]].
 
-The prototype-only `StrategyRow` and `Wizard` components are no longer imported
-by the bench page.
+The retired prototype surface (`StrategyRow`, `Wizard`, the step flow and the
+vendored collapsible) has been removed; the Workbench in
+[[src/components/bench/BenchPage.tsx#BenchBody]] is the only bench UI. `ProfileRun`
+is declared locally in `BenchPage.tsx`.

@@ -467,26 +467,3 @@ export function defaultParams(desc: StrategyDesc): ParamValues {
 export function buildStrategy(id: string, p: ParamValues): Strategy {
   return describeStrategy(id).build(p)
 }
-
-/** Short axis names for the row's Settings column. `spec.display` is written
- *  for the sliders ("Take Profit RSI") and is too long for a table cell. */
-const AXIS_LABELS: Record<string, string> = {
-  fast: "Fast",
-  slow: "Slow",
-  oversold: "Oversold",
-  overbought: "Overbought",
-  ratio: "Ratio",
-  weeks: "Weeks",
-}
-
-/** The two axis settings as labelled pairs for the row: `Fast 21`, `Slow 55`,
- *  `Ratio 2.5x`, `Weeks 200w`. The row shows its profile, not the registry. */
-export function axisPairs(desc: StrategyDesc, p: ParamValues): Array<{ label: string; value: string }> {
-  return desc.axes.map((name) => {
-    const spec = desc.specs.find((s) => s.name === name)
-    const raw = p[name] ?? spec?.default ?? ""
-    const n = typeof raw === "number" ? (spec?.kind === "int" ? Math.round(raw) : Math.round(raw * 100) / 100) : raw
-    const unit = name === "weeks" ? "w" : name === "ratio" ? "x" : ""
-    return { label: AXIS_LABELS[name] ?? spec?.display ?? name, value: `${n}${unit}` }
-  })
-}

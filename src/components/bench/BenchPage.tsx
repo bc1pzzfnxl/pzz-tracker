@@ -47,7 +47,6 @@ import { defaultWindow, fitsWindow, minWindowYears, windowOptions, windowStartIn
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
 import { APP_LOCALE, formatCount, plural } from "@/lib/locale"
 import { Slider } from "./Slider"
-import type { ProfileRun } from "./StrategyRow"
 import { cn } from "@/lib/utils"
 
 type Status = "loading" | "ready" | "error"
@@ -55,6 +54,31 @@ type Pane = "empty" | "money" | "results"
 
 /** One strategy's equity over the window, keyed by its id. */
 type FieldRun = { id: string; points: BenchPoint[] }
+
+/** What the bench knows about one profile: its copy, its curve over the shared
+ *  window, and whether the window is long enough to run it at all. */
+interface ProfileRun {
+  desc: StrategyDesc
+  /** The parameters this run was built with (a draft while editing). */
+  values: ParamValues
+  curve: number[] | null
+  satsAlpha: number | null
+  /** Dollar alpha vs the baseline: the honest headline when a run ends in cash,
+   *  where satsAlpha can only read −100% however well the exit timed. */
+  equityAlpha: number | null
+  /** True when the run ends holding no BTC (sold out, or never bought). */
+  endsInCash: boolean
+  trades: number | null
+  /** False when the parameters cannot build a strategy, or the warmup cannot fit
+   *  the window: the profile then explains itself and cannot be run. */
+  available: boolean
+  /** Build error (contradictory periods), shown in red. */
+  error: string | null
+  /** True when the error came from building the strategy with these values. */
+  invalidParams?: boolean
+  /** Window problem ("Needs 4 years"), shown neutral with the rest of the copy. */
+  reason: string | null
+}
 
 const shortDay = (t: number) =>
   new Date(t).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric", year: "numeric" })
