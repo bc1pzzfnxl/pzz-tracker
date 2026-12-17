@@ -16,7 +16,7 @@ The interface speaks one voice: plain sentences addressed to you, sentence case,
 
 Headings, labels and buttons use sentence case. Errors say what failed and how to recover, destructive actions name the object and its consequence before confirming, empty states point to the next step, and a missing value never renders as zero.
 
-`src/lib/locale.ts` owns `APP_LOCALE` (`en-US`) and the plural, list and count helpers; every money, sats, percent, number and date format goes through the one cached `Intl` seam in [[src/lib/chart-format.ts]].
+`src/lib/locale.ts` owns `APP_LOCALE` (`en-US`) and the plural, list and count helpers; money, sats, percent and date formatting goes through the one cached `Intl` seam in [[src/lib/chart-format.ts]].
 
 The seam holds the shared rules: money is formatted through options-driven currency formatters (bench `formatUsd` drops cents at $100 and above, `formatFiat` caps at two decimals), signed money and percents never print `+0` or `-0`, and `formatSats` is the single sats formatter (`0 sats`, `<1 sat`, `1,234,567 sats`). [[src/lib/bench/format.ts]] and [[src/lib/btc/portfolio.ts]] keep only thin named wrappers over it.
 
