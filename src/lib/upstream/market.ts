@@ -1,0 +1,270 @@
+// Market upstream adapter: one place for the origin literals, Coinbase pair
+// table, ticker FX conversion and the pure payload parsers the market routes
+// share. Shapes stay verified in research/2026-11-portfolio-tracker-veille.md
+// §4; parsers take data in so tests need no network.
+
+import { MEMPOOL_ORIGIN, type Spot, type SpotCurrency } from "../mempool"
+
+export { MEMPOOL_ORIGIN }
+export const ESPLORA_ORIGIN = "https://blockstream.info"
+export const BLOCKCHAIN_ORIGIN = "https://blockchain.info"
+export const COINBASE_ORIGIN = "https://api.exchange.coinbase.com"
+// The vision mirror: api.binance.com geo-blocks many egress IPs (Cloudflare
+// included), which silently dropped the bench onto the mempool fallback.
+export const BINANCE_ORIGIN = "https://data-api.binance.vision"
+
+export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
+
+export type Ticker = Record<string, { last?: number } | undefined>
+export type PricePoint = { time: number } & Partial<Record<SpotCurrency, number>>
+export type CoinbaseCandle = { time: number; open: number; high: number; low: number; close: number; volume: number }
+export type FlatCandle = { time: number; open: number; high: number; low: number; close: number }
+
+/** Coinbase Exchange candles (keyless). USD/EUR/GBP have their own pair; the
+    other currencies convert the USD series at today's ticker rate. */
+export const COINBASE_PAIRS: Partial<Record<SpotCurrency, string>> = {
+  USD: "BTC-USD",
+  EUR: "BTC-EUR",
+  GBP: "BTC-GBP",
+}
+
+const DAY_MS = 86_400_000
+
+/** Today's ticker rate for a non-pair currency, quoted against BTC's USD price. */
+export function tickerRatio(ticker: Ticker, currency: SpotCurrency): number {
+  return (ticker[currency]?.last ?? 0) / (ticker.USD?.last || 1)
+}
+
+/** Coinbase rows are `[time, low, high, open, close, volume]`, newest first,
+    time in seconds. `limit` keeps the newest rows before reversing to
+    oldest-first with millisecond timestamps. */
+export function parseCoinbaseCandles(rows: number[][], ratio: number, limit: number): CoinbaseCandle[] {
+  return rows
+    .slice(0, limit)
+    .map(([time, low, high, open, close, volume]) => ({
+      time: time * 1000,
+      open: open * ratio,
+      high: high * ratio,
+      low: low * ratio,
+      close: close * ratio,
+      volume: volume ?? 0,
+    }))
+    .reverse()
+}
+
+/** Coinbase daily rows to `{ time, [currency]: close }` points oldest-first.
+    Time stays in seconds, matching mempool's history payload. */
+export function parseCoinbaseCloses(rows: number[][], currency: SpotCurrency, ratio: number): PricePoint[] {
+  return rows
+    .map(([time, , , , close]): PricePoint => ({ time, [currency]: close * ratio }))
+    .sort((a, b) => a.time - b.time)
+}
+
+/** mempool's historical-price payload arrives either as the points array or
+    wrapped in `{ prices }`; both shapes are accepted, anything else rejects. */
+export function extractHistoricalPrices(payload: unknown): PricePoint[] {
+  const prices = Array.isArray(payload) ? payload : (payload as { prices?: unknown } | null | undefined)?.prices
+  if (!Array.isArray(prices)) throw new Error("upstream shape changed")
+  return prices as PricePoint[]
+}
+
+/** Mempool's tail is HOURLY points, not daily candles: bucket by UTC day and
+    keep each day's last close, then emit flat OHLC (never invented wicks). */
+export function mempoolDailyCandles(prices: Array<{ time: number; USD?: number }>, days: number): FlatCandle[] {
+  const byDay = new Map<number, number>()
+  for (const p of [...prices].sort((a, b) => a.time - b.time)) {
+    if (typeof p.USD !== "number" || !Number.isFinite(p.USD) || p.USD <= 0) continue
+    byDay.set(Math.floor((p.time * 1000) / DAY_MS), p.USD)
+  }
+  const rows = [...byDay.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .slice(-days)
+  if (rows.length < 30) throw new Error("too few mempool points")
+  return rows.map(([day, usd]) => ({ time: day * DAY_MS, open: usd, high: usd, low: usd, close: usd }))
+}
+
+/** blockchain.info ticker mapped onto the seven currencies `/prices` serves. */
+export function parseTickerToSpot(ticker: Ticker, timeSeconds: number): Spot {
+  const pick = (currency: SpotCurrency) => ticker[currency]?.last ?? 0
+  return {
+    time: timeSeconds,
+    USD: pick("USD"),
+    EUR: pick("EUR"),
+    GBP: pick("GBP"),
+    CAD: pick("CAD"),
+    CHF: pick("CHF"),
+    AUD: pick("AUD"),
+    JPY: pick("JPY"),
+  }
+}
+
+async function ratioFor(currency: SpotCurrency, fetchImpl: FetchLike): Promise<number> {
+  if (COINBASE_PAIRS[currency]) return 1
+  const tickerRes = await fetchImpl(`${BLOCKCHAIN_ORIGIN}/ticker`, { signal: AbortSignal.timeout(5000) })
+  if (!tickerRes.ok) throw new Error(`ticker ${tickerRes.status}`)
+  const ticker = (await tickerRes.json()) as Ticker
+  return tickerRatio(ticker, currency)
+}
+
+async function coinbaseRows(pair: string, granularity: number, fetchImpl: FetchLike): Promise<number[][]> {
+  const res = await fetchImpl(`${COINBASE_ORIGIN}/products/${pair}/candles?granularity=${granularity}`, {
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!res.ok) throw new Error(`coinbase candles ${res.status}`)
+  return (await res.json()) as number[][]
+}
+
+/** GET market/candles upstream: Coinbase primary only, normalized oldest-first. */
+export async function coinbaseCandles(
+  currency: SpotCurrency,
+  granularity: number,
+  limit: number,
+  fetchImpl: FetchLike = fetch,
+): Promise<CoinbaseCandle[]> {
+  const pair = COINBASE_PAIRS[currency] ?? "BTC-USD"
+  const rows = await coinbaseRows(pair, granularity, fetchImpl)
+  const ratio = await ratioFor(currency, fetchImpl)
+  const candles = parseCoinbaseCandles(rows, ratio, limit)
+  if (candles.length === 0) throw new Error("empty candles")
+  return candles
+}
+
+/** Coinbase daily closes, the fallback series for market/history. */
+export async function coinbaseHistory(currency: SpotCurrency, fetchImpl: FetchLike = fetch): Promise<PricePoint[]> {
+  const pair = COINBASE_PAIRS[currency] ?? "BTC-USD"
+  const rows = await coinbaseRows(pair, 86400, fetchImpl)
+  const ratio = await ratioFor(currency, fetchImpl)
+  const prices = parseCoinbaseCloses(rows, currency, ratio)
+  if (prices.length === 0) throw new Error("empty candles")
+  return prices
+}
+
+/** Fetch and unwrap mempool's historical-price payload with a route-given timeout. */
+export async function mempoolHistoricalPrices(timeoutMs: number, fetchImpl: FetchLike = fetch): Promise<PricePoint[]> {
+  const upstream = await fetchImpl(`${MEMPOOL_ORIGIN}/api/v1/historical-price`, {
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  if (!upstream.ok) throw new Error(`mempool history ${upstream.status}`)
+  return extractHistoricalPrices(await upstream.json())
+}
+
+/** mempool.space spot prices, primary for `/api/v1/spot`. */
+export async function mempoolSpot(fetchImpl: FetchLike = fetch): Promise<Spot> {
+  const upstream = await fetchImpl(`${MEMPOOL_ORIGIN}/api/v1/prices`, { signal: AbortSignal.timeout(4000) })
+  if (!upstream.ok) throw new Error(`mempool prices ${upstream.status}`)
+  return (await upstream.json()) as Spot
+}
+
+/** blockchain.info ticker, the keyless spot fallback (no timeout, as before). */
+export async function fetchBlockchainTicker(fetchImpl: FetchLike = fetch): Promise<Ticker> {
+  const res = await fetchImpl(`${BLOCKCHAIN_ORIGIN}/ticker`)
+  if (!res.ok) throw new Error(`blockchain ticker ${res.status}`)
+  return (await res.json()) as Ticker
+}
+
+export async function blockchainSpot(fetchImpl: FetchLike = fetch): Promise<Spot> {
+  const ticker = await fetchBlockchainTicker(fetchImpl)
+  return parseTickerToSpot(ticker, Math.floor(Date.now() / 1000))
+}
+
+type BinanceKline = [number, string, string, string, string, string, number, string, number, string, string, string]
+
+// ~8 years: the 200W average needs 1,399 days of warmup, so 4Y of simulation
+// needs ~2,860 candles before the window itself is honest.
+const BINANCE_BATCH = 1000
+
+/** Daily BTC klines from Binance's vision mirror (real wicks), oldest-first. */
+export async function binanceDailyCandles(days: number, fetchImpl: FetchLike = fetch): Promise<FlatCandle[]> {
+  const end = Date.now()
+  const out: BinanceKline[] = []
+  let endTime = end
+  while (out.length < days) {
+    const limit = Math.min(BINANCE_BATCH, days - out.length)
+    const url = `${BINANCE_ORIGIN}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=${limit}&endTime=${endTime}`
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(10000) })
+    if (!res.ok) throw new Error(`binance klines ${res.status}`)
+    const batch = (await res.json()) as BinanceKline[]
+    if (batch.length === 0) break
+    out.unshift(...batch)
+    endTime = batch[0][0] - 1
+    if (batch.length < limit) break
+  }
+  const candles = out
+    .slice(-days)
+    .map(([time, open, high, low, close]) => ({
+      time,
+      open: Number(open),
+      high: Number(high),
+      low: Number(low),
+      close: Number(close),
+    }))
+    .filter(
+      (c) =>
+        Number.isFinite(c.time) &&
+        Number.isFinite(c.open) &&
+        Number.isFinite(c.high) &&
+        Number.isFinite(c.low) &&
+        Number.isFinite(c.close) &&
+        c.open > 0 &&
+        c.close > 0,
+    )
+  if (candles.length < 30) throw new Error("too few binance candles")
+  return candles
+}
+
+type RecommendedFees = {
+  fastestFee: number
+  halfHourFee: number
+  hourFee: number
+  economyFee?: number
+  minimumFee?: number
+}
+
+type FeeEstimates = Record<string, number>
+
+export type FeeQuote = { fastest: number; halfHour: number; hour: number; mempoolCount: number | null }
+
+function round(value: number): number {
+  return Math.max(1, Math.round(value))
+}
+
+/** Esplora's fee-estimates are keyed by target confirmation blocks. */
+function fromEstimates(estimates: FeeEstimates, mempoolCount: number | null): FeeQuote {
+  return {
+    fastest: round(estimates["1"] ?? estimates["2"] ?? 1),
+    halfHour: round(estimates["3"] ?? estimates["2"] ?? 1),
+    hour: round(estimates["6"] ?? estimates["3"] ?? 1),
+    mempoolCount,
+  }
+}
+
+/** Fees: mempool.space first, Blockstream Esplora as the fallback. */
+export async function fetchFees(fetchImpl: FetchLike = fetch): Promise<FeeQuote> {
+  try {
+    const [feesRes, mempoolRes] = await Promise.all([
+      fetchImpl(`${MEMPOOL_ORIGIN}/api/v1/fees/recommended`, { signal: AbortSignal.timeout(3000) }),
+      fetchImpl(`${MEMPOOL_ORIGIN}/api/mempool`, { signal: AbortSignal.timeout(3000) }),
+    ])
+    if (feesRes.ok) {
+      const fees = (await feesRes.json()) as RecommendedFees
+      const mempool = mempoolRes.ok ? ((await mempoolRes.json()) as { count: number }) : undefined
+      return {
+        fastest: fees.fastestFee,
+        halfHour: fees.halfHourFee,
+        hour: fees.hourFee,
+        mempoolCount: mempool?.count ?? null,
+      }
+    }
+  } catch {
+    // fall through to Esplora
+  }
+
+  const [estimatesRes, mempoolRes] = await Promise.all([
+    fetchImpl(`${ESPLORA_ORIGIN}/api/fee-estimates`, { signal: AbortSignal.timeout(6000) }),
+    fetchImpl(`${ESPLORA_ORIGIN}/api/mempool`, { signal: AbortSignal.timeout(6000) }),
+  ])
+  if (!estimatesRes.ok) throw new Error("estimates unavailable")
+  const estimates = (await estimatesRes.json()) as FeeEstimates
+  const mempool = mempoolRes.ok ? ((await mempoolRes.json()) as { count: number }) : undefined
+  return fromEstimates(estimates, mempool?.count ?? null)
+}
