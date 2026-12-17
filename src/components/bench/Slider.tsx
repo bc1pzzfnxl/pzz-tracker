@@ -45,7 +45,7 @@ export function Slider({ label, display, min, max, step, value, onChange, disabl
         </span>
         <span
           className={cn(
-            "typo-label-02-semibold min-w-0 truncate text-end tabular-nums transition-colors duration-150 ease-out motion-reduce:transition-none",
+            "typo-label-02-semibold min-w-0 text-end leading-snug tabular-nums transition-colors duration-150 ease-out motion-reduce:transition-none",
             invalid ? "text-danger-strong" : "text-fg-loud",
           )}
         >

@@ -326,7 +326,7 @@ select {
 
 @utility typo-label-01-regular {
     font-family: var(--font-charts-rounded);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 400;
@@ -334,7 +334,7 @@ select {
 
 @utility typo-label-01-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 500;
@@ -342,7 +342,7 @@ select {
 
 @utility typo-label-01-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -350,7 +350,7 @@ select {
 
 @utility typo-label-02-regular {
     font-family: var(--font-charts-rounded);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 400;
@@ -358,7 +358,7 @@ select {
 
 @utility typo-label-02-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 500;
@@ -366,7 +366,7 @@ select {
 
 @utility typo-label-02-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -374,7 +374,7 @@ select {
 
 @utility typo-label-03-regular {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 400;
@@ -382,7 +382,7 @@ select {
 
 @utility typo-label-03-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 500;
@@ -390,7 +390,7 @@ select {
 
 @utility typo-label-03-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -398,7 +398,7 @@ select {
 
 @utility typo-label-04-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 18px;
+    font-size: 1.125rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 500;
@@ -406,7 +406,7 @@ select {
 
 @utility typo-label-04-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 18px;
+    font-size: 1.125rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -414,7 +414,7 @@ select {
 
 @utility typo-heading-01-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 20px;
+    font-size: 1.25rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 500;
@@ -422,7 +422,7 @@ select {
 
 @utility typo-heading-01-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 20px;
+    font-size: 1.25rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -430,7 +430,7 @@ select {
 
 @utility typo-heading-02-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 24px;
+    font-size: 1.5rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -438,7 +438,7 @@ select {
 
 @utility typo-heading-03-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 28px;
+    font-size: 1.75rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -446,7 +446,7 @@ select {
 
 @utility typo-heading-04-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 32px;
+    font-size: 2rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -454,7 +454,7 @@ select {
 
 @utility typo-heading-05-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 36px;
+    font-size: 2.25rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
@@ -462,15 +462,23 @@ select {
 
 @utility typo-heading-06-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 40px;
+    font-size: 2.5rem;
     line-height: 1;
     letter-spacing: 0;
     font-weight: 600;
 }
 
+@utility typo-body-02-regular {
+    font-family: var(--font-charts-rounded);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    letter-spacing: 0;
+    font-weight: 400;
+}
+
 @utility typo-body-02-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.4;
     letter-spacing: 0;
     font-weight: 600;
@@ -478,7 +486,7 @@ select {
 
 @utility typo-body-03-regular {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.4;
     letter-spacing: 0;
     font-weight: 400;
@@ -486,7 +494,7 @@ select {
 
 @utility typo-body-03-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.4;
     letter-spacing: 0;
     font-weight: 500;
@@ -494,7 +502,7 @@ select {
 
 @utility typo-body-03-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.4;
     letter-spacing: 0;
     font-weight: 600;
@@ -502,7 +510,7 @@ select {
 
 @utility typo-body-04-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 18px;
+    font-size: 1.125rem;
     line-height: 1.4;
     letter-spacing: 0;
     font-weight: 600;
@@ -510,7 +518,7 @@ select {
 
 @utility typo-description-01-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.32;
     letter-spacing: 0;
     font-weight: 500;
@@ -518,7 +526,7 @@ select {
 
 @utility typo-description-02-medium {
     font-family: var(--font-charts-rounded);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.32;
     letter-spacing: 0;
     font-weight: 500;
@@ -526,7 +534,7 @@ select {
 
 @utility typo-description-02-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.32;
     letter-spacing: 0;
     font-weight: 600;
@@ -534,7 +542,7 @@ select {
 
 @utility typo-description-03-semibold {
     font-family: var(--font-charts-rounded);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.32;
     letter-spacing: 0;
     font-weight: 600;

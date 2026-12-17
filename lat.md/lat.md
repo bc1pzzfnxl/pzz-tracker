@@ -22,6 +22,8 @@ The seam holds the shared rules: money is formatted through options-driven curre
 
 Every date, day and time helper pins UTC, so daily candles, chart axes, tooltips, the bench and wallet lists print the same calendar day regardless of the runtime timezone. Inline `toLocaleDateString`/`toLocaleTimeString` calls are not used for these labels.
 
+Type runs on the `typo-*` roles in [[src/styles/global.css]], their sizes in `rem`: bench body copy uses `typo-body-02-regular` (14 px, unitless 1.5) capped at a readable measure, wrapping headings balance, and numeric tables and counters carry `tabular-nums`.
+
 ## Deployment
 
 The Worker is built and deployed with the Cloudflare CLI (`cf`), configured by [[cloudflare.config.ts]].
