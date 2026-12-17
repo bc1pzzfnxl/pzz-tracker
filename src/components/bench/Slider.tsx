@@ -34,7 +34,9 @@ export function Slider({ label, display, min, max, step, value, onChange, disabl
 
   return (
     <div className={disabled ? "opacity-45" : undefined}>
-      <div className="flex items-baseline justify-between gap-3">
+      {/* Wraps instead of squeezing: on a narrow Timeline row the date drops
+          under its label rather than breaking into one word per line. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span
           className={cn(
             "typo-label-02-medium shrink-0 transition-colors duration-150 ease-out motion-reduce:transition-none",

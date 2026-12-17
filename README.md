@@ -27,8 +27,10 @@ against DCA/lump-sum on real daily market data (Binance klines, mempool
 fallback). The pane is a **Workbench**: profiles stay on the left as a list with
 their rule, trade count and alpha pill, and the right pane moves through the
 empty prompt, Money and Results with no stepper - choosing a profile opens Money,
-`Run the backtest` opens Results, and changing your mind returns to either pane
-without losing the run. Money asks one question - invest now, weekly, or both -
+`Run the backtest` opens Results and plays a short run scene (the curve traces the
+simulation with its buy/sell points, then the verdict and the deep stats land; a
+click, Escape or Skip cuts it short, reduced motion lands flat), and changing your
+mind returns to either pane without losing the run. Money asks one question - invest now, weekly, or both -
 and shows what the plan actually contributes; the baseline follows from the mode,
 and the chosen profile's real parameter controls sit below with its rule and how
 it trades. Both portfolios are simulated over the **same window** - from the

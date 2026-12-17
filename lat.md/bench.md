@@ -17,8 +17,8 @@ losing the run. Results are unreachable until a profile and a plan both exist.
 The left list stays visible and sticky on wide screens; below `lg` it stacks
 above the pane and the page scrolls the pane into view when it changes. A pane
 swap focuses the new heading, so keyboard and screen-reader users land at the
-top of the question. The swap plays a 200 ms fade-and-lift; reduced motion skips
-it.
+top of the question. The swap plays a 200 ms fade-and-lift; reduced motion
+softens it to a single 150 ms opacity fade.
 
 ### A dead end names its exit
 
@@ -193,6 +193,40 @@ in the Lab's `Measured in`, lowercase in running prose), never an `α` glyph or
 compact suffix inside the sidebar pill. The curves panel title echoes the unit
 control (`Curves in dollars` / `Curves in sats`), and the Lab footnote says which
 alpha the grid is measured in.
+
+### The run scene
+
+Pressing `Run the backtest` plays a short simulation first: the curve traces the race, then the verdict and the deep stats land.
+
+[[src/components/bench/BenchPage.tsx#BenchBody]] steps the scene through
+[[src/lib/bench/reveal.ts#RUN_STEP]] and [[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]].
+Step 0 races `frame` from 0 to the last point over `RUN_RACE_MS` (2 s) with
+[[src/lib/bench/reveal.ts#RUN_EASE]], the same ease the equity chart clip reveal
+runs on (`animationDuration={2000}`), so the sat counters, the bars, the timeline
+and the buy/sell dots drawn in the clip's wake follow one front
+([[src/lib/bench/reveal.ts#frameAtProgress]]). There is no spoiler: the verdict,
+the alpha readout in the curves header and every stats block sit at `opacity: 0`
+with their space reserved, and the KPI cards show the scrubbed day only.
+
+At 2 s the verdict fades in over 200 ms without moving; from 2.08 s the metrics
+table, the gap chart and the money waterfall rise 10 px over 240 ms in 70 ms
+slots, the two cascade charts mounting on their slot with their own 600 ms
+reveal (`bench-reveal-verdict` / `bench-reveal-rise` in
+[[src/styles/global.css]]). The scene settles at 2.9 s. The timeline row keeps a
+fixed `Skip` slot so the slider never shifts when the button comes and goes; its
+label row wraps instead of squeezing the date.
+
+The race never blocks: a click anywhere in the Results pane, `Escape` or `Skip`
+cuts to the final frame and the full stats at once, remounting the equity chart
+with duration 0 and switching the cascade charts to duration 0. With
+`prefers-reduced-motion` (live `useReducedMotion`) the result lands flat in one
+150 ms opacity fade, final frame and values; a mid-scene change does the same.
+`▶` replays the race only — remounting the equity chart for the 2 s clip while
+the verdict and stats stay revealed — and stays disabled until the scene has
+settled. Changing tab, unit, viewport or hover never replays it: the ledger panel
+stays mounted (hidden) behind the Parameter grid tab and its charts keep the
+duration they mounted with; the grid's box plots reveal only on their first
+visit.
 
 ### Trade points
 

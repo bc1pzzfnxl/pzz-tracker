@@ -720,6 +720,45 @@ html[data-boot="empty"] #boot-empty {
     }
 }
 
+/* Run scene reveals: the verdict fades in without moving once the race has
+   settled, then the stats blocks rise in their staggered slots. Reduced motion
+   never gets these classes (the page reveals flat in one fade), but keep the
+   safety net for a mid-scene OS setting change. */
+.bench-reveal-verdict {
+    animation: bench-reveal-fade 200ms var(--ease-out) both;
+}
+
+.bench-reveal-rise {
+    animation: bench-reveal-rise 240ms var(--ease-out) both;
+}
+
+@keyframes bench-reveal-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes bench-reveal-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bench-reveal-verdict,
+    .bench-reveal-rise {
+        animation: none;
+    }
+}
+
 /* A measured skeleton inside a grid cell passes the cell's height through
    skullet's panes, so fill-height tiles keep their row height across reveal. */
 .skeleton-fill,

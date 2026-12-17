@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { animate } from "motion/react"
 import { ArrowRight, Check, MousePointerClick, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
 import { Band } from "@/components/charts/band"
 import { Bar } from "@/components/charts/bar"
@@ -43,6 +44,14 @@ import {
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
 import { defaultWindow, windowOptions } from "@/lib/bench/windows"
 import {
+  RUN_CHART_MS,
+  RUN_EASE,
+  RUN_RACE_MS,
+  RUN_STEP,
+  frameAtProgress,
+  runStepDelay,
+} from "@/lib/bench/reveal"
+import {
   buildField,
   contributionFor,
   defaultProfileRuns,
@@ -69,6 +78,13 @@ const shortDay = (t: number) => formatDate(t, { month: "short", day: "numeric", 
 
 const usd = formatUsd
 const sats = formatSats
+
+/** Hidden until its run-scene step; then animated, or plain visible when the
+ *  scene was cut short (skip or reduced motion). */
+function revealClass(shown: boolean, instant: boolean, animation: string): string {
+  if (!shown) return "opacity-0"
+  return instant ? "" : animation
+}
 
 /** The bench as a Workbench: the profiles stay on the left as a short list,
  *  always visible; the right pane is the question you are answering. Choosing a
@@ -102,22 +118,29 @@ export function BenchBody() {
   // is the second reading, for the KPI the bench is built around.
   const [curveUnit, setCurveUnit] = React.useState<"usd" | "sats">("usd")
   const [frame, setFrame] = React.useState(0)
-  const [playing, setPlaying] = React.useState(false)
+  // Run scene state. `runStep` walks the timeline (race -> verdict -> stats
+  // cascade -> done); `racing` drives the frame tween on the initial race and
+  // on ▶ replays; `instant` marks a result already in its final form (skip or
+  // reduced motion) so blocks mount without reveal classes; `chartReveal`
+  // remounts the equity chart with the clip duration that mount calls for.
   const [pane, setPane] = React.useState<Pane>("empty")
+  const [runStep, setRunStep] = React.useState<number>(RUN_STEP.done)
+  const [racing, setRacing] = React.useState(false)
+  const [instant, setInstant] = React.useState(true)
+  const [chartReveal, setChartReveal] = React.useState({ key: 0, ms: 0 })
+  const [labSeen, setLabSeen] = React.useState(false)
+  const [labReveal, setLabReveal] = React.useState(false)
   const asideRef = React.useRef<HTMLElement | null>(null)
   const paneRef = React.useRef<HTMLDivElement | null>(null)
   const headingRef = React.useRef<HTMLHeadingElement | null>(null)
   const prevPane = React.useRef<Pane>(pane)
-  const reduce = React.useMemo(
-    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    [],
-  )
+  // Live: flipping the OS setting mid-scene cuts the scene to its end.
+  const reduce = useReducedMotion()
 
   // Glide: one shared accent tint slides between the profile rows instead of
   // the old and new rows cross-fading in place. Rows are measured against
   // the relative list; a hidden bench (`hidden` in AppShell) measures 0, so
   // nothing is painted until the pane is visible.
-  const reducePill = useReducedMotion()
   const activeProfileId = pane !== "empty" ? strategyId : null
   const profileListRef = React.useRef<HTMLDivElement | null>(null)
   const profileRowRefs = React.useRef<Record<string, HTMLButtonElement | null>>({})
@@ -163,14 +186,20 @@ export function BenchBody() {
     if (prevPane.current === pane) return
     prevPane.current = pane
     if (pane === "empty") return
-    if (!reduce) {
-      paneRef.current?.animate(
-        [
-          { opacity: 0, transform: "translateY(8px)" },
-          { opacity: 1, transform: "translateY(0)" },
-        ],
-        { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" },
-      )
+    const el = paneRef.current
+    if (el) {
+      if (reduce) {
+        // Reduced motion: one soft opacity fade, no travel.
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "cubic-bezier(0.23, 1, 0.32, 1)" })
+      } else {
+        el.animate(
+          [
+            { opacity: 0, transform: "translateY(8px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+        )
+      }
     }
     headingRef.current?.focus({ preventScroll: true })
     if (window.matchMedia("(max-width: 1023px)").matches) {
@@ -216,22 +245,11 @@ export function BenchBody() {
     return () => ctrl.abort()
   }, [load])
 
-  // The shell hides this pane with `hidden` instead of unmounting it. Stop the
-  // replay when it leaves the screen, without needing to be told about tabs.
+  // The shell hides this pane with `hidden` instead of unmounting it.
   const rootRef = React.useRef<HTMLDivElement | null>(null)
-  React.useEffect(() => {
-    const el = rootRef.current
-    if (!el || typeof IntersectionObserver === "undefined") return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) setPlaying(false)
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
 
   const setParam = (name: string, v: number | string | boolean) => {
     setParams((p) => ({ ...p, [name]: v }))
-    setPlaying(false)
   }
 
   const resetMoney = () => {
@@ -240,7 +258,6 @@ export function BenchBody() {
     setDca(50)
     setCapital(1000)
     setPeriodYears(defaultWindow(candles.length))
-    setPlaying(false)
   }
 
   const selectProfile = (id: string) => {
@@ -252,7 +269,6 @@ export function BenchBody() {
       const next = profiles.find((p) => p.desc.id === id)
       if (next?.endsInCash) setCurveUnit("usd")
     }
-    setPlaying(false)
     setPane("money")
   }
 
@@ -261,7 +277,6 @@ export function BenchBody() {
     setParams(defaultParams(describeStrategy("MA_CROSS")))
     resetMoney()
     setPane("empty")
-    setPlaying(false)
     requestAnimationFrame(() => {
       asideRef.current?.querySelector<HTMLElement>("#profiles-title")?.focus({ preventScroll: true })
     })
@@ -355,19 +370,135 @@ export function BenchBody() {
     if (result?.ok) setFrame(result.value.points.length - 1)
   }, [result])
 
+  // The run scene ([[src/lib/bench/reveal.ts]]): pressing Run races the frame
+  // from 0 to the last point for RUN_RACE_MS, then the verdict and the stats
+  // cascade land. `busy` is true while any of it is still playing.
+  const busy = runStep < RUN_STEP.done || racing
+
+  const stopScene = React.useCallback(() => {
+    setRunStep(RUN_STEP.done)
+    setRacing(false)
+    setInstant(true)
+  }, [])
+
+  /** Cut the scene to its final state: every stat visible, final frame. */
+  const skipRun = React.useCallback(() => {
+    if (!result?.ok || (runStep >= RUN_STEP.done && !racing)) return
+    // Remount the equity chart without its clip so a race in flight lands on
+    // the full curve at once; an already static chart stays as it is.
+    setChartReveal((c) => (c.ms === 0 ? c : { key: c.key + 1, ms: 0 }))
+    setFrame(result.value.points.length - 1)
+    stopScene()
+  }, [result, runStep, racing, stopScene])
+
+  /** Run the backtest: race, then verdict and stats. Reduced motion lands flat. */
+  const startRun = () => {
+    const canRace = result?.ok === true && !reduce
+    setTab("ledger")
+    setChartReveal((c) => ({ key: c.key + 1, ms: canRace ? RUN_RACE_MS : 0 }))
+    setInstant(!canRace)
+    setRunStep(canRace ? RUN_STEP.race : RUN_STEP.done)
+    if (result?.ok) setFrame(canRace ? 0 : result.value.points.length - 1)
+    setRacing(canRace)
+    setPane("results")
+  }
+
+  /** ▶ replays the race only: verdict and stats stay revealed. */
+  const replayRun = React.useCallback(() => {
+    if (!result?.ok || racing || runStep < RUN_STEP.done) return
+    const max = result.value.points.length - 1
+    if (reduce) {
+      setFrame(max)
+      return
+    }
+    setChartReveal((c) => ({ key: c.key + 1, ms: RUN_RACE_MS }))
+    setFrame(0)
+    setRacing(true)
+  }, [reduce, result, racing, runStep])
+
+  const selectTab = (next: "ledger" | "lab") => {
+    if (busy) skipRun()
+    if (next === "lab") {
+      // The box plots reveal once; coming back to the tab mounts them settled.
+      setLabReveal(!labSeen)
+      setLabSeen(true)
+    }
+    setTab(next)
+  }
+
+  // The timeline: each step schedules the next one once the run has started.
   React.useEffect(() => {
-    if (!playing || reduce || !result?.ok) return
-    const id = window.setInterval(() => {
-      setFrame((f) => {
-        if (f >= result.value.points.length - 1) {
-          setPlaying(false)
-          return f
-        }
-        return f + 3
-      })
-    }, 30)
-    return () => window.clearInterval(id)
-  }, [playing, reduce, result])
+    if (runStep >= RUN_STEP.done) return
+    const id = window.setTimeout(() => {
+      setRunStep((step) => Math.min(step + 1, RUN_STEP.done))
+    }, runStepDelay(runStep))
+    return () => window.clearTimeout(id)
+  }, [runStep])
+
+  // The frame tween: 0 -> last frame on the chart clip's own ease and duration.
+  React.useEffect(() => {
+    if (!racing) return
+    const maxFrame = result?.ok ? result.value.points.length - 1 : 0
+    if (maxFrame <= 0 || reduce) {
+      if (result?.ok) setFrame(maxFrame)
+      setRacing(false)
+      return
+    }
+    // Any skip, unmount or replay cancels the tween; a late onUpdate/onComplete
+    // from motion must never overwrite the frame a skip already landed on.
+    let cancelled = false
+    const controls = animate(0, 1, {
+      duration: RUN_RACE_MS / 1000,
+      ease: RUN_EASE,
+      onUpdate: (progress) => {
+        if (!cancelled) setFrame(frameAtProgress(progress, maxFrame))
+      },
+      onComplete: () => {
+        if (cancelled) return
+        setFrame(maxFrame)
+        setRacing(false)
+      },
+    })
+    return () => {
+      cancelled = true
+      controls.stop()
+    }
+  }, [racing, reduce, result])
+
+  // Reduced motion turning on mid-scene cuts it to the final state.
+  React.useEffect(() => {
+    if (reduce && busy) skipRun()
+  }, [reduce, busy, skipRun])
+
+  // Leaving Results ends any scene in flight.
+  React.useEffect(() => {
+    if (pane === "results" || !busy) return
+    stopScene()
+  }, [pane, busy, stopScene])
+
+  // Click anywhere in the result, Escape or the Skip button cuts the scene.
+  React.useEffect(() => {
+    if (!busy) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      skipRun()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [busy, skipRun])
+
+  // The shell hides this pane with `hidden` instead of unmounting it; a scene
+  // in flight when the bench leaves the screen lands on its final state.
+  React.useEffect(() => {
+    const el = rootRef.current
+    if (!el || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) skipRun()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [skipRun])
 
   const grid = React.useMemo(() => {
     // 36 full backtests on the selected window, each floored at its own warmup.
@@ -419,25 +550,31 @@ export function BenchBody() {
           baselineName={baseline}
           result={result.value}
           frame={frame}
-          setFrame={(f) => {
-            setPlaying(false)
-            setFrame(f)
-          }}
-          playing={playing}
-          setPlaying={setPlaying}
-          reduce={reduce}
+          setFrame={setFrame}
+          racing={racing}
+          busy={busy}
+          onReplay={replayRun}
+          onSkip={skipRun}
+          verdictShown={runStep >= RUN_STEP.verdict}
+          instant={instant}
         />
-        <ViewTabs value={tab} onChange={setTab} />
-        <div role="tabpanel" id={`bench-panel-${tab}`} aria-labelledby={`bench-tab-${tab}`}>
-          {tab === "ledger" ? (
-            <Ledger
-              baselineName={baseline}
-              result={result.value}
-              peloton={peloton}
-              unit={curveUnit}
-              onUnitChange={setCurveUnit}
-            />
-          ) : gridAxes ? (
+        <ViewTabs value={tab} onChange={selectTab} />
+        {/* The ledger stays mounted behind the grid tab so returning to it
+            never remounts (and so never replays) the run scene's charts. */}
+        <div role="tabpanel" id="bench-panel-ledger" aria-labelledby="bench-tab-ledger" hidden={tab !== "ledger"}>
+          <Ledger
+            baselineName={baseline}
+            result={result.value}
+            peloton={peloton}
+            unit={curveUnit}
+            onUnitChange={setCurveUnit}
+            step={runStep}
+            instant={instant}
+            reveal={chartReveal}
+          />
+        </div>
+        <div role="tabpanel" id="bench-panel-lab" aria-labelledby="bench-tab-lab" hidden={tab !== "lab"}>
+          {tab === "lab" && gridAxes ? (
             <Lab
               result={result.value}
               grid={grid}
@@ -448,6 +585,7 @@ export function BenchBody() {
               baselineName={baseline}
               params={params}
               setParam={setParam}
+              revealMs={labReveal ? RUN_CHART_MS : 0}
             />
           ) : null}
         </div>
@@ -506,7 +644,7 @@ export function BenchBody() {
                     aria-hidden
                     className={cn(
                       "pointer-events-none absolute inset-x-0 top-0 z-0 rounded-2xl border border-accent-border bg-accent-tint",
-                      pillReady && !reducePill && "transition-[transform,height] duration-[260ms] ease-out",
+                      pillReady && !reduce && "transition-[transform,height] duration-[260ms] ease-out",
                     )}
                     style={{ height: pill.height, transform: `translateY(${pill.top}px)` }}
                   />
@@ -682,7 +820,7 @@ export function BenchBody() {
                           focusParam(buildError.params[0])
                           return
                         }
-                        setPane("results")
+                        startRun()
                       }}
                     >
                       Run the backtest
@@ -690,7 +828,10 @@ export function BenchBody() {
                   </div>
                 </section>
               ) : (
-                <section className="rounded-3xl bg-surface-white p-6 sm:p-8">
+                <section
+                  className="rounded-3xl bg-surface-white p-6 sm:p-8"
+                  onClick={busy ? skipRun : undefined}
+                >
                   <header className="mb-2">
                     <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Results</p>
                     <h2
@@ -856,17 +997,23 @@ function DuelHero({
   result,
   frame,
   setFrame,
-  playing,
-  setPlaying,
-  reduce,
+  racing,
+  busy,
+  onReplay,
+  onSkip,
+  verdictShown,
+  instant,
 }: {
   baselineName: string
   result: NonNullable<ReturnType<typeof runBench>>
   frame: number
   setFrame: (f: number) => void
-  playing: boolean
-  setPlaying: (v: boolean) => void
-  reduce: boolean
+  racing: boolean
+  busy: boolean
+  onReplay: () => void
+  onSkip: () => void
+  verdictShown: boolean
+  instant: boolean
 }) {
   const cur = result.points[Math.min(frame, result.points.length - 1)]
   const s = result.stats
@@ -913,62 +1060,66 @@ function DuelHero({
 
   return (
     <div>
-      <span
-        className={cn(
-          "typo-label-01-semibold inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 leading-snug tabular-nums",
-          outcome.tone === "positive"
-            ? "bg-positive-tint text-positive-strong"
-            : outcome.tone === "danger"
-              ? "bg-danger-tint text-danger-strong"
-              : "bg-surface-soft text-fg-normal",
-        )}
-      >
-        {outcome.tone === "neutral" ? null : outcome.tone === "positive" ? (
-          <TrendingUp aria-hidden size={13} strokeWidth={2.5} />
+      {/* No spoiler: the verdict stays in place (space reserved, no travel) and
+          fades in only once the race has settled. */}
+      <div className={revealClass(verdictShown, instant, "bench-reveal-verdict")}>
+        <span
+          className={cn(
+            "typo-label-01-semibold inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 leading-snug tabular-nums",
+            outcome.tone === "positive"
+              ? "bg-positive-tint text-positive-strong"
+              : outcome.tone === "danger"
+                ? "bg-danger-tint text-danger-strong"
+                : "bg-surface-soft text-fg-normal",
+          )}
+        >
+          {outcome.tone === "neutral" ? null : outcome.tone === "positive" ? (
+            <TrendingUp aria-hidden size={13} strokeWidth={2.5} />
+          ) : (
+            <TrendingDown aria-hidden size={13} strokeWidth={2.5} />
+          )}
+          {outcome.label}
+        </span>
+        {neverBought ? (
+          <>
+            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
+              The strategy never bought: {pct(s.equityAlpha)} in dollars, 0 sats
+            </p>
+            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
+              Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the
+              entry thresholds, then run the backtest again.
+            </p>
+          </>
+        ) : endsInCash ? (
+          <>
+            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
+              The strategy finished in cash: {pct(s.equityAlpha)} in dollars, no sats
+            </p>
+            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
+              {soldOut
+                ? "It sold everything on a bearish signal and never bought back. Sats alpha can only read −100%, which is why the dollar figure matters too."
+                : "It ended with no BTC left. Sats alpha can only read −100%, which is why the dollar figure matters too."}
+            </p>
+          </>
+        ) : tied ? (
+          <>
+            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">Dead heat in sats (within 0.1%)</p>
+            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
+              Timing and {baselineName} stacked the same BTC here. Equity alpha compares dollars left ({pct(s.equityAlpha)}).
+            </p>
+          </>
         ) : (
-          <TrendingDown aria-hidden size={13} strokeWidth={2.5} />
+          <>
+            <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
+              {won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by {formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats
+            </p>
+            <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
+              Sats alpha compares BTC stacked, equity alpha the dollars left ({pct(s.equityAlpha)}). They disagree when the
+              strategy sells before a drop.
+            </p>
+          </>
         )}
-        {outcome.label}
-      </span>
-      {neverBought ? (
-        <>
-          <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
-            The strategy never bought: {pct(s.equityAlpha)} in dollars, 0 sats
-          </p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-            Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the
-            entry thresholds, then run the backtest again.
-          </p>
-        </>
-      ) : endsInCash ? (
-        <>
-          <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
-            The strategy finished in cash: {pct(s.equityAlpha)} in dollars, no sats
-          </p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-            {soldOut
-              ? "It sold everything on a bearish signal and never bought back. Sats alpha can only read −100%, which is why the dollar figure matters too."
-              : "It ended with no BTC left. Sats alpha can only read −100%, which is why the dollar figure matters too."}
-          </p>
-        </>
-      ) : tied ? (
-        <>
-          <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">Dead heat in sats (within 0.1%)</p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-            Timing and {baselineName} stacked the same BTC here. Equity alpha compares dollars left ({pct(s.equityAlpha)}).
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud">
-            {won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by {formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats
-          </p>
-          <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-            Sats alpha compares BTC stacked, equity alpha the dollars left ({pct(s.equityAlpha)}). They disagree when the
-            strategy sells before a drop.
-          </p>
-        </>
-      )}
+      </div>
 
       <div className="mt-4 grid gap-3">
         <div className="rounded-3xl border border-accent-border bg-accent-tint p-5">
@@ -1004,18 +1155,17 @@ function DuelHero({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => {
-              if (reduce) {
-                setFrame(maxFrame)
-                return
-              }
-              if (!playing && frame >= maxFrame) setFrame(0)
-              setPlaying(!playing)
-            }}
-            aria-label={playing ? "Pause the replay" : "Replay the race"}
-            className="typo-label-02-semibold flex size-9 shrink-0 items-center justify-center rounded-full border border-border-soft text-fg-loud outline-none transition-[transform,opacity] duration-150 ease-out pointer-fine:hover:opacity-70 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus"
+            onClick={onReplay}
+            disabled={busy}
+            aria-label={racing ? "Simulation running" : "Replay the race"}
+            className={cn(
+              "typo-label-02-semibold flex size-9 shrink-0 items-center justify-center rounded-full border border-border-soft text-fg-loud outline-none transition-[transform,opacity] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-focus",
+              busy
+                ? "cursor-default opacity-40"
+                : "pointer-fine:hover:opacity-70 active:scale-[0.97] motion-reduce:active:scale-100",
+            )}
           >
-            {playing ? "❚❚" : "▶"}
+            {racing ? "❚❚" : "▶"}
           </button>
           <div className="min-w-0 flex-1">
             <Slider
@@ -1028,6 +1178,18 @@ function DuelHero({
               onChange={setFrame}
             />
           </div>
+          {/* Fixed-width slot so Skip appearing and leaving never shifts the slider. */}
+          <span className="flex w-10 shrink-0 justify-end">
+            {busy ? (
+              <button
+                type="button"
+                onClick={onSkip}
+                className="typo-label-02-medium rounded-sm px-1 py-0.5 text-fg-normal underline underline-offset-4 outline-none transition-colors duration-150 pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Skip
+              </button>
+            ) : null}
+          </span>
         </div>
         <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
           {atStart
@@ -1312,16 +1474,27 @@ function ViewTabs({ value, onChange }: { value: "ledger" | "lab"; onChange: (v: 
   )
 }
 
-function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
+function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, instant, reveal }: {
   baselineName: string
   result: BenchResult
   peloton: AlignedRun[] | null
   unit: "usd" | "sats"
   onUnitChange: (unit: "usd" | "sats") => void
+  /** Run-scene step: which stats blocks are allowed to show (RUN_STEP). */
+  step: number
+  /** The scene was cut short: show revealed blocks plain, charts without reveal. */
+  instant: boolean
+  /** Equity chart remount key and clip duration (race, replay or static). */
+  reveal: { key: number; ms: number }
 }) {
   const pts = result.points
   const s = result.stats
   const gap = s.finalStrat - s.finalBase
+  const verdictShown = step >= RUN_STEP.verdict
+  const tableShown = step >= RUN_STEP.table
+  const gapShown = step >= RUN_STEP.gap
+  const waterfallShown = step >= RUN_STEP.waterfall
+  const cascadeMs = instant ? 0 : RUN_CHART_MS
   // The end value is in the header; what the reader cannot see is the extreme.
   const widest = React.useMemo(() => {
     let best: { t: number; value: number } | null = null
@@ -1350,15 +1523,17 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
             {unit === "sats" ? "Curves in sats" : "Curves in dollars"} · {result.strategyName}
           </p>
           <p
-            className={`typo-label-02-semibold leading-snug tabular-nums ${
+            className={cn(
+              "typo-label-02-semibold leading-snug tabular-nums",
               !Number.isFinite(s.satsAlpha)
                 ? "text-fg-normal"
                 : s.satsAlpha > 0
                   ? "text-positive-strong"
                   : s.satsAlpha < 0
                     ? "text-danger-strong"
-                    : "text-fg-normal"
-            }`}
+                    : "text-fg-normal",
+              revealClass(verdictShown, instant, "bench-reveal-verdict"),
+            )}
           >
             Sats alpha {formatSignedPct(s.satsAlpha, 2)}{" "}
             <span className="text-fg-normal">
@@ -1379,7 +1554,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
             </span>
           </p>
         </div>
-        <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} />
+        <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} reveal={reveal} />
         <div className="mt-2 flex flex-wrap items-center gap-4">
           <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-accent" />Strategy</span>
           <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-data" />Baseline</span>
@@ -1413,7 +1588,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
           </p>
         ) : null}
       </div>
-      <div className="overflow-hidden rounded-3xl bg-surface-white">
+      <div className={cn("overflow-hidden rounded-3xl bg-surface-white", revealClass(tableShown, instant, "bench-reveal-rise"))}>
         <table className="w-full text-left tabular-nums">
           <thead>
             <tr className="typo-label-01-medium text-fg-normal">
@@ -1437,12 +1612,18 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
         </p>
       </div>
 
-      <div className="rounded-3xl bg-surface-white p-5">
+      <div className={cn("rounded-3xl bg-surface-white p-5", revealClass(gapShown, instant, "bench-reveal-rise"))}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="typo-label-02-semibold text-data-strong">Gap to {baselineName}, dollars</p>
           <p className="typo-label-02-semibold tabular-nums text-fg-loud">{formatSignedUsd(gap)}</p>
         </div>
-        <GapCurves points={pts} labels={labels} baselineName={baselineName} />
+        {/* The slot holds the chart's height while the race plays; the chart
+            itself mounts on its step so its clip reveal starts in view. */}
+        {gapShown ? (
+          <GapCurves points={pts} labels={labels} baselineName={baselineName} revealMs={cascadeMs} />
+        ) : (
+          <div className="mt-3 h-44 sm:h-52" aria-hidden />
+        )}
         <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
           {gap >= 0 ? "Above" : "Below"} zero the strategy is {gap >= 0 ? "ahead of" : "behind"} the baseline at the end
           of the window. The two curves hide their own margin; this is it.
@@ -1459,9 +1640,13 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
           {usd(s.finalBase)}.
         </p>
       </div>
-      <div className="rounded-3xl bg-surface-white p-5">
+      <div className={cn("rounded-3xl bg-surface-white p-5", revealClass(waterfallShown, instant, "bench-reveal-rise"))}>
         <p className="typo-label-02-medium text-fg-normal">Where the money came from</p>
-        <GapSplit result={result} />
+        {waterfallShown ? (
+          <GapSplit result={result} revealMs={cascadeMs} />
+        ) : (
+          <div className="mt-3 h-48 sm:h-56" aria-hidden />
+        )}
         <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
           Your own dollars, the market's share, and what trading cost ({usd(s.fees)} here, already inside the final bar).
         </p>
@@ -1476,12 +1661,16 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange }: {
  *  `unit` switches the whole plot — dollars of equity, or sats stacked. Each
  *  trade paints a point on the strategy curve on its fill day: green for a
  *  buy, red for a sell. */
-function EquityCurves({ points, labels, peloton, unit, trades }: {
+function EquityCurves({ points, labels, peloton, unit, trades, reveal }: {
   points: BenchPoint[]
   labels: string[]
   peloton: AlignedRun[] | null
   unit: "usd" | "sats"
   trades: BenchTrade[]
+  /** Remount key + clip duration: the run scene sets 2000 ms (race/replay)
+   *  and 0 ms when it is cut short, so the chart remounts on the new timing
+   *  instead of being re-revealed by a duration change. */
+  reveal: { key: number; ms: number }
 }) {
   const rows = React.useMemo(() => {
     const byTime = new Map<number, BenchTrade>()
@@ -1555,7 +1744,7 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
   )
   return (
     <div className="mt-3 h-64 sm:h-72" aria-hidden>
-      <LineChart data={rows} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 14, right: 8, bottom: 38, left: 62 }} animationDuration={600}>
+      <LineChart key={reveal.key} data={rows} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 14, right: 8, bottom: 38, left: 62 }} animationDuration={reveal.ms}>
         <Grid horizontal />
         {peloton ? (
           <Band
@@ -1601,7 +1790,7 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
 /** The gap itself, signed, on its own axis: green while the strategy is ahead.
  *  The hidden `Line` is what registers the series with the y-domain and the
  *  tooltip, since `ProfitLossLine` never drives either. */
-function GapCurves({ points, labels, baselineName }: { points: BenchPoint[]; labels: string[]; baselineName: string }) {
+function GapCurves({ points, labels, baselineName, revealMs }: { points: BenchPoint[]; labels: string[]; baselineName: string; revealMs: number }) {
   const data = React.useMemo(
     () => points.map((point) => ({ date: new Date(point.t), gap: point.stratEquity - point.baseEquity })),
     [points],
@@ -1615,7 +1804,7 @@ function GapCurves({ points, labels, baselineName }: { points: BenchPoint[]; lab
   )
   return (
     <div className="mt-3 h-44 sm:h-52" aria-hidden>
-      <LineChart data={data} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 10, right: 8, bottom: 32, left: 58 }} animationDuration={600}>
+      <LineChart data={data} aspectRatio="auto" style={{ height: "100%" }} margin={{ top: 10, right: 8, bottom: 32, left: 58 }} animationDuration={revealMs}>
         <Grid horizontal highlightRowValues={[0]} />
         <Line dataKey="gap" stroke="transparent" strokeWidth={0} showHighlight={false} fadeEdges={false} />
         <ProfitLossLine dataKey="gap" strokeWidth={2} />
@@ -1630,7 +1819,7 @@ function GapCurves({ points, labels, baselineName }: { points: BenchPoint[]; lab
 /** The final equity split into money you paid in, money the market added, and
  *  what trading cost. A waterfall, because the point is that three bars land on
  *  the fourth: the number in the table. */
-function GapSplit({ result }: { result: BenchResult }) {
+function GapSplit({ result, revealMs }: { result: BenchResult; revealMs: number }) {
   const split = React.useMemo(() => splitOutcome(result), [result])
   const rows = React.useMemo(
     () =>
@@ -1662,7 +1851,7 @@ function GapSplit({ result }: { result: BenchResult }) {
           aspectRatio="auto"
           margin={{ top: 12, right: 8, bottom: 42, left: 56 }}
           barGap={0.5}
-          animationDuration={600}
+          animationDuration={revealMs}
         >
           <Grid horizontal highlightRowValues={[0]} />
           <Bar baseKey="waterfallStart" dataKey="waterfallEnd" colorKey="waterfallColor" lineCap={2} />
@@ -1689,7 +1878,7 @@ function GapSplit({ result }: { result: BenchResult }) {
   )
 }
 
-function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params, setParam }: {
+function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params, setParam, revealMs }: {
   result: NonNullable<ReturnType<typeof runBench>>
   grid: number[][]
   axes: { xs: number[]; ys: number[]; axName: string; ayName: string; axDisplay: string; ayDisplay: string }
@@ -1699,6 +1888,8 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
   baselineName: string
   params: ParamValues
   setParam: (name: string, v: number | string | boolean) => void
+  /** Box plot reveal duration; 0 on a revisit so the tab never replays. */
+  revealMs: number
 }) {
   const s = result.stats
   const cell = (xv: number, yv: number) => {
@@ -1811,7 +2002,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
         {metric === "sats" ? "Sats alpha" : "Equity alpha"}. In-sample result, not a prediction.
       </p>
 
-      <Spread rows={spread} axDisplay={axes.axDisplay} ayDisplay={axes.ayDisplay} metric={metric} />
+      <Spread rows={spread} axDisplay={axes.axDisplay} ayDisplay={axes.ayDisplay} metric={metric} revealMs={revealMs} />
     </div>
   )
 }
@@ -1821,11 +2012,12 @@ type SpreadRow = BoxPlotRow<SpreadSample> & { boxColor: string }
 
 /** The parameter grid as a distribution per row: the same 36 backtests, read
  *  as "can this setting be trusted?" instead of "which cell is best?". */
-function Spread({ rows, axDisplay, ayDisplay, metric }: {
+function Spread({ rows, axDisplay, ayDisplay, metric, revealMs }: {
   rows: SpreadRow[]
   axDisplay: string
   ayDisplay: string
   metric: "sats" | "equity"
+  revealMs: number
 }) {
   if (rows.length < 2) return null
   // Sats alpha saturates at −100% the moment a strategy exits to fiat, so a
@@ -1850,7 +2042,7 @@ function Spread({ rows, axDisplay, ayDisplay, metric }: {
               aspectRatio="auto"
               margin={{ top: 10, right: 8, bottom: 34, left: 52 }}
               barGap={0.68}
-              animationDuration={600}
+              animationDuration={revealMs}
             >
               <Grid horizontal highlightRowValues={[0]} />
               <BarWhisker lowKey="boxMin" highKey="boxMax" outliersKey="boxOutliers" stroke="var(--fg-soft)" />
