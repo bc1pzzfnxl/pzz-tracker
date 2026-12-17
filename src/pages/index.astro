@@ -1,13 +1,41 @@
 ---
 import { AppShell } from "@/components/AppShell"
+import { BRAND_NAME, EMPTY_HERO_COPY, SHELL_LABELS } from "@/lib/copy"
+import { THEME_COLORS, THEME_STORAGE_KEY } from "@/lib/theme"
+import { DEFAULT_VAULT, VAULT_STORAGE_KEY, bootVaultIsEmpty } from "@/lib/vault"
 import "@/styles/global.css"
 
 const SITE = "https://pzz-tracker.bc1pzzfnxl.com"
-const TITLE = "pzz-tracker — BTC wallet tracker"
+const TITLE = `${BRAND_NAME} — BTC wallet tracker`
 const DESCRIPTION =
   "A watch-only BTC wallet tracker: balances, PnL, activity, net flow and fees in one page."
 const OG_DESCRIPTION =
   "Watch-only Bitcoin portfolio tracker: balances, PnL, activity, net flow and fees. No login, proxied feeds."
+
+// Inline head scripts run before the client-only island hydrates. The keys,
+// colours and vault predicate are interpolated at build time from the shared
+// modules so they cannot drift from the app code.
+const themeScript = `(() => {
+  try {
+    const stored = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})
+    const colors = ${JSON.stringify(THEME_COLORS)}
+    const theme = stored === "light" || stored === "dark" ? stored : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+    document.documentElement.classList.toggle("dark", theme === "dark")
+    document.documentElement.style.colorScheme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colors[theme])
+  } catch {}
+})()`
+
+const vaultScript = `(() => {
+  // Pick the boot skeleton variant before first paint with the same emptiness
+  // rule as WalletPage: a vault with no valid source shows the empty grid.
+  const bootVaultIsEmpty = ${String(bootVaultIsEmpty)}
+  let raw = null
+  try {
+    raw = localStorage.getItem(${JSON.stringify(VAULT_STORAGE_KEY)})
+  } catch {}
+  if (bootVaultIsEmpty(raw)) document.documentElement.dataset.boot = "empty"
+})()`
 ---
 
 <html lang="en">
@@ -15,47 +43,14 @@ const OG_DESCRIPTION =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#eff0f2" />
-    <script is:inline>
-      (() => {
-        try {
-          const stored = localStorage.getItem("pzz-theme-v1")
-          const theme = stored === "light" || stored === "dark" ? stored : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-          document.documentElement.classList.toggle("dark", theme === "dark")
-          document.documentElement.style.colorScheme = theme
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0b0d0f" : "#eff0f2")
-        } catch {}
-      })()
-    </script>
-    <script is:inline>
-      // Pick the boot skeleton variant before first paint with the same emptiness
-      // rule as WalletPage: a vault with no valid source shows the empty grid.
-      (() => {
-        try {
-          const raw = localStorage.getItem("pzz-vault-v1")
-          const parsed = raw ? JSON.parse(raw) : null
-          const sources =
-            parsed && Array.isArray(parsed.sources)
-              ? parsed.sources.filter(
-                  (s) =>
-                    s &&
-                    typeof s.id === "string" &&
-                    typeof s.descriptor === "string" &&
-                    (s.kind === "address" || s.kind === "extkey") &&
-                    typeof s.label === "string",
-                )
-              : []
-          if (sources.length === 0) document.documentElement.dataset.boot = "empty"
-        } catch {
-          document.documentElement.dataset.boot = "empty"
-        }
-      })()
-    </script>
+    <meta name="theme-color" content={THEME_COLORS.light} />
+    <script is:inline set:html={themeScript}></script>
+    <script is:inline set:html={vaultScript}></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=6" />
     <link rel="canonical" href={`${SITE}/`} />
     <meta name="description" content={DESCRIPTION} />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="pzz-tracker" />
+    <meta property="og:site_name" content={BRAND_NAME} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content={`${SITE}/`} />
     <meta property="og:title" content={TITLE} />
@@ -69,13 +64,13 @@ const OG_DESCRIPTION =
     <script type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "pzz-tracker",
+      name: BRAND_NAME,
       url: `${SITE}/`,
       description: OG_DESCRIPTION,
       inLanguage: "en",
       publisher: {
         "@type": "Organization",
-        name: "pzz-tracker",
+        name: BRAND_NAME,
         logo: { "@type": "ImageObject", url: `${SITE}/logo.svg` },
       },
     })} />
@@ -90,7 +85,7 @@ const OG_DESCRIPTION =
         <header class="relative flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div class="flex min-w-0 items-center gap-2.5">
             <img src="/logo.svg?v=3" alt="" width="32" height="32" class="size-8 shrink-0 select-none" />
-            <span class="typo-heading-01-semibold truncate text-fg-loud">pzz-tracker</span>
+            <span class="typo-heading-01-semibold truncate text-fg-loud">{BRAND_NAME}</span>
           </div>
           <div class="flex items-center gap-3">
             <span class="flex size-9 shrink-0 select-none items-center justify-center rounded-full border border-border-soft text-fg-normal">
@@ -98,18 +93,18 @@ const OG_DESCRIPTION =
               <svg class="boot-sun" aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
             </span>
             <span class="typo-label-02-medium flex h-9 items-center gap-1 rounded-full border border-border-soft bg-surface-white px-3 text-fg-loud">
-              USD
+              {DEFAULT_VAULT.currency}
               <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
             </span>
-            <span class="typo-label-02-medium flex h-9 select-none items-center rounded-full bg-fg-loud px-4 text-fg-white">Sources</span>
+            <span class="typo-label-02-medium flex h-9 select-none items-center rounded-full bg-fg-loud px-4 text-fg-white">{SHELL_LABELS.sources}</span>
           </div>
           <div class="flex w-full justify-center sm:absolute sm:top-1/2 sm:left-1/2 sm:w-auto sm:-translate-x-1/2 sm:-translate-y-1/2">
             <div class="relative flex w-fit items-center rounded-full bg-surface-base p-px">
               <span class="typo-label-03-semibold relative flex items-center justify-center rounded-full px-4 py-[9px] whitespace-nowrap text-fg-loud">
                 <span class="pointer-events-none absolute inset-y-0 left-0 w-full rounded-full bg-surface-white shadow-[0_1px_2px_var(--thumb-shadow),0_0_0_1px_var(--border-soft)]"></span>
-                <span class="relative flex items-center">Wallet</span>
+                <span class="relative flex items-center">{SHELL_LABELS.wallet}</span>
               </span>
-              <span class="typo-label-03-medium relative flex items-center justify-center rounded-full px-4 py-[9px] whitespace-nowrap text-fg-normal">Benchmark</span>
+              <span class="typo-label-03-medium relative flex items-center justify-center rounded-full px-4 py-[9px] whitespace-nowrap text-fg-normal">{SHELL_LABELS.benchmark}</span>
             </div>
           </div>
         </header>
@@ -120,30 +115,21 @@ const OG_DESCRIPTION =
           <div class="md:col-span-2 xl:col-span-8">
             <div class="flex h-full min-h-[520px] flex-col justify-between rounded-3xl bg-surface-white p-5">
               <div>
-                <p class="typo-label-02-medium text-fg-soft">Portfolio value</p>
-                <p class="typo-heading-04-semibold mt-2 text-fg-soft">No source tracked yet</p>
+                <p class="typo-label-02-medium text-fg-soft">{EMPTY_HERO_COPY.label}</p>
+                <p class="typo-heading-04-semibold mt-2 text-fg-soft">{EMPTY_HERO_COPY.value}</p>
               </div>
               <div class="mt-6">
-                <h2 class="typo-heading-02-semibold text-fg-loud">Track your first source</h2>
-                <p class="typo-description-02-medium mt-2 max-w-md text-fg-soft">
-                  Paste a Bitcoin address or an extended pubkey (xpub, ypub or zpub). We check its addresses up to the last one
-                  that has activity. No keys, no login; everything stays in this browser.
-                </p>
-                <span class="typo-label-02-medium mt-4 inline-flex h-10 select-none items-center rounded-full bg-accent px-5 text-accent-on">Add a source</span>
+                <h2 class="typo-heading-02-semibold text-fg-loud">{EMPTY_HERO_COPY.title}</h2>
+                <p class="typo-description-02-medium mt-2 max-w-md text-fg-soft">{EMPTY_HERO_COPY.description}</p>
+                <span class="typo-label-02-medium mt-4 inline-flex h-10 select-none items-center rounded-full bg-accent px-5 text-accent-on">{EMPTY_HERO_COPY.action}</span>
               </div>
               <div class="mt-6 grid gap-2 sm:grid-cols-3">
-                <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
-                  <p class="typo-label-02-medium text-fg-normal">Allocation</p>
-                  <p class="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
-                </div>
-                <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
-                  <p class="typo-label-02-medium text-fg-normal">PnL</p>
-                  <p class="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
-                </div>
-                <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
-                  <p class="typo-label-02-medium text-fg-normal">Activity</p>
-                  <p class="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
-                </div>
+                {EMPTY_HERO_COPY.chips.map((label) => (
+                  <div class="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
+                    <p class="typo-label-02-medium text-fg-normal">{label}</p>
+                    <p class="typo-label-01-regular mt-1 text-fg-soft">{EMPTY_HERO_COPY.chipHint}</p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

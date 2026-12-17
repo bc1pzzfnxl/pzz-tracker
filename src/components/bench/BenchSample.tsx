@@ -5,16 +5,24 @@
 // the real workbench reveals into the same boxes.
 
 import * as React from "react"
+import { describeStrategy } from "@/lib/bench/strategies"
 
 /** skullet draws an element carrying this attribute as one block. */
 const BLOCK = { "skullet-block": "" } as const
 
-const PROFILES = [
-  { tag: "Trend", name: "Dual MA Crossover", meta: "Ends in cash · 10 trades", alpha: "+81.4%" },
-  { tag: "Reversion", name: "RSI Dip Accumulator", meta: "104 trades", alpha: "+18.6%" },
-  { tag: "Momentum", name: "MACD Momentum Trend", meta: "33 trades", alpha: "+49.9%" },
-  { tag: "Valuation", name: "200W SMA Valuation", meta: "104 trades", alpha: "+11.2%" },
-]
+/** Fixed Sample figures (not live results) shown while the candle feed loads.
+ *  The tag and name come from the strategy registry so a rename stays in sync. */
+const SAMPLE_FIGURES = [
+  { id: "MA_CROSS", meta: "Ends in cash · 10 trades", alpha: "+81.4%" },
+  { id: "RSI_DCA", meta: "104 trades", alpha: "+18.6%" },
+  { id: "MACD_TREND", meta: "33 trades", alpha: "+49.9%" },
+  { id: "MACRO_200W", meta: "104 trades", alpha: "+11.2%" },
+] as const
+
+const PROFILES = SAMPLE_FIGURES.map(({ id, meta, alpha }) => {
+  const { name, profile } = describeStrategy(id)
+  return { id, tag: profile.tag, name, meta, alpha }
+})
 
 export function BenchSample() {
   return (
@@ -27,7 +35,7 @@ export function BenchSample() {
           </p>
           <div className="mt-4 flex flex-col gap-1.5" aria-hidden>
             {PROFILES.map((profile) => (
-              <div key={profile.name} className="flex w-full items-center gap-3 rounded-2xl border border-transparent px-3 py-3">
+              <div key={profile.id} className="flex w-full items-center gap-3 rounded-2xl border border-transparent px-3 py-3">
                 <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
                 <span className="min-w-0 flex-1">
                   <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-soft">{profile.tag}</span>

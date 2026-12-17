@@ -3,6 +3,7 @@
 import * as React from "react"
 import { brandPalette, useGlimm } from "glimm/react"
 import { Moon, Sun } from "lucide-react"
+import { BRAND_NAME } from "@/lib/copy"
 import { applyTheme, readTheme, type Theme } from "@/lib/theme"
 import { SiteNav } from "./SiteNav"
 
@@ -71,7 +72,7 @@ export function SiteHeader({
           draggable={false}
           className="size-8 shrink-0 select-none"
         />
-        <span className="typo-heading-01-semibold truncate text-fg-loud">pzz-tracker</span>
+        <span className="typo-heading-01-semibold truncate text-fg-loud">{BRAND_NAME}</span>
       </div>
 
       <div className="flex items-center gap-3">

@@ -1,5 +1,6 @@
 "use client"
 
+import { SHELL_LABELS } from "@/lib/copy"
 import { ChartSegmentedControl } from "./ui/chart-segmented-control"
 
 /**
@@ -15,8 +16,8 @@ export function SiteNav({ active, onNavigate }: { active: "wallet" | "bench"; on
       duration={200}
       aria-label="Main sections"
       items={[
-        { value: "wallet", label: "Wallet" },
-        { value: "bench", label: "Benchmark" },
+        { value: "wallet", label: SHELL_LABELS.wallet },
+        { value: "bench", label: SHELL_LABELS.benchmark },
       ]}
       value={active}
       onValueChange={(next) => {

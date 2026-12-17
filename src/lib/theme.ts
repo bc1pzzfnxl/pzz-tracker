@@ -7,17 +7,18 @@
 
 export type Theme = "light" | "dark"
 
-const KEY = "pzz-theme-v1"
+/** Shared with the inline head script that sets the theme before first paint. */
+export const THEME_STORAGE_KEY = "pzz-theme-v1"
 /** `--surface-page` for each appearance: the page colour behind the meta bar. */
-const COLOR: Record<Theme, string> = { light: "#eff0f2", dark: "#0b0d0f" }
+export const THEME_COLORS: Record<Theme, string> = { light: "#eff0f2", dark: "#0b0d0f" }
 
-function isTheme(value: string | null): value is Theme {
+export function isTheme(value: string | null): value is Theme {
   return value === "light" || value === "dark"
 }
 
 /** The stored choice, else the system's. */
 export function readTheme(): Theme {
-  const stored = localStorage.getItem(KEY)
+  const stored = localStorage.getItem(THEME_STORAGE_KEY)
   if (isTheme(stored)) return stored
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }
@@ -50,8 +51,8 @@ export function applyTheme(theme: Theme) {
     root.classList.toggle("dark", theme === "dark")
     root.style.colorScheme = theme
   })
-  localStorage.setItem(KEY, theme)
+  localStorage.setItem(THEME_STORAGE_KEY, theme)
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", COLOR[theme])
+    ?.setAttribute("content", THEME_COLORS[theme])
 }

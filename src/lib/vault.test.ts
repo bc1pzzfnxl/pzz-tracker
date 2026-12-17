@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import {
   DEFAULT_VAULT,
+  VAULT_STORAGE_KEY,
   addressesOf,
+  bootVaultIsEmpty,
   normalizeVault,
   removeSource,
   setCurrency,
@@ -115,5 +117,54 @@ describe("shortLabel", () => {
   test("truncates long descriptors, keeps short ones whole", () => {
     expect(shortLabel("abc")).toBe("abc")
     expect(shortLabel("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")).toBe("bc1qcr…6fyu")
+  })
+})
+
+describe("bootVaultIsEmpty", () => {
+  const valid = source()
+  const rawOf = (sources: unknown) => JSON.stringify({ version: 1, currency: "USD", sources })
+  const cases: Array<[string, string | null, boolean]> = [
+    ["a valid address source", rawOf([valid]), false],
+    ["a valid extkey source", rawOf([source({ kind: "extkey", descriptor: "xpub…" })]), false],
+    ["a valid vault with a disabled source", rawOf([source({ enabled: false })]), false],
+    ["missing id", rawOf([{ ...valid, id: undefined }]), true],
+    ["wrong id", rawOf([{ ...valid, id: 7 }]), true],
+    ["missing descriptor", rawOf([{ ...valid, descriptor: undefined }]), true],
+    ["wrong descriptor", rawOf([{ ...valid, descriptor: 42 }]), true],
+    ["wrong kind", rawOf([{ ...valid, kind: "xpub" }]), true],
+    ["missing label", rawOf([{ ...valid, label: undefined }]), true],
+    ["wrong label", rawOf([{ ...valid, label: 3 }]), true],
+    ["a broken row beside a valid one", rawOf([null, { id: "x" }, valid]), false],
+    ["only broken rows", rawOf([null, { id: "x" }]), true],
+    ["an empty source list", rawOf([]), true],
+    ["non-array sources", JSON.stringify({ sources: {} }), true],
+    ["empty JSON", "{}", true],
+    ["empty string", "", true],
+    ["corrupt JSON", "{not json", true],
+    ["null", null, true],
+  ]
+
+  test("matches normalizeVault's emptiness rule on every case", () => {
+    for (const [label, raw, empty] of cases) {
+      let normalizedEmpty = true
+      try {
+        normalizedEmpty = normalizeVault(raw ? JSON.parse(raw) : null).sources.length === 0
+      } catch {
+        normalizedEmpty = true
+      }
+      expect(bootVaultIsEmpty(raw), label).toBe(normalizedEmpty)
+      expect(bootVaultIsEmpty(raw), label).toBe(empty)
+    }
+  })
+
+  test("is self-contained when serialized into the inline head script", () => {
+    const standalone = new Function("raw", `return (${String(bootVaultIsEmpty)})(raw)`) as (raw: string | null) => boolean
+    for (const [label, raw] of cases) {
+      expect(standalone(raw), label).toBe(bootVaultIsEmpty(raw))
+    }
+  })
+
+  test("storage key is the one the head script reads", () => {
+    expect(VAULT_STORAGE_KEY).toBe("pzz-vault-v1")
   })
 })

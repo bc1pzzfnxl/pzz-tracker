@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Loading } from "@/components/ui/loading"
+import { BRAND_NAME, EMPTY_HERO_COPY, SHELL_LABELS } from "@/lib/copy"
 import { SPOT_CURRENCIES } from "@/lib/mempool"
 import { useWallet } from "./WalletProvider"
 import { SampleSpotTile, SampleWallet } from "./WalletSample"
@@ -44,7 +45,7 @@ export function WalletActions({ onSources }: { onSources: () => void }) {
         onClick={onSources}
         className="typo-label-02-medium h-9 select-none rounded-full bg-fg-loud px-4 text-fg-white outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-85 active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
       >
-        Sources
+        {SHELL_LABELS.sources}
       </button>
     </>
   )
@@ -53,7 +54,7 @@ export function WalletActions({ onSources }: { onSources: () => void }) {
 /** The page title, invisible on screen: the header wordmark already says the
  *  name, so this heading only carries the document outline for assistive tech. */
 export function WalletTitle() {
-  return <h1 className="sr-only">pzz-tracker</h1>
+  return <h1 className="sr-only">{BRAND_NAME}</h1>
 }
 
 /** Samples only measure the hidden skeleton; their controls do nothing. */
@@ -225,28 +226,25 @@ function EmptyHero({ onSources }: { onSources: () => void }) {
   return (
     <div className="flex h-full min-h-[520px] flex-col justify-between rounded-3xl bg-surface-white p-5">
       <div>
-        <p className="typo-label-02-medium text-fg-soft">Portfolio value</p>
-        <p className="typo-heading-04-semibold mt-2 text-fg-soft">No source tracked yet</p>
+        <p className="typo-label-02-medium text-fg-soft">{EMPTY_HERO_COPY.label}</p>
+        <p className="typo-heading-04-semibold mt-2 text-fg-soft">{EMPTY_HERO_COPY.value}</p>
       </div>
       <div className="mt-6">
-        <h2 className="typo-heading-02-semibold text-fg-loud">Track your first source</h2>
-        <p className="typo-description-02-medium mt-2 max-w-md text-fg-soft">
-          Paste a Bitcoin address or an extended pubkey (xpub, ypub or zpub). We check its addresses up to the last one
-          that has activity. No keys, no login; everything stays in this browser.
-        </p>
+        <h2 className="typo-heading-02-semibold text-fg-loud">{EMPTY_HERO_COPY.title}</h2>
+        <p className="typo-description-02-medium mt-2 max-w-md text-fg-soft">{EMPTY_HERO_COPY.description}</p>
         <button
           type="button"
           onClick={onSources}
           className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-accent px-5 text-accent-on outline-none transition-[transform,background-color] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
-          Add a source
+          {EMPTY_HERO_COPY.action}
         </button>
       </div>
       <div className="mt-6 grid gap-2 sm:grid-cols-3">
-        {["Allocation", "PnL", "Activity"].map((label) => (
+        {EMPTY_HERO_COPY.chips.map((label) => (
           <div key={label} className="rounded-xl border border-dashed border-border-sub px-3 py-2.5">
             <p className="typo-label-02-medium text-fg-normal">{label}</p>
-            <p className="typo-label-01-regular mt-1 text-fg-soft">Fills once you track a source.</p>
+            <p className="typo-label-01-regular mt-1 text-fg-soft">{EMPTY_HERO_COPY.chipHint}</p>
           </div>
         ))}
       </div>
