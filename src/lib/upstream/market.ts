@@ -238,27 +238,25 @@ function fromEstimates(estimates: FeeEstimates, mempoolCount: number | null): Fe
   }
 }
 
-/** Fees: mempool.space first, Blockstream Esplora as the fallback. */
-export async function fetchFees(fetchImpl: FetchLike = fetch): Promise<FeeQuote> {
-  try {
-    const [feesRes, mempoolRes] = await Promise.all([
-      fetchImpl(`${MEMPOOL_ORIGIN}/api/v1/fees/recommended`, { signal: AbortSignal.timeout(3000) }),
-      fetchImpl(`${MEMPOOL_ORIGIN}/api/mempool`, { signal: AbortSignal.timeout(3000) }),
-    ])
-    if (feesRes.ok) {
-      const fees = (await feesRes.json()) as RecommendedFees
-      const mempool = mempoolRes.ok ? ((await mempoolRes.json()) as { count: number }) : undefined
-      return {
-        fastest: fees.fastestFee,
-        halfHour: fees.halfHourFee,
-        hour: fees.hourFee,
-        mempoolCount: mempool?.count ?? null,
-      }
-    }
-  } catch {
-    // fall through to Esplora
+/** mempool.space fee estimates, the primary for `/api/v1/market/fees`. */
+export async function mempoolFees(fetchImpl: FetchLike = fetch): Promise<FeeQuote> {
+  const [feesRes, mempoolRes] = await Promise.all([
+    fetchImpl(`${MEMPOOL_ORIGIN}/api/v1/fees/recommended`, { signal: AbortSignal.timeout(3000) }),
+    fetchImpl(`${MEMPOOL_ORIGIN}/api/mempool`, { signal: AbortSignal.timeout(3000) }),
+  ])
+  if (!feesRes.ok) throw new Error(`mempool fees ${feesRes.status}`)
+  const fees = (await feesRes.json()) as RecommendedFees
+  const mempool = mempoolRes.ok ? ((await mempoolRes.json()) as { count: number }) : undefined
+  return {
+    fastest: fees.fastestFee,
+    halfHour: fees.halfHourFee,
+    hour: fees.hourFee,
+    mempoolCount: mempool?.count ?? null,
   }
+}
 
+/** Blockstream Esplora fee estimates, the fallback for `/api/v1/market/fees`. */
+export async function esploraFees(fetchImpl: FetchLike = fetch): Promise<FeeQuote> {
   const [estimatesRes, mempoolRes] = await Promise.all([
     fetchImpl(`${ESPLORA_ORIGIN}/api/fee-estimates`, { signal: AbortSignal.timeout(6000) }),
     fetchImpl(`${ESPLORA_ORIGIN}/api/mempool`, { signal: AbortSignal.timeout(6000) }),

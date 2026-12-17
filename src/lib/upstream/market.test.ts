@@ -3,8 +3,10 @@ import {
   BLOCKCHAIN_ORIGIN,
   blockchainSpot,
   coinbaseCandles,
+  esploraFees,
   extractHistoricalPrices,
   mempoolDailyCandles,
+  mempoolFees,
   parseCoinbaseCandles,
   parseCoinbaseCloses,
   parseTickerToSpot,
@@ -195,5 +197,28 @@ describe("coinbaseCandles adapter", () => {
     expect(calls[1]).toBe(`${BLOCKCHAIN_ORIGIN}/ticker`)
     expect(candles[0].close).toBeCloseTo(1.8 * 1.5)
     expect(candles[1].open).toBeCloseTo(12 * 1.5)
+  })
+})
+
+describe("fee adapters", () => {
+  test("mempoolFees maps recommended fees and the mempool count", async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.endsWith("/fees/recommended")) return Response.json({ fastestFee: 12, halfHourFee: 8, hourFee: 5 })
+      return Response.json({ count: 4200 })
+    }
+    expect(await mempoolFees(fetchImpl)).toEqual({ fastest: 12, halfHour: 8, hour: 5, mempoolCount: 4200 })
+  })
+
+  test("mempoolFees throws when the fee response is not ok so the route falls back", async () => {
+    const fetchImpl: FetchLike = async () => new Response("nope", { status: 503 })
+    await expect(mempoolFees(fetchImpl)).rejects.toThrow("mempool fees 503")
+  })
+
+  test("esploraFees rounds estimates by target block and floors at 1 sat/vB", async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.endsWith("/fee-estimates")) return Response.json({ "2": 2.6, "3": 1.4, "6": 0.2 })
+      return Response.json({ count: 10 })
+    }
+    expect(await esploraFees(fetchImpl)).toEqual({ fastest: 3, halfHour: 1, hour: 1, mempoolCount: 10 })
   })
 })
