@@ -1,11 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { Check, Copy } from "lucide-react"
 import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import { formatSats } from "@/lib/chart-format"
 import { formatCount, plural } from "@/lib/locale"
 import type { Spot, SpotCurrency } from "@/lib/mempool"
-import { shortLabel, type Invested, type VaultSource } from "@/lib/vault"
+import type { Invested, VaultSource } from "@/lib/vault"
 import { Modal } from "./Modal"
 import { useWallet } from "./WalletProvider"
 
@@ -164,12 +165,18 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                   <p className="typo-label-02-semibold min-w-0 truncate text-fg-loud">{source.label}</p>
                   <p className="typo-label-01-medium ml-auto shrink-0 tabular-nums text-fg-soft">{balanceText}</p>
                 </div>
-                <p className="typo-label-01-regular mt-1 truncate font-mono text-fg-soft">
-                  {shortLabel(source.descriptor)} ·{" "}
-                  {source.kind === "extkey"
-                    ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
-                    : (source.standard ?? "address")}
-                </p>
+                <div className="mt-1 flex min-w-0 items-start gap-2">
+                  <p className="min-w-0 flex-1 break-all font-mono typo-label-01-regular leading-relaxed text-fg-soft">
+                    {source.descriptor}
+                    <span className="font-sans">
+                      {" · "}
+                      {source.kind === "extkey"
+                        ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
+                        : (source.standard ?? "address")}
+                    </span>
+                  </p>
+                  <CopySourceButton text={source.descriptor} kind={source.kind} />
+                </div>
                 <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => setInvested(source.id, invested)} />
               </div>
               <div className="flex shrink-0 items-center justify-end gap-1">
@@ -243,6 +250,44 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
         first-seen price.
       </p>
     </Modal>
+  )
+}
+
+/** Full source descriptor with a copy action; keeps the full xpub/address in
+ *  the DOM and on the clipboard, while the label above stays compact. */
+function CopySourceButton({ text, kind }: { text: string; kind: VaultSource["kind"] }) {
+  const [copied, setCopied] = React.useState(false)
+  const label = kind === "address" ? "address" : "extended pubkey"
+
+  React.useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1600)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      title={`Copy ${text}`}
+      className="typo-label-01-medium inline-flex h-7 shrink-0 select-none items-center gap-1 rounded-full border border-border-soft bg-surface-white px-2 text-fg-soft outline-none transition-[transform,background-color,color] duration-150 ease-out hover:bg-surface-soft hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-9 focus-visible:ring-2 focus-visible:ring-focus"
+    >
+      {copied ? <Check aria-hidden size={12} strokeWidth={2.5} /> : <Copy aria-hidden size={12} strokeWidth={2} />}
+      <span aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
+      <span role="status" aria-live="polite" className="sr-only">
+        {copied ? `${label} copied to clipboard` : ""}
+      </span>
+    </button>
   )
 }
 
