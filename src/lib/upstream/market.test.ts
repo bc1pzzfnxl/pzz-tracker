@@ -215,10 +215,11 @@ describe("coinbaseCandles adapter", () => {
   // Simulates Coinbase's ranged candles: aligned rows within [start, end],
   // plus on later pages the previous page's oldest candle again to exercise
   // boundary deduplication. Close mirrors the timestamp for easy assertions.
-  function pagedFetch(calls: string[], ticker: Ticker | null = null): FetchLike {
+  function pagedFetch(calls: string[], ticker: Ticker | null = null, headers: Array<HeadersInit | undefined> = []): FetchLike {
     let candleCalls = 0
-    return async (url) => {
+    return async (url, init) => {
       calls.push(url)
+      headers.push(init?.headers)
       if (url.includes("/ticker")) return Response.json(ticker ?? { USD: { last: 100 }, CAD: { last: 150 } })
       const u = new URL(url)
       const granularity = Number(u.searchParams.get("granularity"))
@@ -236,9 +237,11 @@ describe("coinbaseCandles adapter", () => {
 
   test("limit > 300 pages backward with start/end, dedupes boundaries and returns oldest-first newest limit", async () => {
     const calls: string[] = []
-    const candles = await coinbaseCandles("USD", 86400, 600, pagedFetch(calls))
+    const headers: Array<HeadersInit | undefined> = []
+    const candles = await coinbaseCandles("USD", 86400, 600, pagedFetch(calls, null, headers))
     expect(calls.length).toBeGreaterThan(1)
     expect(calls.length).toBeLessThanOrEqual(4)
+    expect(headers.every((value) => new Headers(value).get("user-agent") === "pzz-tracker/1.0")).toBe(true)
     for (const url of calls) {
       const u = new URL(url)
       expect(u.searchParams.get("granularity")).toBe("86400")

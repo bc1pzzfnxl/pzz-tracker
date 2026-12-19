@@ -125,6 +125,9 @@ async function coinbaseRows(
         })()
   const res = await fetchImpl(`${COINBASE_ORIGIN}/products/${pair}/candles${query}`, {
     signal: AbortSignal.timeout(8000),
+    // Coinbase requires a User-Agent on ranged candle requests; without it the
+    // ranged pages return 400 ("User-Agent header is required.").
+    headers: { "User-Agent": "pzz-tracker/1.0" },
   })
   if (!res.ok) throw new Error(`coinbase candles ${res.status}`)
   return (await res.json()) as number[][]
