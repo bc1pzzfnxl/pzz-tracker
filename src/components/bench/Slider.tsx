@@ -46,6 +46,22 @@ export function Slider({
     [min, max, step],
   )
 
+  // The thumb answers the key or pointer immediately; the parent's state
+  // update can arrive a frame later without the draft snapping back to a
+  // previously sent value. An external change (reset or new profile) breaks
+  // the sent queue and adopts the prop.
+  const [draft, setDraft] = React.useState(value)
+  const sent = React.useRef<number[]>([])
+  React.useEffect(() => {
+    const seen = sent.current.indexOf(value)
+    if (seen >= 0) {
+      sent.current.splice(0, seen + 1)
+      return
+    }
+    sent.current.length = 0
+    setDraft(value)
+  }, [value])
+
   return (
     <div className={disabled ? "opacity-45" : undefined}>
       {/* Wraps instead of squeezing: on a narrow Timeline row the date drops
@@ -76,12 +92,16 @@ export function Slider({
         min={min}
         max={max}
         step={step}
-        value={[value]}
+        value={[draft]}
         disabled={disabled}
         invalid={invalid}
         onValueChange={(next) => {
           const n = next[0]
-          if (n !== undefined) onChange(clampRound(n))
+          if (n === undefined) return
+          const rounded = clampRound(n)
+          setDraft(rounded)
+          sent.current.push(rounded)
+          onChange(rounded)
         }}
         className="mt-2 h-7"
       />

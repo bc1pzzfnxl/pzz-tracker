@@ -140,9 +140,9 @@ export function BenchBody() {
   const [strategyId, setStrategyId] = React.useState("MA_CROSS")
   const [params, setParams] = React.useState<ParamValues>(() => defaultParams(describeStrategy("MA_CROSS")))
   const [mode, setMode] = React.useState<ContributionMode>("weekly")
-  const [feeBps, setFeeBps] = React.useState(10)
-  const [dca, setDca] = React.useState(50)
-  const [capital, setCapital] = React.useState(1000)
+  const [feeBps, setFeeBpsState] = React.useState(10)
+  const [dca, setDcaState] = React.useState(50)
+  const [capital, setCapitalState] = React.useState(1000)
   const [periodYears, setPeriodYears] = React.useState(2)
   const [tab, setTab] = React.useState<"ledger" | "lab">("ledger")
   const [metricState, setMetricState] = React.useState<"sats" | "equity">("sats")
@@ -279,22 +279,70 @@ export function BenchBody() {
   // The shell hides this pane with `hidden` instead of unmounting it.
   const rootRef = React.useRef<HTMLDivElement | null>(null)
 
+  const moneyEpoch = React.useRef(0)
+  const paramEpoch = React.useRef(0)
+  const [moneyReset, setMoneyReset] = React.useState(0)
+  const [paramReset, setParamReset] = React.useState(0)
+  const latestMoney = React.useRef({ feeBps: 10, dca: 50, capital: 1000 })
+  const latestParams = React.useRef(params)
+
+  const transitionNumber = React.useCallback(
+    (setter: React.Dispatch<React.SetStateAction<number>>, epoch: React.MutableRefObject<number>, value: number) => {
+      const token = epoch.current
+      React.startTransition(() => setter((prev) => (token === epoch.current ? value : prev)))
+    },
+    [],
+  )
+
+  // Slider moves are urgent in the control's own draft state (Slider.tsx) and
+  // reach the workbench on a transition, so a drag never blocks the thumb.
+  const setDca = React.useCallback(
+    (v: number) => {
+      latestMoney.current.dca = v
+      transitionNumber(setDcaState, moneyEpoch, v)
+    },
+    [transitionNumber],
+  )
+  const setCapital = React.useCallback(
+    (v: number) => {
+      latestMoney.current.capital = v
+      transitionNumber(setCapitalState, moneyEpoch, v)
+    },
+    [transitionNumber],
+  )
+  const setFeeBps = React.useCallback(
+    (v: number) => {
+      latestMoney.current.feeBps = v
+      transitionNumber(setFeeBpsState, moneyEpoch, v)
+    },
+    [transitionNumber],
+  )
+
   const setParam = React.useCallback((name: string, v: number | string | boolean) => {
-    setParams((p) => ({ ...p, [name]: v }))
+    latestParams.current = { ...latestParams.current, [name]: v }
+    const token = paramEpoch.current
+    React.startTransition(() => setParams((p) => (token === paramEpoch.current ? { ...p, [name]: v } : p)))
   }, [])
 
   const resetMoney = () => {
+    moneyEpoch.current++
+    latestMoney.current = { feeBps: 10, dca: 50, capital: 1000 }
+    setMoneyReset((n) => n + 1)
     setMode("weekly")
-    setFeeBps(10)
-    setDca(50)
-    setCapital(1000)
+    setFeeBpsState(10)
+    setDcaState(50)
+    setCapitalState(1000)
     setPeriodYears(defaultWindow(candles.length))
   }
 
   const selectProfile = (id: string) => {
     if (id !== strategyId) {
+      paramEpoch.current++
+      const defaults = defaultParams(describeStrategy(id))
+      latestParams.current = defaults
+      setParamReset((n) => n + 1)
       setStrategyId(id)
-      setParams(defaultParams(describeStrategy(id)))
+      setParams(defaults)
       // A new profile re-picks the unit; a run ending in cash opens on dollars.
       metricChoice.current = "auto"
       const next = profiles.find((p) => p.desc.id === id)
@@ -304,8 +352,12 @@ export function BenchBody() {
   }
 
   const restart = () => {
+    paramEpoch.current++
+    const defaults = defaultParams(describeStrategy("MA_CROSS"))
+    latestParams.current = defaults
+    setParamReset((n) => n + 1)
     setStrategyId("MA_CROSS")
-    setParams(defaultParams(describeStrategy("MA_CROSS")))
+    setParams(defaults)
     resetMoney()
     setPane("money")
     requestAnimationFrame(() => profilesTitleRef.current?.focus({ preventScroll: true }))
@@ -450,7 +502,20 @@ export function BenchBody() {
 
   /** Run the backtest: the duel plays first; reduced motion lands flat. */
   const startRun = () => {
-    const current = runSelection(inputs, desc, params, built)
+    const money = latestMoney.current
+    const currentPlan = moneyPlan(mode, money.capital, money.dca)
+    const currentInputs: RunInputs = {
+      candles,
+      years: periodYears,
+      money: {
+        initialCapital: currentPlan.initialCapital,
+        weeklyDCA: currentPlan.weeklyDCA,
+        feeRate: money.feeBps / 10_000,
+        slippageRate: 0.0005,
+        baseline: currentPlan.baseline,
+      },
+    }
+    const current = runSelection(currentInputs, desc, latestParams.current, undefined)
     const value = current.result?.ok ? current.result.value : null
     const canDuel = value !== null && value.points.length > 1 && !reduce
     setTab("ledger")
@@ -796,6 +861,7 @@ export function BenchBody() {
               <MemoStrategyGuide key={desc.id} rule={desc.profile.rule} how={desc.profile.how} />
             </header>
             <MemoMoneyFields
+              key={moneyReset}
               mode={mode}
               setMode={setMode}
               capital={capital}
@@ -814,7 +880,13 @@ export function BenchBody() {
             <div className="mt-6 border-t border-border-sub pt-5">
               <p className="typo-label-02-semibold text-accent-strong">Profile parameters</p>
               <div className="mt-4">
-                <MemoStrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
+                <MemoStrategyParams
+                  key={`${desc.id}-${paramReset}`}
+                  desc={desc}
+                  values={params}
+                  onParam={setParam}
+                  error={buildError}
+                />
               </div>
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
