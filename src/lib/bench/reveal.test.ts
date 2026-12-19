@@ -23,32 +23,16 @@ describe("run scene schedule", () => {
     expect(DUEL_MS).toBe(DUEL_RACE_MS + DUEL_SETTLE_MS + DUEL_HOLD_MS)
   })
 
-  test("the verdict lands in beats, pill first, then the cascade takes over", () => {
-    const beats = [
-      RUN_LAND.pill,
-      RUN_LAND.headline,
-      RUN_LAND.copy,
-      RUN_LAND.kpiFirst,
-      RUN_LAND.kpiSecond,
-      RUN_LAND.timeline,
-      RUN_LAND.curves,
-    ]
-    expect(RUN_LAND.pill.at).toBe(0)
-    expect(RUN_LAND.headline.at).toBeGreaterThan(RUN_LAND.pill.at)
-    for (let i = 1; i < beats.length; i++) {
-      expect(beats[i].at).toBeGreaterThanOrEqual(beats[i - 1].at)
-    }
-    for (const beat of beats) {
-      expect(beat.ms).toBeGreaterThanOrEqual(240)
-      expect(beat.y).toBeGreaterThan(0)
-      // Every landing beat is finished before the scene settles.
-      expect(beat.at + beat.ms).toBeLessThanOrEqual(RUN_STEP_AT_MS[RUN_STEP.done])
-    }
-    // The cascade starts only once the top of the verdict card has landed.
-    expect(RUN_STEP_AT_MS[RUN_STEP.table]).toBeGreaterThanOrEqual(RUN_LAND.curves.at)
+  test("the ledger curves land under the kept duel before the cascade follows", () => {
+    const beat = RUN_LAND.curves
+    expect(beat.at).toBe(0)
+    expect(beat.ms).toBeGreaterThanOrEqual(240)
+    expect(beat.y).toBeGreaterThan(0)
+    // The first cascade block starts once the curves card has finished rising.
+    expect(RUN_STEP_AT_MS[RUN_STEP.table]).toBeGreaterThanOrEqual(beat.at + beat.ms)
   })
 
-  test("the verdict lands with the hand-off and the cascade ends after the last chart", () => {
+  test("the cascade ends after the last chart", () => {
     expect(RUN_STEP_AT_MS[RUN_STEP.verdict]).toBe(0)
     for (let i = RUN_STEP.table; i <= RUN_STEP.done; i++) {
       expect(RUN_STEP_AT_MS[i]).toBeGreaterThan(RUN_STEP_AT_MS[i - 1])

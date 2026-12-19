@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowRight, Check, MousePointerClick, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
+import { Check, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
 import { Band } from "@/components/charts/band"
 import { Bar } from "@/components/charts/bar"
 import { BarChart } from "@/components/charts/bar-chart"
@@ -19,7 +19,11 @@ import { XAxis } from "@/components/charts/x-axis"
 import { YAxis } from "@/components/charts/y-axis"
 import { cachedBenchCandles, loadBenchCandles } from "@/lib/bench/cache"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
+import { InfoTip } from "@/components/ui/info-tip"
 import { Loading } from "@/components/ui/loading"
+import { StrategyGuide } from "./StrategyGuide"
+import { StrategyLab } from "./StrategyLab"
+import { buildCurveData } from "@/lib/bench/curve"
 import { useIsomorphicLayoutEffect, useReducedMotion } from "@/hooks/use-chart-motion"
 import { BenchSample } from "./BenchSample"
 import { splitOutcome } from "@/lib/bench/decompose"
@@ -65,7 +69,7 @@ import { Slider } from "./Slider"
 import { cn } from "@/lib/utils"
 
 type Status = "loading" | "ready" | "error"
-type Pane = "empty" | "money" | "results"
+type Pane = "money" | "results"
 
 const shortDay = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
 
@@ -93,7 +97,7 @@ function landStyle(instant: boolean, beat: LandingBeat): React.CSSProperties | u
 
 type DuelTone = "positive" | "danger" | "neutral"
 
-/** The verdict pill the duel settles on, shared by the duel stage and DuelHero. */
+/** The verdict pill the duel settles on when the race reaches the finish. */
 function duelOutcome(result: BenchResult, baselineName: string): { label: string; tone: DuelTone } {
   const s = result.stats
   const endsInCash = resultEndsInCash(result)
@@ -118,12 +122,12 @@ function duelOutcome(result: BenchResult, baselineName: string): { label: string
     : { label: `Lagged ${baselineName}`, tone: "danger" }
 }
 
-/** The bench as a Workbench: the profiles stay on the left as a short list,
- *  always visible; the right pane is the question you are answering. Choosing a
- *  profile opens money, running it opens results, and changing your mind never
- *  costs a trip through a wizard. Header and page chrome live in AppShell; this
- *  stays mounted (hidden) across tab switches so its state survives. Data loads
- *  lazily on first activation. */
+/** The bench as a one-column Workbench: the strategy switcher sits at the top,
+ *  then the full-width Set up section, then Curves & data (the live Rule lab and
+ *  the results revealed below it by Run the backtest). No sidebar, stepper or
+ *  empty pane. Header and page chrome live in AppShell; this stays mounted
+ *  (hidden) across tab switches so its state survives. Data loads lazily on
+ *  first activation. */
 export function BenchBody() {
   const [status, setStatus] = React.useState<Status>("loading")
   const [source, setSource] = React.useState<"binance" | "mempool" | null>(null)
@@ -149,46 +153,51 @@ export function BenchBody() {
   // The curves start in dollars, the unit the equity is actually held in; sats
   // is the second reading, for the KPI the bench is built around.
   const [curveUnit, setCurveUnit] = React.useState<"usd" | "sats">("usd")
-  const [frame, setFrame] = React.useState(0)
   // Run scene: pressing Run plays the duel on the equity chart (`scene ===
-  // "duel"`), then hands the pane over to the detailed results in a short
-  // cascade (`scene === "handoff"`, steps RUN_STEP) until settled.
+  // "duel"`), which then stays as the results hero while the ledger cascade
+  // reveals under it (`scene === "handoff"`, steps RUN_STEP) until settled.
   // `instant` marks results already in their final form (skip or reduced
   // motion) so blocks mount without reveal classes; `duelKey` remounts the
   // duel for each play.
-  const [pane, setPane] = React.useState<Pane>("empty")
+  const [pane, setPane] = React.useState<Pane>("money")
   const [scene, setScene] = React.useState<"duel" | "handoff" | "done">("done")
   const [runStep, setRunStep] = React.useState<number>(RUN_STEP.done)
   const [instant, setInstant] = React.useState(true)
   const [duelKey, setDuelKey] = React.useState(0)
   const [labSeen, setLabSeen] = React.useState(false)
   const [labReveal, setLabReveal] = React.useState(false)
-  const asideRef = React.useRef<HTMLElement | null>(null)
-  const paneRef = React.useRef<HTMLDivElement | null>(null)
-  const headingRef = React.useRef<HTMLHeadingElement | null>(null)
+  const profilesTitleRef = React.useRef<HTMLHeadingElement | null>(null)
+  const setupRef = React.useRef<HTMLElement | null>(null)
+  const resultsRef = React.useRef<HTMLDivElement | null>(null)
+  const resultsHeadingRef = React.useRef<HTMLHeadingElement | null>(null)
   const prevPane = React.useRef<Pane>(pane)
   // Live: flipping the OS setting mid-scene cuts the scene to its end.
   const reduce = useReducedMotion()
 
-  // Glide: one shared accent tint slides between the profile rows instead of
-  // the old and new rows cross-fading in place. Rows are measured against
-  // the relative list; a hidden bench (`hidden` in AppShell) measures 0, so
-  // nothing is painted until the pane is visible.
-  const activeProfileId = pane !== "empty" ? strategyId : null
+  // Glide: one shared accent tint slides between the cards of the horizontal
+  // strategy switcher. Cards are measured against the relative grid; a hidden
+  // bench (`hidden` in AppShell) measures 0, so nothing paints until visible.
+  const activeProfileId = strategyId
   const profileListRef = React.useRef<HTMLDivElement | null>(null)
   const profileRowRefs = React.useRef<Record<string, HTMLButtonElement | null>>({})
-  const [pill, setPill] = React.useState<{ top: number; height: number } | null>(null)
+  const [pill, setPill] = React.useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const [pillReady, setPillReady] = React.useState(false)
 
   const measurePill = React.useCallback(() => {
     const row = activeProfileId ? profileRowRefs.current[activeProfileId] : null
-    if (!row || row.offsetHeight === 0) {
+    if (!row || row.offsetWidth === 0) {
       setPill(null)
       return
     }
     setPill((prev) => {
-      const next = { top: row.offsetTop, height: row.offsetHeight }
-      return prev && prev.top === next.top && prev.height === next.height ? prev : next
+      const next = { left: row.offsetLeft, top: row.offsetTop, width: row.offsetWidth, height: row.offsetHeight }
+      return prev &&
+        prev.left === next.left &&
+        prev.top === next.top &&
+        prev.width === next.width &&
+        prev.height === next.height
+        ? prev
+        : next
     })
   }, [activeProfileId])
 
@@ -213,31 +222,17 @@ export function BenchBody() {
     return () => cancelAnimationFrame(frame)
   }, [pill, pillReady])
 
-  // A pane swap lands focus on the question now asked; on a phone it also
-  // scrolls the pane into view because the profile list comes first.
+  // Running the backtest reveals the results under the live Rule lab; move
+  // focus and scroll to that new section once it has painted.
   React.useEffect(() => {
     if (prevPane.current === pane) return
     prevPane.current = pane
-    if (pane === "empty") return
-    const el = paneRef.current
-    if (el) {
-      if (reduce) {
-        // Reduced motion: one soft opacity fade, no travel.
-        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "cubic-bezier(0.23, 1, 0.32, 1)" })
-      } else {
-        el.animate(
-          [
-            { opacity: 0, transform: "translateY(8px)" },
-            { opacity: 1, transform: "translateY(0)" },
-          ],
-          { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" },
-        )
-      }
-    }
-    headingRef.current?.focus({ preventScroll: true })
-    if (window.matchMedia("(max-width: 1023px)").matches) {
-      paneRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })
-    }
+    if (pane !== "results") return
+    const frame = requestAnimationFrame(() => {
+      resultsHeadingRef.current?.focus({ preventScroll: true })
+      resultsRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [pane, reduce])
 
   const desc = describeStrategy(strategyId)
@@ -247,7 +242,6 @@ export function BenchBody() {
     if (hit) {
       setCandles(hit.candles)
       setSource(hit.source)
-      setFrame(hit.candles.length - 1)
       setStatus("ready")
       return
     }
@@ -261,7 +255,6 @@ export function BenchBody() {
       }
       setCandles(res.candles)
       setSource(res.source)
-      setFrame(res.candles.length - 1)
       setStatus("ready")
     } catch {
       if (signal?.aborted) return
@@ -309,10 +302,8 @@ export function BenchBody() {
     setStrategyId("MA_CROSS")
     setParams(defaultParams(describeStrategy("MA_CROSS")))
     resetMoney()
-    setPane("empty")
-    requestAnimationFrame(() => {
-      asideRef.current?.querySelector<HTMLElement>("#profiles-title")?.focus({ preventScroll: true })
-    })
+    setPane("money")
+    requestAnimationFrame(() => profilesTitleRef.current?.focus({ preventScroll: true }))
   }
 
   const plan = React.useMemo(() => moneyPlan(mode, capital, dca), [mode, capital, dca])
@@ -361,13 +352,35 @@ export function BenchBody() {
   )
 
   /** The other profiles at their defaults, computed once per money/window
-   *  change and reused by the sidebar and the envelope band. */
+   *  change and reused by the strategy switcher and the envelope band. */
   const defaultProfiles = React.useMemo(() => defaultProfileRuns(inputs), [inputs])
 
   /** The selected profile runs once with its own parameters; the results pane
-   *  and its sidebar row both read the same outcome. */
+   *  and its strategy card both read the same outcome. */
+  const scrollToSetup = React.useCallback(() => {
+    setupRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })
+  }, [reduce])
+
   const selection = React.useMemo(() => runSelection(inputs, desc, params, built), [inputs, desc, params, built])
   const result = selection.result
+
+  // The rule chart annotates the exact engine run the results pane reads, so
+  // its fills, window and stats cannot drift from the production backtest.
+  const curveData = React.useMemo(() => {
+    if (!built || !result || !result.ok || candles.length === 0 || source === null) return null
+    try {
+      return buildCurveData({
+        candles,
+        source,
+        desc,
+        params,
+        years: periodYears,
+        result: result.value,
+      })
+    } catch {
+      return null
+    }
+  }, [built, result, candles, source, desc, params, periodYears])
 
   /** What the plan really puts in over the simulated window, from the same weekly
    *  boundaries the engine injects on — so the promise and the run agree. */
@@ -392,20 +405,16 @@ export function BenchBody() {
     setMetricState(result.ok && resultEndsInCash(result.value) ? "equity" : "sats")
   }, [result])
 
-  // The sidebar list reads the same run as the results: the chosen profile uses
+  // The strategy cards read the same run as the results: the chosen profile uses
   // the live parameters, the others keep their default runs.
   const profiles = React.useMemo<ProfileRun[]>(
     () => sidebarProfiles(selection, strategyId, defaultProfiles),
     [selection, strategyId, defaultProfiles],
   )
 
-  React.useEffect(() => {
-    if (result?.ok) setFrame(result.value.points.length - 1)
-  }, [result])
-
   // The run scene ([[src/lib/bench/reveal.ts]]): pressing Run plays the duel on
-  // the equity curves, then hands the pane over to the results cascade.
-  // `busy` is true while any of it is still playing.
+  // the equity curves, which then stays while the ledger cascade reveals under
+  // it. `busy` is true while any of it is still playing.
   const busy = scene !== "done"
 
   const stopScene = React.useCallback(() => {
@@ -414,10 +423,9 @@ export function BenchBody() {
     setInstant(true)
   }, [])
 
-  /** Cut the run scene to its final state: every stat visible, final frame. */
+  /** Cut the run scene to its final state: every stat visible, settled duel. */
   const skipRun = React.useCallback(() => {
     if (!result?.ok || scene === "done") return
-    setFrame(result.value.points.length - 1)
     stopScene()
   }, [result, scene, stopScene])
 
@@ -428,25 +436,22 @@ export function BenchBody() {
     setTab("ledger")
     setInstant(!canDuel)
     setRunStep(canDuel ? 0 : RUN_STEP.done)
-    if (value) setFrame(value.points.length - 1)
     setDuelKey((k) => k + 1)
     setScene(canDuel ? "duel" : "done")
     setPane("results")
   }
 
-  /** The duel settled: hand the pane over to the real results cascade. */
+  /** The duel settled: reveal the ledger cascade under the kept duel. */
   const onDuelSettled = React.useCallback(() => {
     if (scene !== "duel") return
     setRunStep(RUN_STEP.verdict)
     setInstant(false)
     setScene("handoff")
-    requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true }))
   }, [scene])
 
-  /** ▶ replays the whole run scene: duel first, then the results. */
+  /** ▸ replays the duel in place; the ledger cascade follows again. */
   const replayRun = React.useCallback(() => {
     if (!result?.ok || reduce || busy || result.value.points.length < 2) return
-    setFrame(result.value.points.length - 1)
     setInstant(false)
     setRunStep(0)
     setDuelKey((k) => k + 1)
@@ -528,7 +533,7 @@ export function BenchBody() {
   }, [grid])
 
   // Every strategy on the same window: the selected one with the user's own
-  // parameters, the others from the same default runs the sidebar reads. The
+  // parameters, the others from the same default runs the strategy cards read. The
   // band aligns those runs by date to the selected curve, so a later start
   // leaves a gap instead of shifting the series.
   const field = React.useMemo(() => {
@@ -550,28 +555,17 @@ export function BenchBody() {
     <Notice
       title="Fix the parameters"
       body="These parameters do not build a strategy. Go back to the profile and adjust them."
-      action={<BackStep onClick={() => setPane("money")}>Adjust profile settings</BackStep>}
+      action={<BackStep onClick={scrollToSetup}>Adjust profile settings</BackStep>}
     />
   ) : !result ? null : !result.ok ? (
       <Notice
         title="Not enough history"
         body={result.error}
         hint="Shorten the periods or choose a longer window, then run the backtest again."
-        action={<BackStep onClick={() => setPane("money")}>Change the window</BackStep>}
+        action={<BackStep onClick={scrollToSetup}>Change the window</BackStep>}
       />
     ) : (
       <>
-        <DuelHero
-          baselineName={baseline}
-          result={result.value}
-          frame={frame}
-          setFrame={setFrame}
-          busy={busy}
-          replayDisabled={reduce}
-          onReplay={replayRun}
-          onSkip={skipRun}
-          instant={flat}
-        />
         <ViewTabs value={tab} onChange={selectTab} />
         {/* The ledger stays mounted behind the grid tab so returning to it
             never remounts (and so never replays) the run scene's charts. */}
@@ -637,58 +631,68 @@ export function BenchBody() {
       ) : (
         <Loading loading={status === "loading"} label="Loading benchmark profiles" sample={<BenchSample />}>
         <>
-          <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-            <aside ref={asideRef} className="rounded-3xl bg-surface-white p-5 lg:sticky lg:top-4">
+          <section aria-labelledby="profiles-title" className="mt-4 rounded-3xl bg-surface-white p-4 sm:p-5">
+            <header>
               <h2
+                ref={profilesTitleRef}
                 id="profiles-title"
                 tabIndex={-1}
                 className="typo-label-01-semibold rounded-sm uppercase tracking-[0.08em] text-accent-strong outline-none"
               >
                 Profiles
               </h2>
-              <p className="typo-body-02-regular mt-2 text-fg-normal text-pretty">
-                Select a profile to compare against the baseline. Every figure on the right reflects this choice. The
-                pill is each profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends
-                in cash.
+              <p className="mt-1 max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+                Select a profile to compare against the baseline. Every figure below reflects this choice. The pill is
+                each profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends in
+                cash.
               </p>
-              <div ref={profileListRef} className="relative mt-4 flex flex-col gap-1.5">
-                {pill && (
-                  <span
-                    aria-hidden
+            </header>
+            <div ref={profileListRef} className="relative mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {pill && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute top-0 left-0 z-0 rounded-2xl border border-accent-border bg-accent-tint",
+                    pillReady &&
+                      !reduce &&
+                      "transition-[transform,width,height] duration-[260ms] ease-out motion-reduce:transition-none",
+                  )}
+                  style={{
+                    width: pill.width,
+                    height: pill.height,
+                    transform: `translate(${pill.left}px, ${pill.top}px)`,
+                  }}
+                />
+              )}
+              {profiles.map((profile) => {
+                const active = activeProfileId === profile.desc.id
+                const alpha = profile.endsInCash ? profile.equityAlpha : profile.satsAlpha
+                const hasAlpha = profile.available && alpha !== null && Number.isFinite(alpha)
+                const negative = hasAlpha && (alpha as number) < 0
+                const meta = profile.available
+                  ? `${profile.endsInCash ? "Ends in cash · " : ""}${
+                      profile.trades !== null
+                        ? `${formatCount(profile.trades)} ${plural(profile.trades, "trade")}`
+                        : "-"
+                    }`
+                  : (profile.reason ?? (profile.invalidParams ? "Check parameters" : "Unavailable on this window"))
+                return (
+                  <button
+                    key={profile.desc.id}
+                    ref={(el) => {
+                      profileRowRefs.current[profile.desc.id] = el
+                    }}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => selectProfile(profile.desc.id)}
                     className={cn(
-                      "pointer-events-none absolute inset-x-0 top-0 z-0 rounded-2xl border border-accent-border bg-accent-tint",
-                      pillReady && !reduce && "transition-[transform,height] duration-[260ms] ease-out",
+                      "group relative z-10 flex min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-transparent bg-transparent p-3 text-left outline-none transition-[transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100",
+                      !active && "pointer-fine:hover:bg-accent-soft",
+                      "focus-visible:ring-2 focus-visible:ring-focus",
                     )}
-                    style={{ height: pill.height, transform: `translateY(${pill.top}px)` }}
-                  />
-                )}
-                {profiles.map((profile) => {
-                    const active = activeProfileId === profile.desc.id
-                    const alpha = profile.endsInCash ? profile.equityAlpha : profile.satsAlpha
-                    const hasAlpha = profile.available && alpha !== null && Number.isFinite(alpha)
-                    const negative = hasAlpha && (alpha as number) < 0
-                    const meta = profile.available
-                      ? `${profile.endsInCash ? "Ends in cash · " : ""}${
-                          profile.trades !== null
-                            ? `${formatCount(profile.trades)} ${plural(profile.trades, "trade")}`
-                            : "—"
-                        }`
-                      : (profile.reason ?? (profile.invalidParams ? "Check parameters" : "Unavailable on this window"))
-                    return (
-                      <button
-                        key={profile.desc.id}
-                        ref={(el) => {
-                          profileRowRefs.current[profile.desc.id] = el
-                        }}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => selectProfile(profile.desc.id)}
-                        className={cn(
-                          "group relative z-10 flex w-full items-center gap-2.5 rounded-2xl border border-transparent bg-transparent px-2.5 py-3 text-left outline-none transition-[transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100 sm:gap-3 sm:px-3",
-                          !active && "pointer-fine:hover:bg-accent-soft",
-                          "focus-visible:ring-2 focus-visible:ring-focus",
-                        )}
-                      >
+                  >
+                    <span className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
                         <span
                           aria-hidden
                           className={cn(
@@ -707,155 +711,143 @@ export function BenchBody() {
                             )}
                           />
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={cn(
-                              "typo-label-01-semibold uppercase tracking-[0.08em] transition-colors duration-150",
-                              active ? "text-accent-strong" : "text-fg-normal",
-                            )}
-                          >
-                            {profile.desc.profile.tag}
-                          </span>
-                          <span className="typo-label-02-semibold mt-0.5 block text-balance leading-snug text-fg-loud">
-                            {profile.desc.name}
-                          </span>
-                          <span className="typo-label-01-regular mt-0.5 block leading-snug text-pretty text-fg-normal">
-                            {meta}
-                          </span>
-                        </span>
                         <span
                           className={cn(
-                            "typo-label-01-semibold inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 tabular-nums",
-                            !hasAlpha
-                              ? "bg-surface-soft text-fg-normal"
-                              : negative
-                                ? "bg-danger-tint text-danger-strong"
-                                : "bg-positive-tint text-positive-strong",
+                            "min-w-0 truncate typo-label-01-semibold uppercase tracking-[0.08em] transition-colors duration-150",
+                            active ? "text-accent-strong" : "text-fg-normal",
                           )}
                         >
-                          {hasAlpha ? (
-                            negative ? (
-                              <TrendingDown aria-hidden size={12} strokeWidth={2.5} />
-                            ) : (
-                              <TrendingUp aria-hidden size={12} strokeWidth={2.5} />
-                            )
-                          ) : null}
-                          {hasAlpha
-                            ? formatSignedPct(alpha as number, 1)
-                            : "—"}
-                          {hasAlpha ? (
-                            <span className="opacity-80">{profile.endsInCash ? "USD" : "sats"}</span>
-                          ) : null}
+                          {profile.desc.profile.tag}
                         </span>
-                        <ArrowRight
-                          aria-hidden
-                          size={14}
-                          className={cn(
-                            "max-[380px]:hidden transition-[color,transform] duration-200 ease-out motion-reduce:transition-none",
-                            active ? "translate-x-0.5 text-accent-strong" : "text-fg-normal",
-                          )}
-                        />
-                      </button>
-                    )
-                  })}
-                </div>
-            </aside>
+                      </span>
+                      <span
+                        className={cn(
+                          "typo-label-01-semibold inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 tabular-nums",
+                          !hasAlpha
+                            ? "bg-surface-soft text-fg-normal"
+                            : negative
+                              ? "bg-danger-tint text-danger-strong"
+                              : "bg-positive-tint text-positive-strong",
+                        )}
+                      >
+                        {hasAlpha ? (
+                          negative ? (
+                            <TrendingDown aria-hidden size={12} strokeWidth={2.5} />
+                          ) : (
+                            <TrendingUp aria-hidden size={12} strokeWidth={2.5} />
+                          )
+                        ) : null}
+                        {hasAlpha ? formatSignedPct(alpha as number, 1) : "-"}
+                        {hasAlpha ? (
+                          <span className="opacity-80">{profile.endsInCash ? "USD" : "sats"}</span>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="typo-label-02-semibold block text-balance leading-snug text-fg-loud">
+                        {profile.desc.name}
+                      </span>
+                      <span className="typo-label-01-regular mt-0.5 block leading-snug text-pretty text-fg-normal">
+                        {meta}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
 
-            <div ref={paneRef} className="min-w-0 scroll-mt-4">
-              {pane === "empty" ? (
-                <div className="flex flex-col items-center rounded-3xl border border-dashed border-accent-border bg-accent-soft px-6 py-12 text-center">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-accent text-accent-on">
-                    <MousePointerClick aria-hidden size={20} strokeWidth={2} />
-                  </span>
-                  <p className="typo-heading-01-semibold mt-4 text-balance text-fg-loud">Pick a profile</p>
-                  <p className="typo-body-02-regular mx-auto mt-2 max-w-prose text-fg-normal text-pretty">
-                    Choose a money plan and a window, then run the backtest. Each answer fills this pane.
-                  </p>
-                </div>
-              ) : pane === "money" ? (
-                <section className="rounded-3xl bg-surface-white p-6 sm:p-8">
-                  <header className="mb-6">
-                    <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Money &amp; window</p>
-                    <h2
-                      ref={headingRef}
-                      tabIndex={-1}
-                      className="typo-heading-01-semibold mt-1 rounded-sm text-balance leading-tight text-fg-loud outline-none"
-                    >
-                      {desc.name}
-                    </h2>
-                    <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
-                      Set what this profile trades with. Both sides receive the same money; only the timing differs.
-                    </p>
-                    <div className="mt-4 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3.5">
-                      <p className="typo-label-02-semibold text-accent-strong">How this profile works</p>
-                      <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">{desc.profile.rule}</p>
-                      <dl className="mt-3 grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
-                        {desc.profile.how.map((row) => (
-                          <div key={row.label}>
-                            <dt className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">{row.label}</dt>
-                            <dd className="typo-body-02-regular mt-1 text-fg-normal text-pretty">{row.text}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  </header>
-                  <MoneyFields
-                    mode={mode}
-                    setMode={setMode}
-                    capital={capital}
-                    setCapital={setCapital}
-                    dca={dca}
-                    setDca={setDca}
-                    feeBps={feeBps}
-                    setFeeBps={setFeeBps}
-                    offeredYears={offeredYears}
-                    periodYears={periodYears}
-                    setPeriodYears={setPeriodYears}
-                    contributed={contributed?.total ?? null}
-                    weeklyCount={contributed?.deposits ?? 0}
-                    noisy={noisy}
-                  />
-                  <div className="mt-6 border-t border-border-sub pt-5">
-                    <p className="typo-label-02-semibold text-accent-strong">Profile parameters</p>
-                    <div className="mt-4">
-                      <StrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
-                    </div>
-                  </div>
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                      <TextLink onClick={() => setPane("empty")}>Change profile</TextLink>
-                      <ResetLink onClick={resetMoney}>Reset money</ResetLink>
-                    </div>
-                    <PrimaryButton
-                      disabled={!built}
-                      onClick={() => {
-                        if (buildError) {
-                          focusParam(buildError.params[0])
-                          return
-                        }
-                        startRun()
-                      }}
-                    >
-                      Run the backtest
-                    </PrimaryButton>
-                  </div>
-                </section>
-              ) : (
-                <section
-                  className="rounded-3xl bg-surface-white p-6 sm:p-8"
-                  onClick={busy ? skipRun : undefined}
-                >
+          <section
+            ref={setupRef}
+            aria-labelledby="setup-title"
+            className="mt-4 min-w-0 scroll-mt-4 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8"
+          >
+            <header className="mb-6">
+              <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Set up</p>
+              <h2
+                id="setup-title"
+                className="typo-heading-01-semibold mt-1 rounded-sm text-balance leading-tight text-fg-loud outline-none"
+              >
+                {desc.name}
+              </h2>
+              <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
+                Set what this profile trades with. Both sides receive the same money; only the timing differs.
+              </p>
+              <StrategyGuide key={desc.id} rule={desc.profile.rule} how={desc.profile.how} />
+            </header>
+            <MoneyFields
+              mode={mode}
+              setMode={setMode}
+              capital={capital}
+              setCapital={setCapital}
+              dca={dca}
+              setDca={setDca}
+              feeBps={feeBps}
+              setFeeBps={setFeeBps}
+              offeredYears={offeredYears}
+              periodYears={periodYears}
+              setPeriodYears={setPeriodYears}
+              contributed={contributed?.total ?? null}
+              weeklyCount={contributed?.deposits ?? 0}
+              noisy={noisy}
+            />
+            <div className="mt-6 border-t border-border-sub pt-5">
+              <p className="typo-label-02-semibold text-accent-strong">Profile parameters</p>
+              <div className="mt-4">
+                <StrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
+              </div>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <ResetLink onClick={resetMoney}>Reset money</ResetLink>
+              </div>
+              <PrimaryButton
+                disabled={!built}
+                onClick={() => {
+                  if (buildError) {
+                    focusParam(buildError.params[0])
+                    return
+                  }
+                  startRun()
+                }}
+              >
+                Run the backtest
+              </PrimaryButton>
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="curves-title"
+            className="mt-4 min-w-0 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8"
+          >
+            <header className="mb-4">
+              <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Curves &amp; data</p>
+              <h2
+                id="curves-title"
+                className="typo-heading-02-semibold mt-1 text-balance leading-tight text-fg-loud"
+              >
+                Rule lab &amp; results
+              </h2>
+              <p className="mt-1 max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+                Watch the selected strategy's rule curve respond live, then run the backtest for the full equity
+                curves, metrics and parameter grid.
+              </p>
+            </header>
+            <StrategyLab data={curveData} setParam={setParam} />
+            <div className="mt-6 border-t border-border-sub pt-5">
+              {pane === "results" ? (
+                <div ref={resultsRef} className="scroll-mt-4" onClick={busy ? skipRun : undefined}>
                   <header className="mb-2">
                     <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Results</p>
-                    <h2
-                      ref={headingRef}
+                    <h3
+                      ref={resultsHeadingRef}
                       tabIndex={-1}
-                      className="typo-heading-01-semibold mt-1 rounded-sm text-balance leading-tight text-fg-loud outline-none"
+                      className="typo-heading-02-semibold mt-1 rounded-sm text-balance leading-tight text-fg-loud outline-none"
                     >
                       {desc.name} vs {baseline}
-                    </h2>
+                    </h3>
                   </header>
-                  {scene === "duel" && result?.ok ? (
+                  {result?.ok ? (
                     <div className="mt-5">
                       <DuelStage
                         key={duelKey}
@@ -865,20 +857,37 @@ export function BenchBody() {
                         outcome={duelOutcome(result.value, baseline)}
                         onSettled={onDuelSettled}
                         onSkip={skipRun}
+                        onReplay={replayRun}
+                        busy={busy}
+                        replayDisabled={reduce}
+                        instant={instant}
                       />
+                      {result.value.stats.days < 180 && (
+                        <Caveat>
+                          Short window: this strategy needs {formatCount(result.value.stats.indicatorWarmup)} days of
+                          history before it can trade, leaving only {formatCount(result.value.stats.days)} to compare.
+                          Shorten the periods or choose a longer window, then run the backtest again.
+                        </Caveat>
+                      )}
                     </div>
-                  ) : (
-                    <div>{results}</div>
-                  )}
+                  ) : null}
+                  {result?.ok && scene === "duel" ? null : <div className="mt-5">{results}</div>}
                   <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-                    <TextLink onClick={() => setPane("money")}>Adjust the money</TextLink>
-                    <TextLink onClick={() => setPane("empty")}>Change profile</TextLink>
+                    <TextLink onClick={scrollToSetup}>Adjust the money</TextLink>
                     <TextLink onClick={restart}>Start over</TextLink>
                   </div>
-                </section>
+                </div>
+              ) : (
+                <div className="flex flex-col items-start gap-1 rounded-2xl border border-dashed border-border-sub bg-surface-soft px-4 py-4">
+                  <p className="typo-label-02-semibold text-fg-loud">Backtest results</p>
+                  <p className="max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+                    Run the backtest above to fill the equity curves, metrics table, gap, waterfall and parameter grid
+                    here.
+                  </p>
+                </div>
               )}
             </div>
-          </div>
+          </section>
 
           <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-normal text-pretty">
             Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and
@@ -933,7 +942,7 @@ function StrategyParams({
   const invalid = React.useMemo(() => new Set(error?.params ?? []), [error])
   return (
     <div>
-      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
         {desc.specs.map((spec) => (
           <div key={spec.name} id={`profile-param-${spec.name}`}>
             {spec.kind === "int" || spec.kind === "float" ? (
@@ -946,10 +955,12 @@ function StrategyParams({
                 value={Number(values[spec.name] ?? spec.default)}
                 onChange={(value) => onParam(spec.name, value)}
                 invalid={invalid.has(spec.name)}
+                hint={spec.hint}
               />
             ) : spec.kind === "bool" ? (
               <Choice
                 label={spec.display}
+                hint={spec.hint}
                 value={(values[spec.name] ?? spec.default) === true ? "on" : "off"}
                 options={[
                   { value: "on", label: "Yes" },
@@ -960,6 +971,7 @@ function StrategyParams({
             ) : (
               <Choice
                 label={spec.display}
+                hint={spec.hint}
                 value={String(values[spec.name] ?? spec.default)}
                 options={(spec.options ?? []).map((option) => ({ value: option, label: option }))}
                 onChange={(value) => onParam(spec.name, value)}
@@ -1019,209 +1031,6 @@ function PrimaryButton({
   )
 }
 
-function DuelHero({
-  baselineName,
-  result,
-  frame,
-  setFrame,
-  busy,
-  replayDisabled,
-  onReplay,
-  onSkip,
-  instant,
-}: {
-  baselineName: string
-  result: NonNullable<ReturnType<typeof runBench>>
-  frame: number
-  setFrame: (f: number) => void
-  busy: boolean
-  replayDisabled: boolean
-  onReplay: () => void
-  onSkip: () => void
-  instant: boolean
-}) {
-  const cur = result.points[Math.min(frame, result.points.length - 1)]
-  const s = result.stats
-  // The verdict describes how the simulation ENDED. Using the scrubbed frame
-  // made it claim "finished in cash" at day 1, where no strategy has bought yet.
-  const endsInCash = resultEndsInCash(result)
-  const soldOut = endsInCash && result.trades.some((t) => t.side === "SELL")
-  const neverBought = result.trades.length === 0
-  const atStart = frame === 0
-  const maxFrame = result.points.length - 1
-  const tied = !Number.isFinite(s.satsAlpha) || Math.abs(s.satsAlpha) < 0.05
-  const won = s.satsAlpha > 0
-  const pct = (v: number) => formatSignedPct(v, 1)
-  const day = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
-  const shortWindow = s.days < 180
-
-  const outcome = duelOutcome(result, baselineName)
-  const kpiLabel =
-    cur.stratSats > 0
-      ? "Strategy sats"
-      : neverBought
-        ? "Strategy · never bought"
-        : atStart
-          ? "Strategy · no BTC yet"
-          : soldOut
-            ? "Strategy · sold out · in cash"
-            : "Strategy · in cash"
-
-  // The verdict copy is plain strings so the pill, the headline and the
-  // explanation can land on their own beats (see RUN_LAND).
-  const verdictTitle = neverBought
-    ? `The strategy never bought: ${pct(s.equityAlpha)} in dollars, 0 sats`
-    : endsInCash
-      ? `The strategy finished in cash: ${pct(s.equityAlpha)} in dollars, no sats`
-      : tied
-        ? "Dead heat in sats (within 0.1%)"
-        : `${won ? `Timing beat ${baselineName}` : `${baselineName} beat timing`} by ${formatSignedPct(Math.abs(s.satsAlpha), 1).replace("+", "")} in sats`
-  const verdictCopy = neverBought
-    ? "Its entry rule never fired on this window, so it held cash the whole time. Loosen the periods or lower the entry thresholds, then run the backtest again."
-    : endsInCash
-      ? soldOut
-        ? "It sold everything on a bearish signal and never bought back. Sats alpha can only read −100%, which is why the dollar figure matters too."
-        : "It ended with no BTC left. Sats alpha can only read −100%, which is why the dollar figure matters too."
-      : tied
-        ? `Timing and ${baselineName} stacked the same BTC here. Equity alpha compares dollars left (${pct(s.equityAlpha)}).`
-        : `Sats alpha compares BTC stacked, equity alpha the dollars left (${pct(s.equityAlpha)}). They disagree when the strategy sells before a drop.`
-
-  return (
-    <div>
-      {/* No spoiler: the verdict lands only with the hand-off. The pill leads
-          (it is the duel's own verdict restated), then the headline and its
-          explanation follow on their own beats. */}
-      <div className={cn(!instant && "bench-land")} style={landStyle(instant, RUN_LAND.pill)}>
-        <span
-          className={cn(
-            "typo-label-01-semibold inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 leading-snug tabular-nums",
-            outcome.tone === "positive"
-              ? "bg-positive-tint text-positive-strong"
-              : outcome.tone === "danger"
-                ? "bg-danger-tint text-danger-strong"
-                : "bg-surface-soft text-fg-normal",
-          )}
-        >
-          {outcome.tone === "neutral" ? null : outcome.tone === "positive" ? (
-            <TrendingUp aria-hidden size={13} strokeWidth={2.5} />
-          ) : (
-            <TrendingDown aria-hidden size={13} strokeWidth={2.5} />
-          )}
-          {outcome.label}
-        </span>
-      </div>
-      <p
-        className={cn("typo-heading-02-semibold mt-3 leading-[1.4] text-balance text-fg-loud", !instant && "bench-land")}
-        style={landStyle(instant, RUN_LAND.headline)}
-      >
-        {verdictTitle}
-      </p>
-      <p
-        className={cn("typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty", !instant && "bench-land")}
-        style={landStyle(instant, RUN_LAND.copy)}
-      >
-        {verdictCopy}
-      </p>
-
-      <div className="mt-4 grid gap-3">
-        <div
-          className={cn("rounded-3xl border border-accent-border bg-accent-tint p-5", !instant && "bench-land")}
-          style={landStyle(instant, RUN_LAND.kpiFirst)}
-        >
-          <p className="typo-label-02-semibold text-accent-strong">{kpiLabel}</p>
-          <p className="typo-heading-03-semibold mt-1 text-fg-loud tabular-nums">{sats(cur.stratSats)}</p>
-          <div className="mt-3 h-3 overflow-hidden rounded-full bg-accent-soft">
-            <div
-              className="h-full origin-left bg-accent"
-              style={{ transform: `scaleX(${Math.min(1, cur.stratSats / Math.max(1, s.satsStrat))})` }}
-            />
-          </div>
-          <p className="typo-label-02-medium mt-2 text-fg-normal">
-            {usd(cur.stratEquity)}
-            {cur.stratSats === 0 && !neverBought ? " · all in cash" : ""}
-          </p>
-        </div>
-        <div
-          className={cn("rounded-3xl border border-data-border bg-data-tint p-5", !instant && "bench-land")}
-          style={landStyle(instant, RUN_LAND.kpiSecond)}
-        >
-          <p className="typo-label-02-semibold text-data-strong">
-            {baselineName[0].toUpperCase() + baselineName.slice(1)} sats
-          </p>
-          <p className="typo-heading-03-semibold mt-1 text-fg-loud tabular-nums">{sats(cur.baseSats)}</p>
-          <div className="mt-3 h-3 overflow-hidden rounded-full bg-data-soft">
-            <div
-              className="h-full origin-left bg-data"
-              style={{ transform: `scaleX(${Math.min(1, cur.baseSats / Math.max(1, s.satsBase))})` }}
-            />
-          </div>
-          <p className="typo-label-02-medium mt-2 text-fg-normal">{usd(cur.baseEquity)}</p>
-        </div>
-      </div>
-
-      <div
-        className={cn("mt-3 rounded-3xl bg-surface-white p-5", !instant && "bench-land")}
-        style={landStyle(instant, RUN_LAND.timeline)}
-      >
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onReplay}
-            disabled={busy || replayDisabled}
-            aria-label="Replay the duel"
-            className={cn(
-              "typo-label-02-semibold flex size-9 shrink-0 items-center justify-center rounded-full border border-border-soft text-fg-loud outline-none transition-[transform,opacity] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-focus",
-              busy || replayDisabled
-                ? "cursor-default opacity-40"
-                : "pointer-fine:hover:opacity-70 active:scale-[0.97] motion-reduce:active:scale-100",
-            )}
-          >
-            ▶
-          </button>
-          <div className="min-w-0 flex-1">
-            <Slider
-              label="Timeline"
-              display={`${day(cur.t)} · day ${frame + 1} of ${result.points.length}`}
-              min={0}
-              max={maxFrame}
-              step={1}
-              value={frame}
-              onChange={setFrame}
-            />
-          </div>
-          {/* Fixed-width slot so Skip appearing and leaving never shifts the slider. */}
-          <span className="flex w-10 shrink-0 justify-end">
-            {busy ? (
-              <button
-                type="button"
-                onClick={onSkip}
-                className="typo-label-02-medium rounded-sm px-1 py-0.5 text-fg-normal underline underline-offset-4 outline-none transition-colors duration-150 pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                Skip
-              </button>
-            ) : null}
-          </span>
-        </div>
-        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
-          {atStart
-            ? "Start of the simulation: the strategy still holds cash, the baseline has already bought."
-            : `Values above are for ${day(cur.t)}.`}{" "}
-          Simulated {formatCount(s.days)} days from {day(result.points[0].t)} · {formatCount(s.warmup)} candles skipped before
-          the window ({formatCount(s.indicatorWarmup)} of them indicator warmup) · {usd(s.invested)} contributed ·{" "}
-          {formatCount(s.trades)} {plural(s.trades, "trade")}
-        </p>
-        {shortWindow && (
-          <Caveat>
-            Short window: this strategy needs {formatCount(s.indicatorWarmup)} days of history before it can trade,
-            leaving only {formatCount(s.days)} to compare. Shorten the periods or choose a longer window, then run the
-            backtest again.
-          </Caveat>
-        )}
-      </div>
-    </div>
-  )
-}
-
 /** One visual language per level: strategy = black pill, options inside a
  *  group = soft track with a white thumb, page sections = underlines. */
 function Choice({
@@ -1229,15 +1038,20 @@ function Choice({
   value,
   options,
   onChange,
+  hint,
 }: {
   label: string
   value: string
-  options: Array<{ value: string; label: string }>
+  options: Array<{ value: string; label: React.ReactNode }>
   onChange: (v: string) => void
+  hint?: string
 }) {
   return (
     <div>
-      <span className="typo-label-02-medium text-fg-normal">{label}</span>
+      <div className="flex items-center gap-1">
+        <span className="typo-label-02-medium text-fg-normal">{label}</span>
+        {hint ? <InfoTip label={label}>{hint}</InfoTip> : null}
+      </div>
       <div className="mt-2">
         <ChartSegmentedControl
           size="text"
@@ -1288,10 +1102,11 @@ function MoneyFields({
 }) {
   return (
     <div>
-      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         {mode !== "weekly" ? (
           <Slider
             label="Start capital"
+            hint="Cash you put in on day one. A larger amount makes the same percentage gain worth more dollars."
             display={usd(capital)}
             min={250}
             max={10000}
@@ -1303,6 +1118,7 @@ function MoneyFields({
         {mode !== "now" ? (
           <Slider
             label="Weekly buy"
+            hint="Cash added every Monday over the test window. The baseline invests each deposit straight away; the strategy spends it only when its rules say so."
             display={`${usd(dca)}/wk`}
             min={5}
             max={500}
@@ -1313,6 +1129,7 @@ function MoneyFields({
         ) : null}
         <Slider
           label="Fee"
+          hint="Trading fee charged on every buy and sell, in basis points (10 bps = 0.10%). Higher fees hurt strategies that trade often."
           display={`${feeBps} bps`}
           min={0}
           max={50}
@@ -1322,6 +1139,7 @@ function MoneyFields({
         />
         <Choice
           label="Window"
+          hint="How many years of recent price history the backtest covers. Every profile is compared over this same window; earlier candles only warm up indicators."
           value={String(periodYears)}
           options={offeredYears.map((years) => ({ value: String(years), label: `${years}Y` }))}
           onChange={(v) => setPeriodYears(Number(v))}
@@ -1331,10 +1149,27 @@ function MoneyFields({
       <div className="mt-4">
         <Choice
           label="How the money goes in"
+          hint="Invest now puts everything in on day one. Invest weekly adds a fixed amount each week. Both combines a day-one lump sum with weekly buys."
           value={mode}
           options={[
-            { value: "now", label: "Invest now" },
-            { value: "weekly", label: "Invest weekly" },
+            {
+              value: "now",
+              label: (
+                <>
+                  <span className="sm:hidden">Now</span>
+                  <span className="hidden sm:inline">Invest now</span>
+                </>
+              ),
+            },
+            {
+              value: "weekly",
+              label: (
+                <>
+                  <span className="sm:hidden">Weekly</span>
+                  <span className="hidden sm:inline">Invest weekly</span>
+                </>
+              ),
+            },
             { value: "both", label: "Both" },
           ]}
           onChange={(v) => setMode(v as ContributionMode)}

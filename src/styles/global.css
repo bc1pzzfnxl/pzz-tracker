@@ -697,6 +697,73 @@ html[data-boot="empty"] #boot-empty {
     display: block;
 }
 
+/* The guide's tab pill travels between phases with the same 200 ms ease-out
+   slide as the pane's segmented controls. TabsIndicator positions it from the
+   Tabs CSS vars; the first placement and reduced motion stay instant. */
+.strategy-guide-indicator {
+    position: absolute;
+    top: var(--active-tab-top);
+    left: var(--active-tab-left);
+    width: var(--active-tab-width);
+    height: var(--active-tab-height);
+    border-radius: 9999px;
+    background: var(--surface-white);
+    box-shadow:
+        0 1px 2px var(--thumb-shadow),
+        0 0 0 1px var(--border-soft);
+    pointer-events: none;
+    transition:
+        top 200ms var(--ease-out),
+        left 200ms var(--ease-out),
+        width 200ms var(--ease-out),
+        height 200ms var(--ease-out);
+}
+
+.strategy-guide-indicator:not([data-visible]) {
+    visibility: hidden;
+}
+
+.strategy-guide-indicator[data-activation-direction="none"] {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .strategy-guide-indicator {
+        transition: none;
+    }
+}
+
+/* Parameter help tooltip: a short pop from the trigger with a 125 ms fade and
+   scale on the compositor; reduced motion keeps the fade and drops the scale. */
+.info-tip {
+    transform-origin: var(--transform-origin);
+    transition:
+        scale 125ms var(--ease-out),
+        opacity 125ms var(--ease-out);
+}
+
+.info-tip[data-starting-style],
+.info-tip[data-ending-style] {
+    opacity: 0;
+    scale: 0.97;
+}
+
+.info-tip[data-instant] {
+    transition-duration: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .info-tip {
+        transition: opacity 125ms var(--ease-out);
+    }
+
+    .info-tip[data-starting-style],
+    .info-tip[data-ending-style] {
+        opacity: 0;
+        scale: 1;
+    }
+}
+
 /* One line of bench alert copy entering: the short rise and fade are the only
    motion on an inline error, and reduced motion shows it in place. */
 .bench-alert-in {

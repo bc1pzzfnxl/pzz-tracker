@@ -1,8 +1,9 @@
 "use client"
 
-// The workbench's first paint as fixed sample markup: the profile list and the
-// "pick a profile" prompt. Skullet measures it while the candle feed loads, so
-// the real workbench reveals into the same boxes.
+// The workbench's first paint as fixed sample markup: the strategy switcher in
+// the header, the full-width setup card and the curves/data card. Skullet
+// measures it while the candle feed loads, so the real page reveals into the
+// same one-column boxes.
 
 import * as React from "react"
 import { describeStrategy } from "@/lib/bench/strategies"
@@ -27,40 +28,68 @@ const PROFILES = SAMPLE_FIGURES.map(({ id, meta, alpha }) => {
 export function BenchSample() {
   return (
     <>
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        <aside className="rounded-3xl bg-surface-white p-5 lg:sticky lg:top-4">
+      <section className="mt-4 rounded-3xl bg-surface-white p-4 sm:p-5" aria-hidden>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Profiles</h2>
-          <p className="typo-body-02-regular mt-2 text-fg-normal text-pretty">
-            Select a profile to compare against the baseline. Every figure on the right reflects this choice.
+          <p className="max-w-prose typo-label-02-regular text-fg-normal text-pretty">
+            Select a profile to compare against the baseline. Every figure below reflects this choice.
           </p>
-          <div className="mt-4 flex flex-col gap-1.5" aria-hidden>
-            {PROFILES.map((profile) => (
-              <div key={profile.id} className="flex w-full items-center gap-2.5 rounded-2xl border border-transparent px-2.5 py-3 sm:gap-3 sm:px-3">
-                <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
-                <span className="min-w-0 flex-1">
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {PROFILES.map((profile) => (
+            <div key={profile.id} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-transparent p-3">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
                   <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">{profile.tag}</span>
-                  <span className="typo-label-02-semibold mt-0.5 block text-balance leading-snug text-fg-loud">{profile.name}</span>
-                  <span className="typo-label-01-regular mt-0.5 block leading-snug text-fg-normal">{profile.meta}</span>
                 </span>
                 <span className="typo-label-01-semibold inline-flex shrink-0 items-center rounded-full px-2 py-1 tabular-nums">
                   {profile.alpha}
                 </span>
-                <span {...BLOCK} className="size-3.5 shrink-0 rounded-full max-[380px]:hidden" />
               </div>
-            ))}
-          </div>
-        </aside>
+              <span className="typo-label-02-semibold block text-balance leading-snug text-fg-loud">{profile.name}</span>
+              <span className="typo-label-01-regular block leading-snug text-fg-normal">{profile.meta}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
-        <div className="min-w-0">
-          <div className="flex flex-col items-center rounded-3xl border border-dashed border-accent-border bg-accent-soft px-6 py-12 text-center">
-            <span {...BLOCK} className="size-11 shrink-0 rounded-2xl" />
-            <p className="typo-heading-01-semibold mt-4 text-fg-loud">Pick a profile</p>
-            <p className="typo-body-02-regular mx-auto mt-2 max-w-prose text-fg-normal text-pretty">
-              Choose a money plan and a window, then run the backtest. Each answer fills this pane.
-            </p>
+      <section className="mt-4 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8" aria-hidden>
+        <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Set up</p>
+        <span {...BLOCK} className="mt-2 block h-6 w-64 rounded-full" />
+        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
+          Set what this profile trades with. Both sides receive the same money; only the timing differs.
+        </p>
+        <div className="mt-4 rounded-2xl border border-border-soft bg-surface-soft px-4 py-4 sm:px-5">
+          <span {...BLOCK} className="block h-3 w-40 rounded-full" />
+          <span {...BLOCK} className="mt-3 block h-3 w-full rounded-full sm:w-4/5" />
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span {...BLOCK} className="h-8 w-28 rounded-full" />
+            <span {...BLOCK} className="h-8 w-28 rounded-full" />
+            <span {...BLOCK} className="h-8 w-28 rounded-full" />
+          </div>
+          <span {...BLOCK} className="mt-3 block h-16 w-full rounded-xl" />
+        </div>
+        <div className="mt-6 grid gap-x-6 gap-y-4 border-t border-border-sub pt-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
+          {PROFILES.slice(0, 4).map((profile) => (
+            <div key={profile.id} className="min-w-0">
+              <span {...BLOCK} className="block h-3 w-24 rounded-full" />
+              <span {...BLOCK} className="mt-2 block h-7 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-4 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8" aria-hidden>
+        <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Curves &amp; data</p>
+        <span {...BLOCK} className="mt-2 block h-5 w-52 rounded-full" />
+        <div className="mt-4 rounded-2xl border border-border-soft bg-surface-white p-4">
+          <div className="grid gap-4 xl:grid-cols-2">
+            <span {...BLOCK} className="block h-48 w-full rounded-xl sm:h-56 xl:h-64" />
+            <span {...BLOCK} className="block h-48 w-full rounded-xl sm:h-56 xl:h-64" />
           </div>
         </div>
-      </div>
+      </section>
 
       <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-normal text-pretty">
         Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and the

@@ -38,17 +38,11 @@ export interface LandingBeat {
   y: number
 }
 
-/** Landing beats of the verdict card and the panels right under it. The pill
- *  leads; every next block starts while the previous one is still rising, so
- *  the hand-off reads as one soft arrival instead of a single pop. */
+/** Landing beat of the curves card as the ledger appears under the kept duel.
+ *  The pill, counters and timeline belong to the duel itself now, so the
+ *  ledger's own blocks rise in their RUN_STEP slots below this one. */
 export const RUN_LAND = {
-  pill: { at: 0, ms: 280, y: 6 },
-  headline: { at: 80, ms: 360, y: 8 },
-  copy: { at: 140, ms: 340, y: 6 },
-  kpiFirst: { at: 200, ms: 300, y: 8 },
-  kpiSecond: { at: 250, ms: 300, y: 8 },
-  timeline: { at: 300, ms: 240, y: 10 },
-  curves: { at: 340, ms: 240, y: 10 },
+  curves: { at: 0, ms: 240, y: 10 },
 } as const satisfies Record<string, LandingBeat>
 
 /** Delay from one step to the next, in ms; 0 at or past the last step. */

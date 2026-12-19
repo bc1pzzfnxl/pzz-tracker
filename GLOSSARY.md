@@ -97,32 +97,72 @@ dessinée.
 _Éviter_ : page transition, wipe, reveal.
 
 **Workbench** :
-La mise en page du Benchmark : la liste des profils reste à gauche, la question
-en cours remplit le panneau de droite. Trois panneaux s'y succèdent - vide,
-Money, Results - sans stepper ; choisir un profil ouvre Money, lancer le
-backtest ouvre Results, et changer d'avis ramène au panneau précédent.
-_Éviter_ : wizard, stepper, onglets.
+La page Benchmark en une colonne pleine largeur : le sélecteur de stratégies en
+haut (quatre cartes), puis la section `Set up` (guide, money, paramètres), puis
+`Curves & data` (Rule lab vivant, duel conservé et Results révélés par `Run the
+backtest`).
+Choisir une carte rouvre `Set up` et réinitialise les paramètres ; `Adjust the
+money` remonte à `Set up` sans cacher les résultats ; `Start over` remet le
+profil, l'argent et les résultats à zéro.
+_Éviter_ : wizard, stepper, onglets, sidebar.
 
-**Profile Row** :
-Une ligne de la liste des profils du Workbench : tag, nom, méta (trades, `Ends
-in cash`), pastille d'alpha signée avec son unité (`USD` ou `sats`) et flèche. La ligne choisie prend
-`bg-accent-tint` et une coche accent ; ses paramètres se règlent dans le
-panneau Money, sous `Profile parameters`. Les autres profils restent à leurs
-valeurs par défaut.
-_Éviter_ : strategy pill, flip tile, preset, card.
+**Profile card** :
+Une carte du sélecteur `Profiles` en haut du Workbench : tag, nom, méta (trades,
+`Ends in cash`), pastille d'alpha signée avec son unité (`USD` ou `sats`) et
+coche accent. La carte choisie prend la teinte accent `bg-accent-tint` qui glisse
+entre les cartes (260 ms `--ease-out`, 2D quand la grille wrappe) ; ses paramètres
+se règlent dans `Set up`, sous `Profile parameters`. Les autres profils restent à
+leurs valeurs par défaut.
+_Éviter_ : strategy pill, flip tile, preset, row.
 
 **Profile parameters** :
 Les vrais contrôles du profil choisi (sliders pour les nombres, segmented
-controls pour les booléens et énumérations), rendus dans le panneau Money. Les
-régler met à jour l'alpha de la liste et le résultat immédiatement.
+controls pour les booléens et énumérations), rendus dans `Set up` en pleine
+largeur (grille auto-fit). Les régler met à jour l'alpha de la carte et le
+résultat immédiatement.
 _Éviter_ : settings, tuning panel, draft.
 
+**Info button** :
+Le petit bouton ⓘ posé à côté du libellé de chaque contrôle modifiable (champs
+Money et paramètres des quatre profils). Son infobulle vient de
+`ParamSpec.hint` (ou de la copie Money) et explique le réglage en langage clair,
+via `InfoTip` et le tooltip UI SDK. Elle s'ouvre au survol, au focus clavier, au
+clic et au tap, se ferme par Échap ou appui extérieur, et entre avec un scale
+0.97 + fondu de 125 ms depuis `var(--transform-origin)` ; le mouvement réduit
+garde le fondu seul.
+_Éviter_ : help bubble, hint icon, popover, tour.
+
 **How this profile works** :
-Le bloc du panneau Money qui décrit le comportement réel du profil choisi : une
-phrase de règle (`StrategyProfile.rule`) puis trois lignes Enter, Exit et Cash
-avec les noms exacts des paramètres qu'elles utilisent. Il reste au-dessus des
-contrôles pour être lu avant de régler quoi que ce soit.
+Le bloc de la section `Set up` qui décrit le comportement réel du profil choisi :
+une phrase de règle (`StrategyProfile.rule`) puis trois phases Enter, Exit et
+Cash avec les noms exacts des paramètres qu'elles utilisent. Il reste au-dessus
+des contrôles pour être lu avant de régler quoi que ce soit. Les phases sont des
+onglets (composant `Tabs` de `@ui-sdk/react`, voir
+[[src/components/bench/StrategyGuide.tsx#StrategyGuide]]) : une seule est
+ouverte à la fois, dans une carte blanche sous une barre segmentée dont la
+pilule blanche (`TabsIndicator`) glisse entre les onglets en 200 ms `--ease-out`.
+Le texte du panneau est borné à `max-w-prose` pour garder une mesure lisible ;
+le profil change le remonte sur Enter.
 _Éviter_ : strategy summary, card blurb, tooltip.
+
+**Rule lab** :
+Le graphe vivant de `Curves & data`, sous `Set up` : une voie prix (chandeliers +
+points d'exécution réels) et une voie règle (MACD/signal/histogramme, zones RSI,
+MAs, ratio 200W) avec seuils, signaux de croisement, signaux filtrés gris et
+poignées de seuils. En `xl` les deux voies sont côte à côte, en dessous elles
+s'empilent ; les contrôles vivent au-dessus dans `Set up`. Il annote exactement le
+`BenchResult` du run courant (`buildCurveData`), garde les tokens du produit et
+ne recalcule jamais les trades à sa façon.
+_Éviter_ : indicator widget, chart panel, toy graph.
+
+**Duel** :
+La course des deux courbes de valeur en dollars en tête du bloc Results :
+stratégie (accent) contre baseline (data), avec pastille de leader puis de
+verdict, barre de tir à la corde, anneaux de croisement, points de trade et
+lien `Replay`. Il reste à l'écran une fois posé et sert de héros aux résultats ;
+les onglets `Curves & metrics` et `Parameter grid` se révèlent en dessous. Pas
+de cartes KPI, de compteurs sats ni de curseur Timeline séparés.
+_Éviter_ : race replay, duel hero cards, verdict panel.
 
 **Trade point** :
 Un point sur la courbe de la stratégie au jour de remplissage d'un trade : vert

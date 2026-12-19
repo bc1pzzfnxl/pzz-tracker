@@ -30,10 +30,18 @@ interface DuelStageProps {
   baselineName: string
   /** The verdict pill shown once the race settles. */
   outcome: DuelOutcome
-  /** The race and its settle reached the end: hand over to the results. */
+  /** The race and its settle reached the end: reveal the ledger under it. */
   onSettled: () => void
-  /** Click anywhere, Escape or Skip: jump straight to the results. */
+  /** Click anywhere, Escape or Skip: jump straight to the settled result. */
   onSkip: () => void
+  /** Replay the duel once it has settled. */
+  onReplay?: () => void
+  /** Replay is unavailable (reduced motion). */
+  replayDisabled?: boolean
+  /** The run scene is still playing (duel race or ledger hand-off). */
+  busy?: boolean
+  /** Reduced motion or a cut scene: show the finish frame flat, no race. */
+  instant?: boolean
 }
 
 const shortDate = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
@@ -153,13 +161,17 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
 }
 
 /** rAF clock for the duel; calls `onDone` once when the hold ends. */
-function useDuelClock(durationMs: number, onDone: () => void): number {
-  const [t, setT] = React.useState(0)
+function useDuelClock(durationMs: number, onDone: () => void, instant: boolean): number {
+  const [t, setT] = React.useState(instant ? durationMs : 0)
   const onDoneRef = React.useRef(onDone)
   React.useEffect(() => {
     onDoneRef.current = onDone
   })
   React.useEffect(() => {
+    if (instant) {
+      setT(durationMs)
+      return
+    }
     let raf = 0
     let done = false
     const start = performance.now()
@@ -175,8 +187,8 @@ function useDuelClock(durationMs: number, onDone: () => void): number {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [durationMs])
-  return t
+  }, [durationMs, instant])
+  return instant ? durationMs : t
 }
 
 const leadTone = (lead: "strat" | "base" | "even") =>
@@ -199,11 +211,22 @@ const verdictTone = (tone: DuelOutcome["tone"]) =>
  * running values, the leader badge pops when the lead changes, a ring flashes
  * where the curves cross, trade dots bloom as the front reaches them, and the
  * tug bar under the legend swings with the gap. After the finish settle the
- * verdict pill holds for a beat, then the bench hands the pane over to the
- * detailed results.
+ * verdict pill holds and the duel stays as the results hero: the ledger
+ * reveals beneath it and `Replay` reruns the race in place.
  */
-export function DuelStage({ result, strategyName, baselineName, outcome, onSettled, onSkip }: DuelStageProps) {
-  const t = useDuelClock(DUEL_MS, onSettled)
+export function DuelStage({
+  result,
+  strategyName,
+  baselineName,
+  outcome,
+  onSettled,
+  onSkip,
+  onReplay,
+  replayDisabled = false,
+  busy = false,
+  instant = false,
+}: DuelStageProps) {
+  const t = useDuelClock(DUEL_MS, onSettled, instant)
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const clipId = React.useId().replace(/:/g, "")
   const data = React.useMemo(() => sliceForDuel(result), [result])
@@ -422,7 +445,24 @@ export function DuelStage({ result, strategyName, baselineName, outcome, onSettl
         </p>
         <div className="flex items-center gap-4">
           <p className="typo-label-01-regular text-fg-normal">Curves in dollars · {strategyName}</p>
-          {!atFinish && (
+          {atFinish ? (
+            onReplay ? (
+              <button
+                type="button"
+                onClick={onReplay}
+                disabled={busy || replayDisabled}
+                aria-label="Replay the duel"
+                className={cn(
+                  "typo-label-02-medium rounded-sm px-1 py-0.5 underline underline-offset-4 outline-none transition-[color,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-focus",
+                  busy || replayDisabled
+                    ? "cursor-default text-fg-normal opacity-40"
+                    : "text-fg-normal pointer-fine:hover:text-fg-loud",
+                )}
+              >
+                Replay
+              </button>
+            ) : null
+          ) : (
             <button
               type="button"
               onClick={onSkip}

@@ -1,63 +1,83 @@
 # Benchmark
 
-The Second pane backtests four strategies against DCA over the same window on a
-workbench: profiles stay on the left, the question being answered fills the
-right pane.
+The second pane backtests four strategies against DCA over the same window on a
+one-column workbench: the strategy switcher sits at the top, then the full-width
+`Set up` section, then the full-width `Curves & data` section.
 
 ## The workbench
 
-`BenchBody` ([[src/components/bench/BenchPage.tsx#BenchBody]]) keeps the
-profiles on the left and one question pane on the right.
+`BenchBody` ([[src/components/bench/BenchPage.tsx#BenchBody]]) is one vertical
+column of full-width sections inside the shell's `max-w-[1440px]`:
 
-The panes are `empty` → `money` → `results`. There is no stepper. Choosing a
-profile opens `money`, `Run the
-backtest` opens `results`, and changing your mind returns to either pane without
-losing the run. Results are unreachable until a profile and a plan both exist.
+1. `Profiles` — four strategy cards in a responsive grid (`sm:grid-cols-2
+   xl:grid-cols-4`, one column on phones) at the top.
+2. `Set up` — the chosen profile's rule guide, `MoneyFields`, `Profile
+   parameters`, then `Reset money` and `Run the backtest`.
+3. `Curves & data` — the live `Rule lab` full width (price and indicator lanes
+   side by side at `xl`, stacked below; each with its X axis), then the Results
+   block below it.
 
-The left list stays visible and sticky on wide screens; below `lg` it stacks
-above the pane and the page scrolls the pane into view when it changes. A pane
-swap focuses the new heading, so keyboard and screen-reader users land at the
-top of the question. The swap plays a 200 ms fade-and-lift; reduced motion
-softens it to a single 150 ms opacity fade.
+`Dual MA Crossover` is selected on arrival (`pane = "money"`), so the page is full
+from the first paint; choosing a strategy card reopens `Set up` and resets that
+profile's parameters to defaults. There is no sidebar, stepper or `empty` pane.
+`Run the backtest` sets `pane = "results"`, mounts the duel and results below
+`Rule lab`, and moves focus and scroll to the Results heading (smooth, or instant
+under reduced motion). `Adjust the money` scrolls back to `Set up` while keeping
+the results visible; `Start over` resets to `Dual MA Crossover`, money defaults
+and the pre-run placeholder while focusing the `Profiles` heading.
 
 ### A dead end names its exit
 
 When the parameters cannot build, or the window has too little history, the
-Results pane says so and offers the pane that fixes it (the profile, or Money)
-rather than leaving the user on an explanation.
+Results block names the reason and its `BackStep` scrolls back to `Set up` where
+the controls live instead of hiding the setup.
 
-## The profile list
+## The strategy switcher
 
-Each sidebar row is one strategy: tag, name, a meta line, a signed alpha pill and
-an arrow.
+The top `Profiles` section is a full-width card with the four profiles as
+strategy cards (responsive grid): the `Profiles` heading sits above its intro
+paragraph, both left-aligned, then the cards carry tag, name, meta line and
+signed alpha pill.
 
-The meta line carries the trade count, plus `Ends in cash` when it does. The
-chosen row is marked by one shared accent tint (`bg-accent-tint` with an accent
-border) that sits behind the rows and slides between them over 260 ms with the
-repo's `--ease-out` token; the accent check pops in place. With no profile chosen
-(`empty`), the tint is hidden. Reduced motion snaps the tint to its row instead
-of sliding it. Its alpha reads equity alpha when the run ends in cash and sats
-alpha otherwise, with a trending icon in addition to the colour and a unit suffix
-(`USD` or `sats`) inside the pill so the two readings are never confused.
-Unavailable profiles show why (`Needs 4 years`, a build error) in the meta line
-and a neutral dash pill. The intro copy under the sidebar heading states the same
-rule: each pill is the profile's sats alpha against the baseline, or its equity
-alpha in dollars for a run that ends in cash.
+The grid is `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`; each card shows tag,
+name, a meta line (`Ends in cash · N trades`) and a signed alpha pill with icon
+and unit (`USD` or `sats`). Cards without a value show the reason (`Check
+parameters`, `Unavailable on this window`) and a neutral dash pill.
 
-The sidebar reads the same runs as the results through the run-policy module
-([[src/lib/bench/run.ts#sidebarProfiles]]): the chosen profile reflects the
-live parameters and the result, while the other three keep their default runs
-so dragging a slider reruns one profile rather than four.
+One shared accent tint (`bg-accent-tint` with `border-accent-border`) glides
+behind the cards, measured against the relative grid (`left/top/width/height`,
+260 ms `--ease-out`); below `xl` it moves in two dimensions as the grid wraps.
+Reduced motion snaps it immediately. The selected card carries the accent check
+and accent tag; cards keep `aria-pressed`, a `focus-visible` ring and the short
+press scale. The switcher reads the same runs as the results through the
+run-policy module ([[src/lib/bench/run.ts#sidebarProfiles]]): the chosen profile
+reflects live parameters and result, the other three keep default runs so
+dragging a slider reruns one profile, not four.
 
 ## Parameters
 
-The chosen profile's real parameter controls live in the Money pane under
-`Profile parameters`.
+The chosen profile's real parameter controls live in the full-width `Set up`
+section under `Profile parameters`.
 
 They are sliders for numeric specs and segmented controls for boolean or
-enumerated specs. Tuning updates the sidebar alpha and the result on
+enumerated specs. Tuning updates the strategy card alpha and the result on
 the spot; changing the profile resets the parameters to that profile's defaults,
-and `Start over` resets the profile, money and pane.
+and `Start over` resets the profile, money and results.
+
+Every editable control carries a small info button beside its label: the four
+profiles' parameters come from [[src/lib/bench/strategies.ts#ParamSpec]] `hint`,
+and the money fields (`Start capital`, `Weekly buy`, `Fee`, `Window`,
+`How the money goes in`) carry their own hint in
+[[src/components/bench/BenchPage.tsx#MoneyFields]]. The button and popup are
+[[src/components/ui/info-tip.tsx#InfoTip]], built on `@ui-sdk/react/tooltip`:
+hover, keyboard focus, click and tap open the tooltip (`toggleable`, 300 ms
+hover delay, 80 ms close delay), Escape and outside presses close it, and the
+trigger is named `Explain <label>` for assistive tech. The popup uses the chart
+tooltip surface and text tokens, opens above the label aligned to its start with
+12 px collision padding, and wraps at 16rem. Its entrance is a 125 ms opacity +
+scale (0.97) transition from `var(--transform-origin)` with `--ease-out`; a
+consecutive tooltip skips the transition (`data-instant`), and reduced motion
+keeps only the opacity fade.
 
 An invalid combination is flagged on the controls it names, not in the list:
 building the strategy throws a
@@ -67,27 +87,71 @@ each of those sliders in the danger ramp (label and value `text-danger-strong`,
 fill `bg-danger`, thumb ring `ring-danger/50`, colour transitions 150 ms) and
 shows one inline alert line below the grid (`role="status"`, `TriangleAlert`,
 danger tint, 160 ms rise-and-fade entrance keyed on the parameter set so
-dragging does not replay it; reduced motion shows it in place). The profile row
+dragging does not replay it; reduced motion shows it in place). The strategy card
 stays neutral (`Check parameters`, grey dash pill) and `Run the backtest` goes
-muted (`aria-disabled`); clicking it keeps the reader in the panel and focuses
+muted (`aria-disabled`); clicking it keeps the reader in Set up and focuses
 the first offending control instead of opening Results. A valid combination
 clears the alert and restores the accent fill.
 
 ## Strategy descriptions
 
-The Money pane opens with the chosen profile's real trading rule under `How this
-profile works`: [[src/lib/bench/strategies.ts#StrategyProfile]] carries a `rule`
+The `Set up` section opens with the chosen profile's real trading rule under
+`How this profile works`: [[src/lib/bench/strategies.ts#StrategyProfile]] carries a `rule`
 sentence and `Enter`, `Exit`, `Cash` rows, shown above the money controls.
 
-It sits in a neutral surface under the pane intro. Each row states what the
-strategy actually does with its parameters:
+It sits in a neutral surface under the Set up intro. Each row states what the
+strategy actually does with its parameters.
+[[src/components/bench/StrategyGuide.tsx#StrategyGuide]] renders the rule and
+the three `Enter`, `Exit`, `Cash` phases as one tab at a time, using the UI
+SDK `Tabs` from `@ui-sdk/react/tabs` (real tablist and panel roles,
+arrow/Home/End keys, `data-selected` state). The selected marker is the SDK's
+`TabsIndicator`: a white pill with the hairline shadow that travels between
+tabs in 200 ms `var(--ease-out)` (no transition on first placement, under
+reduced motion, or when `data-activation-direction` is `none`), matching the
+segmented controls below in `Set up`. The panel is a white bordered card whose text wraps
+inside `max-w-prose` (60–75 characters), not the full card width. The guide is
+keyed by profile id so switching profiles opens again on `Enter`.
 
 | Profile | Enter | Exit | Cash |
 | --- | --- | --- | --- |
 | Dual MA Crossover | fast MA (SMA or EMA) crosses above slow, or window opens bullish on the first decidable day | slow crosses above fast, selling all to cash; `Exit to fiat` off holds through | waits while fast is below slow; deposits wait for the next bullish cross |
-| RSI Dip Accumulator | RSI under oversold buys `Dip Buy %` of cash each day; new money with RSI at or under 70 buys `Base Buy %` (initial capital included) | RSI above `Take Profit RSI` sells `TP Sell %` of BTC; 0 never sells | dry powder waits for a dip or a later deposit landing at RSI 70 or below |
+| RSI Dip Accumulator | RSI under oversold buys `Dip Buy %` of cash each day; new money with RSI at or above Oversold and at or under 70 buys `Base Buy %` (initial capital included); deposits above RSI 70 wait | RSI above `Take Profit RSI` sells `TP Sell %` of BTC; 0 never sells | dry powder waits for a dip below Oversold or a deposit landing at RSI 70 or below |
 | MACD Momentum Trend | MACD crosses above signal, or window opens bullish and the filter allows it | MACD crosses below signal, all BTC to cash | holds cash between signals; zero-line filter skips bullish crosses at or above zero |
 | 200W SMA Valuation | close / trend SMA at or under `Overvalued x` spends all cash at next open | never sells; only stops buying | hoards deposits while the ratio is above `Overvalued x`, deploys once under |
+
+## Strategy rule chart
+
+Every profile also gets a live two-lane `Rule lab` in `Curves & data`, full
+width below `Set up` ([[src/components/bench/StrategyLab.tsx#StrategyLab]]). The
+price and indicator lanes sit side by side at `xl` and stack below.
+
+The chart is built from the same engine run as the Results block:
+[[src/lib/bench/curve.ts#buildCurveData]] takes the `BenchResult` and the candles,
+slices the run window from `result.startIndex`, computes the indicator columns
+with the production indicator helpers, and exposes actual fills plus rule
+signals in `events` (buy, sell, seed, cross-up, cross-down, filtered). The
+upper lane is daily candles with real buy/sell execution dots
+([[src/components/bench/StrategyRuleChart.tsx#TracePriceChart]]); the lower lane
+is the profile's rule indicator
+([[src/components/bench/StrategyRuleChart.tsx#TraceIndicatorChart]]):
+
+- MACD: `MACD`/`Signal` lines, histogram bars around zero (`histUp`/`histDown`),
+  zero line, bull/bear cross markers, grey filtered bull crosses when the
+  zero-line filter rejects a cross at or above zero, and a filtered seed marker.
+- RSI: fixed `0..100` domain, oversold/danger bands, Oversold / Base buy max 70 /
+  Take Profit RSI dashed lines, and actual buy/sell dots.
+- Dual MA: fast and slow averages with cross-up/cross-down markers; a
+  cross-down is grey filtered when `Exit to fiat` is off.
+- 200W: price / trend SMA ratio with the `Overvalued x` threshold and deploy
+  dots.
+
+Tooltips show the date, OHLC and the day's rule events on each lane. The
+threshold handles below the chart map editable thresholds (`oversold`,
+`overbought`, `ratio`) to `setParam` with valid-step `-`/`+` buttons; fixed
+thresholds (`baseMax`, `zero`) are read-only badges. The chart is `aria-label`led
+on each lane; parameter controls live above in Set up's auto-fit `180px`
+grid. No new dependency: all charts are the vendored Bklit components and
+project tokens.
 
 ## The money model
 
@@ -104,7 +168,7 @@ the metrics table all read that one label.
 | Invest weekly | weekly amount | `initialCapital = 0`, weekly, baseline `PURE_DCA` |
 | Both | both | both, baseline `PURE_DCA` |
 
-The pane prints what the plan really puts in over the simulated window, counted on
+The `Set up` section prints what the plan really puts in over the simulated window, counted on
 the same Monday boundaries the engine injects on
 ([[src/lib/bench/engine.ts#weeklyDeposits]]), in an accent-tinted band with a
 wallet icon, and warns when the weekly stream is under a tenth of the lump sum
@@ -112,7 +176,7 @@ wallet icon, and warns when the weekly stream is under a tenth of the lump sum
 
 The window is derived from the series actually loaded
 ([[src/lib/bench/windows.ts#windowOptions]]): the candle route serves 2,920 days,
-so only the 1Y/2Y/4Y options those candles can cover are offered, the pane opens
+so only the 1Y/2Y/4Y options those candles can cover are offered, the page opens
 on two years, and a stale choice is reset when a shorter feed lands. At 1,500
 candles the 200-week profile had only ~100 simulated days even in 4Y; 2,920 gives
 it a real window everywhere, and the mempool fallback is resampled to one close
@@ -126,16 +190,16 @@ per day.
 `max(window start, strategy warmup)`, so no run begins before its own indicators
 are valid. [[src/lib/bench/run.ts#classifyProfile]] classifies a profile as ok,
 invalid params, needs-window (with the `Needs N years` or `Needs more history`
-reason) or run error, keeping the same error strings and flags the sidebar shows.
+reason) or run error, keeping the same error strings and flags the strategy cards show.
 [[src/lib/bench/run.ts#resultEndsInCash]] is the single ends-in-cash rule (final
-point `stratSats === 0`, never the scrubbed frame) shared by the sidebar rows
+point `stratSats === 0`, never the scrubbed frame) shared by the strategy cards
 and the duel verdict.
 
-The sidebar, the envelope band and the parameter grid share the same default runs
+The strategy switcher, the envelope band and the parameter grid share the same default runs
 and window policy instead of repeating backtests. [[src/lib/bench/run.ts#runSelection]]
 runs the selected profile once; [[src/lib/bench/run.ts#defaultProfileRuns]]
 computes the other profiles at their defaults once and retains their raw points;
-[[src/lib/bench/run.ts#sidebarProfiles]] builds the rows from those runs; and
+[[src/lib/bench/run.ts#sidebarProfiles]] builds the cards from those runs; and
 [[src/lib/bench/run.ts#buildField]] feeds the band from the same default
 outcomes with no second `runBench` call. Each default row keeps its own honest
 start (`max(window start, strategy warmup)`), so on short feeds a profile can
@@ -155,98 +219,96 @@ contribution promise uses the same effective start through
 
 ## Results
 
-The Results pane holds the duel verdict, the two tinted sat counters, the replay
-timeline and the two result tabs.
+The Results block below `Rule lab` in `Curves & data`, revealed once
+`Run the backtest` is pressed, holds the kept duel hero and the two result tabs
+(`Curves & metrics`, `Parameter grid`).
 
-All of it stacks in one full-width column: the verdict, both counters, the
-timeline, the curves, the metrics table, the gap chart and the money split share
-the same left and right edges, so every plot and its stats line up vertically.
+The duel itself is the results hero: the equity race in dollars, its header
+legend and verdict pill, the tug-of-war bar, the chart and its footer
+(`Final · date`, `Replay`) stay on screen; there is no separate verdict card,
+sat counter pair or timeline scrubber.
 
-The Results pane labels its three overline roles (Profiles, Money & window, Results) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
+All of it stacks in one full-width column: the duel, the curves, the metrics
+table, the gap chart and the money split share the same left and right edges,
+so every plot and its stats line up vertically.
 
-The verdict opens with an outcome pill (`Beat DCA`, `Lagged DCA`, `Dead heat`,
+The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
+
+The duel header carries the live leader pill while racing and swaps to the
+outcome pill at the finish (`Beat DCA`, `Lagged DCA`, `Dead heat`,
 `Never bought`, or a neutral `In cash · beat DCA by 74.6% in dollars` when the
-run ends in cash; icon plus colour), the Strategy cards and series use the accent
-tint and the baseline uses the data amber, then two tabs, Curves & metrics and
-Parameter grid, act as a real tablist with arrow, Home and End keys. Keeping
-Strategy in the accent means a strategy is never mistaken for a positive outcome.
-The bottom row returns to Money, the profile list, or `Start over`.
+run ends in cash; icon plus colour). The Strategy curve and legend use the
+accent tint and the baseline uses the data amber, then two tabs, Curves &
+metrics and Parameter grid, act as a real tablist with arrow, Home and End
+keys. Keeping Strategy in the accent means a strategy is never mistaken for a
+positive outcome.
+The bottom row's `Adjust the money` scrolls to `Set up` without hiding the results, and `Start over` resets profile, money and results (focusing `Profiles`).
 
 Ending in cash is a state, not a defeat: the pill is neutral and states the
 dollar comparison, since a run holding no BTC reads −100% in sats by construction.
-The Strategy card label follows the scrubbed day rather than the final state:
-`Strategy sats` while it holds BTC, `Strategy · no BTC yet` at the start before
-its first buy, `Strategy · sold out · in cash` when it sold out and never bought
-back, `Strategy · in cash` for any other flat day, and `Strategy · never bought`
-when the rule never fired. A flat day also appends `· all in cash` to the dollar
-figure under the card.
+The metrics table still reports the sats rows beside the dollar result, so both
+readings stay visible without a separate KPI card.
 
 Choosing a profile that ends in cash opens the Parameter grid measured in equity
 alpha (and the curves in dollars); other profiles open it in sats alpha. A manual
 pick in either control sticks until another profile is chosen, and the Sats alpha
 and Equity alpha readings both stay one click away.
 
-One vocabulary names the two readings across the whole pane: **sats alpha** and
+One vocabulary names the two readings across the whole page: **sats alpha** and
 **equity alpha** for the percentages ("Sats alpha" / "Equity alpha" on labels and
 in the Lab's `Measured in`, lowercase in running prose), never an `α` glyph or
 `Eq α`; **dollars** / **sats** for units in prose, with **USD** only as the
-compact suffix inside the sidebar pill. The curves panel title echoes the unit
+compact suffix inside the strategy card pill. The curves panel title echoes the unit
 control (`Curves in dollars` / `Curves in sats`), and the Lab footnote says which
 alpha the grid is measured in.
 
 ### The run scene
 
-Pressing `Run the backtest` plays a duel on the equity chart first, then hands the pane over to the verdict and the detailed stats.
+Pressing `Run the backtest` reveals the Results block below `Rule lab`, plays a duel on the equity chart first, and keeps that duel as the Results hero: the ledger tabs and stats reveal beneath it while `Set up` stays above.
 
 [[src/components/bench/DuelStage.tsx#DuelStage]] is that duel: the two equity
 curves in dollars (Strategy against the baseline, DCA or buy and hold) race
 across the chart for `DUEL_RACE_MS` (3.6 s) on
 [[src/lib/bench/reveal.ts#easeInOutCubic]], then settle for `DUEL_SETTLE_MS`
 (520 ms) and hold on the settled verdict pill for `DUEL_HOLD_MS` (280 ms)
-before the results take over at `DUEL_MS` (4.4 s,
+before the ledger reveals at `DUEL_MS` (4.4 s,
 [[src/lib/bench/reveal.ts#DUEL_MS]]). The legend carries the live dollar values
 of both curves; the leader pill (Strategy leads, DCA leads or Level, with the
 signed gap) pops on every change (`bench-pop`); the tug-of-war bar under the
 legend swings its boundary and knob with `tanh(gap / 600)`; crossing rings flare
 where the lead changes outside the ±$20 dead band; buy/sell dots bloom as the
 front reaches them; the leading head sends a slow ping (`bench-ping`). The duel
-shows no sats counters: [[src/components/bench/BenchPage.tsx#BenchBody]] mounts
-`DuelStage` instead of the results body while `scene === "duel"`.
+header swaps to the verdict pill ([[src/components/bench/BenchPage.tsx#duelOutcome]])
+at the finish and stays on screen in its final frame: the final values, the
+ring settle, `Final · date` in the footer and a `Replay` button beside
+`Curves in dollars · strategy`. There is no separate verdict card, sat counter
+pair or timeline scrubber; the metrics table below carries the detailed numbers.
 
-At `DUEL_RACE_MS` the finish settles: the winner's ring expands over
-`DUEL_SETTLE_MS` and the header pill swaps to the verdict pill
-([[src/components/bench/BenchPage.tsx#duelOutcome]], shared with `DuelHero`);
-the hold keeps that pill on screen before the hand-off. At `DUEL_MS` the results
-body mounts without one blanket fade: its blocks land on the beats in
+At `DUEL_MS` the two result tabs and the ledger mount under the still-mounted
+duel without one blanket fade. The curves card lands on
 [[src/lib/bench/reveal.ts#RUN_LAND]] through `bench-land` (opacity plus a short
-translateY, delay / duration / travel passed as CSS custom properties). The
-verdict pill leads (280 ms, 6 px, at 0 ms), the headline follows (360 ms, 8 px,
-at 80 ms) with its explanation (340 ms, 6 px, at 140 ms), then the two KPI
-cards (300 ms, 8 px, at 200 / 250 ms), the Timeline card (240 ms, 10 px, at
-300 ms) and the curves card (240 ms, 10 px, at 340 ms). The metrics table, gap
-chart and money waterfall follow at the slots in
-[[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]] (400 / 480 / 560 ms after the
-hand-off, rising 10 px over 240 ms via `bench-reveal-rise`; the two cascade
-charts mount on their slot with a 600 ms reveal). The scene settles 1,200 ms
-after the hand-off. The durable `EquityCurves` chart mounts static
+translateY, delay / duration / travel passed as CSS custom properties; 0 ms,
+240 ms, 10 px). The metrics table, gap chart and money waterfall follow at the
+slots in [[src/lib/bench/reveal.ts#RUN_STEP_AT_MS]] (400 / 480 / 560 ms after
+the hand-off, rising 10 px over 240 ms via `bench-reveal-rise`; the two
+cascade charts mount on their slot with a 600 ms reveal). The scene settles
+1,200 ms after the hand-off. The durable `EquityCurves` chart mounts static
 (`animationDuration={0}`) because the duel already drew the race; `GapCurves`
 and `GapSplit` freeze their reveal duration at mount so later steps never
 retrigger the chart library's reveal state machine.
 
-The scene never blocks: a click anywhere in the Results pane, `Escape`, the
-`Skip` button in the duel footer while racing or the Timeline row's `Skip` slot
-while the cascade plays cuts to the results flat at once (final frame, every
-stat, no reveal classes or chart reveals). With `prefers-reduced-motion` (live
-`useReducedMotion`) the duel is skipped entirely and the results land flat in
-one 150 ms fade; a mid-scene change does the same. `▶` (`Replay the duel`)
-replays the whole run scene, duel then results, and is disabled during the
-hand-off and under reduced motion. Reveal classes are dropped once settled
-(`flat`), so leaving the ledger hidden behind the Parameter grid tab and coming
-back never replays the cascade from `display: none`; the ledger stays mounted
-(hidden) behind that tab and the grid's box plots reveal only on their first
-visit. The timeline row keeps a fixed `Skip` slot so the slider never shifts
-while the hand-off's Skip button comes and goes; its label row wraps instead of
-squeezing the date.
+The scene never blocks: a click anywhere in the Results block, `Escape`, or the
+`Skip` button in the duel footer while racing cuts the hand-off flat at once
+(settled duel, every stat, no reveal classes or chart reveals). With
+`prefers-reduced-motion` (live `useReducedMotion`) the duel is skipped and the
+whole result lands flat in one 150 ms fade, with the duel shown at its finish
+frame and `Replay` disabled; a mid-scene change does the same. `Replay`
+remounts the duel through `duelKey` and reruns the race in place, then the
+ledger cascade follows again; it is disabled during the hand-off and under
+reduced motion. Reveal classes are dropped once settled (`flat`), so leaving
+the ledger hidden behind the Parameter grid tab and coming back never replays
+the cascade from `display: none`; the ledger stays mounted (hidden) behind that
+tab and the grid's box plots reveal only on their first visit.
 
 ### Trade points
 
@@ -268,8 +330,8 @@ The palette is global: the wallet and the benchmark share the same vivid ramps
 ([[docs/adr/0011-vivid-bench-palette.md]]).
 
 Amber is reserved for the baseline (the DCA or buy-and-hold series, its card and
-its controls). Caveats about trust — the short-window notice under the replay and
-the noisy-plan note in Money — use a neutral `Caveat` box with a warning icon, so
+its controls). Caveats about trust — the short-window notice under the settled duel and
+the noisy-plan note in Set up — use a neutral `Caveat` box with a warning icon, so
 a warning can never read as a data series. See
 [[src/components/bench/BenchPage.tsx#Caveat]].
 

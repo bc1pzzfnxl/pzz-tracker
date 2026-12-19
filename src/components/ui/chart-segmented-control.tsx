@@ -153,7 +153,7 @@ function ChartSegmentedControl({
             "typo-label-03-medium data-[state=on]:typo-label-03-semibold data-[state=on]:text-fg-loud",
             "focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50",
             rounded ? "text-fg-normal data-[state=off]:hover:text-fg-loud" : "text-fg-soft data-[state=off]:hover:text-fg-normal",
-            size === "icon" ? "w-14 px-5" : fit ? "shrink-0 px-4" : "min-w-0 flex-1 px-4",
+            size === "icon" ? "w-14 px-5" : fit ? "shrink-0 px-3 sm:px-4" : "min-w-0 flex-1 px-2 sm:px-4",
             fit && (rounded ? "rounded-full" : "rounded-xl"),
           )}
         >

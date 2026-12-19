@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Slider as PaneloSlider } from "@/components/ui/slider"
+import { InfoTip } from "@/components/ui/info-tip"
 import { cn } from "@/lib/utils"
 
 interface SliderProps {
@@ -15,6 +16,8 @@ interface SliderProps {
   disabled?: boolean
   /** The value is out of a valid combination: label, value and control go danger. */
   invalid?: boolean
+  /** Plain-language explanation shown by the info button beside the label. */
+  hint?: string
 }
 
 /**
@@ -23,7 +26,18 @@ interface SliderProps {
  * from there). Values are rounded to kill binary float noise (1.7000000000000002),
  * so strict-equality checks against axis values (1.7) cannot fail.
  */
-export function Slider({ label, display, min, max, step, value, onChange, disabled = false, invalid = false }: SliderProps) {
+export function Slider({
+  label,
+  display,
+  min,
+  max,
+  step,
+  value,
+  onChange,
+  disabled = false,
+  invalid = false,
+  hint,
+}: SliderProps) {
   const clampRound = React.useCallback(
     (v: number) => {
       const c = Math.min(max, Math.max(min, v))
@@ -37,13 +51,16 @@ export function Slider({ label, display, min, max, step, value, onChange, disabl
       {/* Wraps instead of squeezing: on a narrow Timeline row the date drops
           under its label rather than breaking into one word per line. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span
-          className={cn(
-            "typo-label-02-medium shrink-0 transition-colors duration-150 ease-out motion-reduce:transition-none",
-            invalid ? "text-danger-strong" : "text-fg-normal",
-          )}
-        >
-          {label}
+        <span className="flex min-w-0 items-center gap-1">
+          <span
+            className={cn(
+              "typo-label-02-medium min-w-0 transition-colors duration-150 ease-out motion-reduce:transition-none",
+              invalid ? "text-danger-strong" : "text-fg-normal",
+            )}
+          >
+            {label}
+          </span>
+          {hint ? <InfoTip label={label}>{hint}</InfoTip> : null}
         </span>
         <span
           className={cn(

@@ -21,6 +21,25 @@ describe("strategy profiles", () => {
       for (const row of desc.profile.how) expect(row.text.trim().length).toBeGreaterThan(10)
     }
   })
+
+  test("every parameter carries a plain-language hint", () => {
+    for (const desc of STRATEGIES) {
+      for (const spec of desc.specs) {
+        expect(spec.hint.trim().length).toBeGreaterThan(25)
+      }
+    }
+  })
+
+  test("RSI Base Buy and Dip Buy explain their different triggers", () => {
+    const specs = describeStrategy("RSI_DCA").specs
+    const baseBuy = specs.find((spec) => spec.name === "baseBuy")!
+    const dipBuy = specs.find((spec) => spec.name === "dipBuy")!
+    expect(baseBuy.hint).toContain("new money")
+    expect(baseBuy.hint).toContain("deposit days")
+    expect(dipBuy.hint).toContain("every day")
+    expect(dipBuy.hint).toContain("below Oversold")
+    expect(baseBuy.hint).not.toBe(dipBuy.hint)
+  })
 })
 
 describe("strategy build errors", () => {

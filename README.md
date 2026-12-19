@@ -24,23 +24,30 @@ The header switches to a second pane, **Benchmark**, which backtests four
 strategies (Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W
 SMA Valuation - a TS port of the `pzz-bench` Go engine with its param registry)
 against DCA/lump-sum on real daily market data (Binance klines, mempool
-fallback). The pane is a **Workbench**: profiles stay on the left as a list with
-their rule, trade count and alpha pill, and the right pane moves through the
-empty prompt, Money and Results with no stepper - choosing a profile opens Money,
-`Run the backtest` opens Results and plays a run scene: Strategy and DCA duel
-across the equity chart in dollars (live heads, leader badge, crossing rings, a
-tug-of-war bar, buy/sell dots), then the duel settles, holds on its verdict pill
-and hands the pane over to the verdict and the deep stats, which land block by
-block; a click, Escape or Skip cuts it short, reduced motion lands flat.
-Changing your
-mind returns to either pane without losing the run. Money asks one question - invest now, weekly, or both -
-and shows what the plan actually contributes; the baseline follows from the mode,
-and the chosen profile's real parameter controls sit below with its rule and how
-it trades. Both portfolios are simulated over the **same window** - from the
-strategy's warmup boundary - so a long-warmup strategy cannot be judged against a
-DCA that compounded for years while it waited. The window options come from the
-series actually loaded (2,920 daily candles, so 1Y/2Y/4Y are only offered where
-they fit). Drawdown is measured on the injection-adjusted NAV, not raw equity.
+fallback). The pane is a one-column **Workbench** using the full width: four
+strategy cards at the top (tag, name, trade count and signed alpha pill), then
+`Set up` - the rule and `How this profile works` tabs, the money plan/window,
+`Profile parameters`, `Reset money` and `Run the backtest` - then `Curves & data`
+with the live **Rule lab** (daily candles + real executions beside the profile's
+indicator lane: MACD line/signal/histogram and zero-line filter, RSI zones and
+thresholds, fast/slow MAs, 200W ratio; threshold handles stay in sync with the
+sliders and every editable control has an info-button explanation).
+`Dual MA Crossover` is selected on arrival. `Run the backtest` reveals the duel
+and Results below the Rule lab: Strategy and DCA race across the equity chart in
+dollars (live heads, leader badge, crossing rings, a tug-of-war bar, buy/sell
+dots); the duel then settles and stays as the results hero (verdict pill,
+final values, final date, `Replay`) while the `Curves & metrics` cards and
+`Parameter grid` reveal beneath it block by block. A click, Escape or Skip cuts
+the hand-off short, reduced motion lands flat with the settled duel shown
+static. `Adjust the money` scrolls back to Set up while keeping the
+results visible, and `Start over` resets the page. Both portfolios are simulated
+over the **same window** - from the strategy's warmup boundary - so a long-warmup
+strategy cannot be judged against a DCA that compounded for years while it
+waited. The window options come from the series actually loaded (2,920 daily
+candles, so 1Y/2Y/4Y are only offered where they fit). Drawdown is measured on
+the injection-adjusted NAV, not raw equity.
+
+
 
 "Curves & metrics" holds four cards: the equity curves (dollars or sats, with the
 other three strategies shaded behind them as a range and buy/sell points on the
@@ -241,7 +248,7 @@ src/lib/present.ts  chart-shaped data (hero bars, candles, PnL and flow series, 
 src/components/AppShell.tsx  the page shell: header, panes, URL sync (ADR 0003)
 src/components/wallet/  wallet pane, provider, sources panel, tx drawer, tiles
 src/components/wallet/charts/  the tile wrappers (hero, PnL, flows, candles, allocation) + shared chrome
-src/components/bench/   benchmark workbench: profile list, money pane, results, lab
+src/components/bench/   benchmark workbench: strategy switcher, setup, rule lab, results
 src/components/charts/  Bklit primitives, from the registry; the app's own rug/mark children live beside the tiles
 src/pages/api/v1/   Worker proxy routes
 public/             brand assets: the pzz badge mark (header, favicon, og)
