@@ -31,3 +31,11 @@ Derived values aggregate owned addresses, prorate manual cost basis and load fiv
 PnL and spot charts use the full history instead of fixed 365-day or 300-candle caps.
 
 [[src/lib/present.ts#pnlSeries]] covers the span from the earliest activity UTC day through the last close when no day limit is passed, and PnL labels add the year past 365 days. `spotMarkers` defaults to every confirmed transaction in the visible candle window (the rug dedups per day); Coinbase OHLC candles page back up to 5,000 daily bars for `ALL`, while the fallback uses body-only candles from the full mempool price history without invented wicks. The Coinbase history fallback also pages to its listing era; mempool history remains full from 2010.
+
+## Sources panel
+
+The Sources modal lists every tracked Source with its full descriptor, a copy action, a manual cost basis and its tracking controls.
+
+[[src/components/wallet/SourcePanel.tsx#SourcePanel]] keeps the add form always visible as a section under the modal header, separated from the list by a hairline; adding validates on submit, so an empty submit is an announced error rather than a disabled button. Each row carries the compact label, a kind chip and `Copy`; [[src/components/wallet/SourcePanel.tsx#SourceDescriptor]] shows the descriptor on one truncated line and reveals `Show` only when that line actually clips (measured with a `ResizeObserver`), expanding to the full value broken at four-character chunks by [[src/components/wallet/SourcePanel.tsx#Descriptor]]. [[src/components/wallet/SourcePanel.tsx#CopySourceButton]] copies the exact descriptor with `Copied` / `Failed` feedback. Removal is a two-step confirm (one armed row at a time) that disarms after four seconds or on `Escape`.
+
+[[src/components/wallet/SourcePanel.tsx#InvestedField]] shows the manual cost basis centered and grouped with a space every three digits through [[src/components/wallet/SourcePanel.tsx#groupThousands]]; editing regroups live, and [[src/components/wallet/SourcePanel.tsx#ungroupThousands]] strips the spaces before the value is saved.

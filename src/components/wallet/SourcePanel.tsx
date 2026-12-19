@@ -86,11 +86,11 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
         </span>
       }
     >
-      <form onSubmit={submit} className="mb-4">
+      <form onSubmit={submit} className="-mx-5 -mt-5 border-b border-border-soft px-5 pb-4 pt-4">
         <label htmlFor="descriptor" className="typo-label-02-medium mb-2 block text-fg-normal">
           Address, extended pubkey (xpub / ypub / zpub) or single-sig descriptor
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             ref={inputRef}
             id="descriptor"
@@ -109,7 +109,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
           <button
             type="submit"
             disabled={busy}
-            className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-accent px-4 text-accent-on outline-none transition-[transform,background-color,opacity] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus"
+            className="typo-label-02-medium h-10 shrink-0 select-none rounded-xl bg-accent px-4 text-accent-on outline-none transition-[transform,background-color,opacity] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-focus w-full sm:w-auto"
           >
             {busy ? "Adding source…" : "Add source"}
           </button>
@@ -127,13 +127,13 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
             {error}
           </p>
         )}
-        <p id="descriptor-help" className="typo-description-01-medium mt-2 text-fg-soft">
+        <p id="descriptor-help" className="typo-description-01-medium mt-2 text-fg-soft [text-wrap:pretty]">
           Watch-only: an xpub reveals every address and balance of that account, so never paste a seed or a private key.
           Single-sig descriptors (wpkh, sh(wpkh), pkh, tr) work; multisig descriptors are not supported yet.
         </p>
       </form>
 
-      <ul className="flex flex-col gap-2">
+      <ul className="mt-4 flex flex-col gap-2">
         {vault.sources.length === 0 && (
           <li className="typo-label-02-regular rounded-xl bg-surface-soft p-4 text-fg-soft">
             No sources yet. Paste an address or an extended pubkey above to start tracking.
@@ -350,6 +350,18 @@ function CopySourceButton({ text, kind }: { text: string; kind: VaultSource["kin
   )
 }
 
+/** Groups the integer part with a space every three digits; "1250000.5" → "1 250 000.5". */
+function groupThousands(text: string): string {
+  const [integer, ...rest] = text.split(".")
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, " ")
+  return rest.length ? `${grouped}.${rest.join(".")}` : grouped
+}
+
+/** Removes the thousands spaces so the value can be parsed. */
+function ungroupThousands(text: string): string {
+  return text.replace(/\s+/g, "")
+}
+
 /** One source's manual cost basis, shown in the display currency and saved in it. */
 function InvestedField({
   source,
@@ -368,14 +380,14 @@ function InvestedField({
   const rate = stored && spot && stored.currency !== currency ? spot[currency] / spot[stored.currency] : 1
   const shown = stored ? stored.fiat * rate : null
   const suffix = stored && (!spot || stored.currency === currency) ? stored.currency : currency
-  const [value, setValue] = React.useState(shown != null ? String(Math.round(shown * 100) / 100) : "")
+  const [value, setValue] = React.useState(shown != null ? groupThousands(String(Math.round(shown * 100) / 100)) : "")
 
   React.useEffect(() => {
-    setValue(shown != null ? String(Math.round(shown * 100) / 100) : "")
+    setValue(shown != null ? groupThousands(String(Math.round(shown * 100) / 100)) : "")
   }, [shown])
 
   const commit = () => {
-    const parsed = Number(value.replace(",", "."))
+    const parsed = Number(ungroupThousands(value).replace(",", "."))
     if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) {
       if (stored) onSave(null)
       if (!value.trim()) setValue("")
@@ -385,10 +397,11 @@ function InvestedField({
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <label htmlFor={`invested-${source.id}`} className="typo-label-01-regular text-fg-soft">
         Invested
       </label>
+      {/* Grouped with spaces and centered: the amount reads as money, not as an ID. */}
       <input
         id={`invested-${source.id}`}
         type="text"
@@ -396,18 +409,18 @@ function InvestedField({
         value={value}
         placeholder="Auto"
         autoComplete="off"
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => setValue(groupThousands(event.target.value.replace(/,/g, ".")))}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur()
           if (event.key === "Escape") {
             // Revert the draft and keep the modal open (Escape would otherwise close it).
             event.stopPropagation()
-            setValue(shown != null ? String(Math.round(shown * 100) / 100) : "")
+            setValue(shown != null ? groupThousands(String(Math.round(shown * 100) / 100)) : "")
             event.currentTarget.blur()
           }
         }}
-        className="typo-label-01-medium h-7 w-24 rounded-lg border border-border-soft bg-surface-soft px-2 text-right tabular-nums text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+        className="typo-label-01-medium h-7 w-28 rounded-lg border border-border-soft bg-surface-soft px-2 text-center tabular-nums text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
       />
       <span className="typo-label-01-regular text-fg-soft">{suffix}</span>
       {stored && (
@@ -417,7 +430,7 @@ function InvestedField({
             setValue("")
             onSave(null)
           }}
-          className="typo-label-01-regular select-none rounded-full px-2 py-0.5 text-fg-soft outline-none transition-[transform,color] duration-150 ease-out hover:text-danger-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-label-01-regular select-none rounded-full px-2 py-0.5 whitespace-nowrap text-fg-soft outline-none transition-[transform,color] duration-150 ease-out hover:text-danger-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
         >
           Clear invested
         </button>
