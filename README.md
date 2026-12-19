@@ -1,9 +1,111 @@
-# pzz-tracker - a watch-only BTC portfolio tracker
+<div align="center">
 
-One page, a light tile grid, no login: paste a Bitcoin address, an extended
-pubkey or a single-sig descriptor and see balance, value history, allocation,
-unrealized PnL, activity, coins, net flow and network fees. Watch-only — it never
-asks for a key.
+# pzz-tracker
+
+**A watch-only BTC portfolio tracker on Astro and Cloudflare Workers.**
+Paste an address, extended pubkey or single-sig descriptor and see balance,
+value history, unrealized PnL, activity, coins, net flows, network fees and a
+live strategy backtest workbench — without ever sharing a key.
+
+[![License](https://shieldcn.dev/github/bc1pzzfnxl/pzz-tracker/license.svg)](./LICENSE)
+[![CI](https://shieldcn.dev/github/bc1pzzfnxl/pzz-tracker/ci.svg)](https://github.com/bc1pzzfnxl/pzz-tracker/actions)
+[![Stars](https://shieldcn.dev/github/bc1pzzfnxl/pzz-tracker/stars.svg)](https://github.com/bc1pzzfnxl/pzz-tracker/stargazers)
+[![PRs welcome](https://shieldcn.dev/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+
+[![Astro](https://shieldcn.dev/badge/Astro-7-BC52EE.svg?logo=astro&logoColor=white)](https://astro.build)
+[![React](https://shieldcn.dev/badge/React-19-087EA4.svg?logo=react&logoColor=white)](https://react.dev)
+[![Cloudflare Workers](https://shieldcn.dev/badge/Cloudflare_Workers-deployed-F38020.svg?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
+[![TypeScript](https://shieldcn.dev/badge/TypeScript-strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Bun](https://shieldcn.dev/badge/Bun-1.4-000000.svg?logo=bun&logoColor=white)](https://bun.sh)
+[![Tailwind CSS](https://shieldcn.dev/badge/Tailwind_CSS-v4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Bklit UI](https://shieldcn.dev/badge/Bklit_UI-charts-18181B.svg)](https://bklit.com)
+[![skullet](https://shieldcn.dev/badge/skullet-skeletons-18181B.svg)](https://skullet.dev)
+
+[Live app](https://pzz-tracker.bc1pzzfnxl.com) ·
+[Quick start](#quick-start) ·
+[Architecture](#architecture) ·
+[Features](#features) ·
+[Data flow](#data-flow) ·
+[Contributing](./CONTRIBUTING.md)
+
+</div>
+
+---
+
+## Why pzz-tracker
+
+- **Watch-only by construction.** It parses addresses, extended pubkeys
+  (`xpub`/`ypub`/`zpub`) and single-sig descriptors, refuses key material by
+  name, has no login, and keeps sources and currency in `localStorage`.
+- **One URL, two panes.** The wallet grid and the Benchmark workbench live in
+  one shell: switching swaps panes in place — no reload, no refetch, no URL
+  change, state preserved and scroll reset.
+- **A real backtest, not a demo.** Four strategies ported from the `pzz-bench`
+  Go engine run on daily market data over the same warmup-adjusted window, with
+  a live Rule lab, a dollar equity duel, equity curves, a parameter grid and
+  in-sample caveats.
+- **Tokens all the way down.** Light and dark share one semantic palette with
+  three accents; Bklit charts follow the same tokens, and the only colour sweep
+  plays on the theme flip.
+- **Resilient, cached data.** Every upstream call goes through Worker routes
+  with the Cache API and keyless fallbacks; one throttled provider degrades a
+  tile with an explanation instead of blanking the page.
+- **Measured loading, quiet motion.** A static boot skeleton hands over to
+  skullet samples measured from the real tiles; motion stays on transforms and
+  opacity, with reduced-motion fades and imperative painting on the duel.
+- **Checked like production.** `bun test`, strict `astro check`, `lat check`,
+  the build and a dry-run deploy run in CI, while `bench/fluid-bench` measures
+  the Benchmark slider's Event Timing.
+
+## Architecture
+
+Two panes share one client-only React island behind a Worker that owns every
+upstream call:
+
+```
+Browser · React 19 island
+┌──────────────────────────────────────────────────────┐
+│ AppShell · one URL / two panes                       │
+│ Wallet grid                  Benchmark workbench     │
+└──────────────────────────┬───────────────────────────┘
+                           │ /api/v1/* · read-through caches.default
+                           ▼
+┌──────────────────────────────────────────────────────┐
+│ Cloudflare Worker · Astro SSR + API routes           │
+│ validation · caching · provider fallbacks            │
+└───────────────┬──────────────────────┬───────────────┘
+                ▼                      ▼
+      On-chain feeds              Market feeds
+   blockchain.info · Esplora    mempool.space · Coinbase
+   mempool.space                blockchain.info ticker
+```
+
+| Area | Role |
+|---|---|
+| `src/pages/api/v1/` | Worker proxy routes for on-chain, market and Benchmark candle data |
+| `src/lib/btc/` | Watch-only engines: descriptor, HD gap scan, portfolio, PnL, activity, tx, consolidation |
+| `src/lib/bench/` | Backtest engine (Go port), indicators, strategy registry, candle cache, run policy, money split |
+| `src/components/` | `AppShell`, wallet pane and tiles, Benchmark workbench, Bklit chart primitives, shared UI |
+| `lat.md/` + `docs/adr/` | Structured behaviour reference and architecture decisions |
+
+See [ADR 0003](docs/adr/0003-single-shell-two-routes.md) for the one-shell
+model, [ADR 0004](docs/adr/0004-bklit-ui-for-plots.md) for charts and
+[`lat.md/`](./lat.md/) for tile, benchmark, loading and theme behaviour.
+
+## Features
+
+| Area | What you get |
+|---|---|
+| **Wallet** | Paste an address, extended pubkey or single-sig descriptor; bounded gap scan (100 addresses per chain, gap 20); a Sources panel with per-source `Invested` cost basis (prorated by sats; empty sources use the first-seen price estimate); local vault for sources and currency; no keys, seeds or signing. |
+| **The grid** | Eight tiles answering value, activity, unrealized PnL, coins, spot, allocation, net flow and network fees; responsive 12-column grid with breakpoints below. |
+| **Charts** | Bklit UI primitives (d3 + Motion) under the app's own chrome: range-switchable value bars, PnL lines, a year-long flows area, real Coinbase OHLC with volume and the wallet's four largest transactions ticked under the timeline, and an allocation bar with ledger. |
+| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on daily Binance candles with mempool fallback; profile cards with alpha pills, the rule guide, money plan/window, parameter controls and a live two-lane Rule lab. In-sample, never a prediction. |
+| **Rule lab** | Daily candles with real execution dots beside the profile's indicator lane: MACD line/signal/histogram and zero filter, RSI zones and thresholds, fast/slow MAs, 200W ratio; editable threshold handles stay in sync with the sliders. |
+| **Duel & results** | `Run the backtest` races Strategy against DCA/buy-and-hold in dollars — live heads, leader pill, crossing rings, trade dots, tug-of-war bar — then settles on the verdict, final values, date and `Replay` while the ledger reveals in steps. A click, Escape or Skip cuts the scene; reduced motion lands static. |
+| **Curves & grid** | Curves & metrics holds equity curves with the other three strategies shaded as a range, gap to baseline, equity waterfall and metrics table; Parameter grid holds 36 neighbouring backtests with the best cell highlighted and box plots per row. |
+| **Coins & Activity** | UTXO list with size histogram and a consolidation simulator (fee tier or custom sat/vB, output count, vsize, fee, net kept, dust and ownership warnings; copy-only plan, nothing built or broadcast); Activity list and a transaction drawer with fee, vsize, confirmations, inputs/outputs and a mempool.space link. |
+| **Theme & motion** | Light/dark via semantic tokens, three accents (blue, green, amber) plus a red status ramp, and a glimm sweep only on the theme flip. Motion uses transforms, opacity, WAAPI or direct DOM painting; reduced motion keeps fades and drops movement. |
+| **Loading & resilience** | Static boot skeleton in the final theme, then skullet measured skeletons over real sample geometry; failed feeds keep per-tile Retry states; all upstream traffic is Worker-proxied and cached with fallbacks. |
 
 ## The grid
 
@@ -20,74 +122,9 @@ Eight tiles, each answering one question:
 | Flows | `FlowsArea` (`AreaChart`) | Am I accumulating sats, or spending them, over the last year? |
 | Network | custom strip | What does a transaction cost right now? |
 
-The header switches to a second pane, **Benchmark**, which backtests four
-strategies (Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W
-SMA Valuation - a TS port of the `pzz-bench` Go engine with its param registry)
-against DCA/lump-sum on real daily market data (Binance klines, mempool
-fallback). The pane is a one-column **Workbench** using the full width: four
-strategy cards at the top (tag, name, trade count and signed alpha pill), then
-`Set up` - the rule and `How this profile works` tabs, the money plan/window,
-`Profile parameters`, `Reset money` and `Run the backtest` - then `Curves & data`
-with the live **Rule lab** (daily candles + real executions beside the profile's
-indicator lane: MACD line/signal/histogram and zero-line filter, RSI zones and
-thresholds, fast/slow MAs, 200W ratio; threshold handles stay in sync with the
-sliders and every editable control has an info-button explanation).
-`Dual MA Crossover` is selected on arrival. `Run the backtest` reveals the duel
-and Results below the Rule lab: Strategy and DCA race across the equity chart in
-dollars (live heads, leader badge, crossing rings, a tug-of-war bar, buy/sell
-dots); the duel then settles and stays as the results hero (verdict pill,
-final values, final date, `Replay`) while the `Curves & metrics` cards and
-`Parameter grid` reveal beneath it block by block. A click, Escape or Skip cuts
-the hand-off short, reduced motion lands flat with the settled duel shown
-static. `Adjust the money` scrolls back to Set up while keeping the
-results visible, and `Start over` resets the page. Both portfolios are simulated
-over the **same window** - from the strategy's warmup boundary - so a long-warmup
-strategy cannot be judged against a DCA that compounded for years while it
-waited. The window options come from the series actually loaded (2,920 daily
-candles, so 1Y/2Y/4Y are only offered where they fit). Drawdown is measured on
-the injection-adjusted NAV, not raw equity.
-
-
-
-"Curves & metrics" holds four cards: the equity curves (dollars or sats, with the
-other three strategies shaded behind them as a range and buy/sell points on the
-strategy curve), the gap to DCA over time
-— the margin two curves a few percent apart hide — a split of the final equity
-into paid-in capital, market result and fees, and the metrics table, all stacked
-in one full-width column so every plot and its stats share the same edges.
-"Parameter grid" holds 36 neighbouring backtests around the current setting with
-labelled axes and the best cell highlighted, plus a box plot per row showing
-whether a setting is robust or a coin toss. In-sample, never a prediction.
-
-The two panes live in one shell (ADR 0003) at **one URL**: switching swaps them
-in place — no reload, no refetch, no URL change, state preserved, scroll reset.
-There is no `/bench/` route any more; the benchmark is a pane, not a page.
-
-Row 4 is a full-width band: the flows curve is a year-long area, and a band gives
-it room the 5-column side of a pair could not.
-
-The hero absorbed the balance chart in v1.1: its Week/Month/Year/All ranges already
-answer "value over time", so a separate equity-curve tile only repeated it. The
-change stat follows the selected tab (Last 7 d … Since start), falling back to
-Last 24 h when a range has fewer than two bars. Its
-per-source list moved to the Sources panel, where you also manage the entries;
-the Allocation tile answers composition.
-
-Coins carries a size histogram (fixed sats bands) and a consolidation simulator:
-pick a fee tier or a custom sat/vB and an output count, and it prices sweeping
-every confirmed coin — vsize from per-script input weights, fee, net kept and
-cost as a share of value — with dust and common-ownership warnings. Watch-only
-means simulation only: nothing is built or broadcast, the plan is copied out.
-
-Every Activity and Coins row opens a transaction drawer (v1.2): fee and sat/vB,
-virtual size, confirmations, block time, net sats to your wallets, and each input
-and output with your side marked — plus a link out to mempool.space so any number
-on the page can be checked on-chain.
-
-Cost basis is per source, set in the Sources panel: an "Invested" amount (in the
-current display currency) replaces the estimate for that source's coins, prorated
-across them by sats. Sources left empty keep the first-seen price estimate, and
-the PnL header says which mode is in play.
+The Wallet and Benchmark panes share one shell at one URL: switching swaps them
+in place, keeps state and resets scroll. There is no `/bench/` route — the
+benchmark is a pane, not a page.
 
 ### Breakpoints
 
@@ -102,121 +139,6 @@ their chart tile and the list or strip beside them stretches to match.
 | 4 | Flows (full band) | Flows (full) | stacked |
 | 5 | Network (full strip) | Network (full) | 2-col cells |
 
-## Stack
-
-- **Astro 7** with `@astrojs/cloudflare` (SSR on Workers) and **React 19** islands
-- **Tailwind v4** + [Bklit UI](https://bklit.com/docs/components) charts (d3 +
-  Motion, installed through the shadcn registry, see below)
-- **skullet** for measured loading skeletons, drawn in the semantic palette
-- **Allo** variable typeface ([`allo-font`](https://allo.joshpuckett.me), OFL-1.1)
-  for all text, with system rounded fallbacks
-- **Cloudflare CLI (`cf`) 1.1** for build and deploy; local dev runs in workerd
-  through the adapter's Vite plugin, and a deploy attaches the custom domain
-- **bun** for install, tests and local dev; `cf` and `astro check` run on Node
-
-## Theme
-
-Light and dark, one class on `<html>`, no flash: an inline script in the head
-reads `localStorage` (else `prefers-color-scheme`) before first paint, and the
-sun/moon toggle in the header writes it back. Two tiers: **primitives** name a
-value (`--blue-600`, `--neutral-975`) and are never used in a component;
-**semantics** name a job (`--surface-page`, `--accent`, `--positive-tint`,
-`--border-control`, `--focus`) and are the only thing components read, so the
-dark table re-points roles and a component never learns which appearance is on.
-
-Three accents: **blue** (brand, interactive), **green** (positive), **amber**
-(secondary data), plus a red status ramp. Each accent ships five roles — `-tint`
-for cells, `-soft` for a wash, the bare name for a fill, `-strong` for text,
-`-on` for the ink on the fill — and the fill lightens in dark while its ink
-inverts. Neutral is cool (`252°`), page `#eff0f2` on card `#fbfcfd`, dark page
-`#0b0d0f` on card `#131518`.
-
-A new colour has to be a token (a primitive behind a role): a literal `bg-white`
-or a hue-named class in a component is a bug. The one exception is the pzz logo
-— a brand asset keeps its own colours: the header, the favicon and the og image
-carry the badge mark, double-Z without a name (`public/logo.svg`, cobalt tile
-`#3157D5`), one file for both appearances. See
-[ADR 0005](docs/adr/0005-light-and-dark-theme.md) and
-[ADR 0006](docs/adr/0006-three-accents.md).
-
-The flip plays a colour sweep: `glimm` bands the viewport and the theme changes
-behind it — a warm **sunset** (violet, rose, horizon) when dark comes on, a
-**sunrise** (rose, gold) when light comes back, from the `--sweep-dusk-*` /
-`--sweep-dawn-*` tokens. The class change runs with transitions suppressed, so
-the page lands on the new colours in one frame instead of smearing; reduced
-motion gets the instant flip. It is the only sweep in the app - navigation and
-the pane switch do not get one ([ADR 0007](docs/adr/0007-theme-sweep.md)).
-
-## Loading
-
-The page is a `client:only="react"` island, so the HTML ships a static
-`#boot-skeleton` of the header and tile grid; `AppShell` removes it on mount and
-skullet's measured skeletons take over. Each tile wraps its real content in
-`Loading` ([[src/components/ui/loading.tsx]]): while data is absent, skullet
-draws a shimmer in the shape of a fixed-data sample of that tile, then reveals
-the content in the same box. Colours come from `--skullet-base` /
-`--skullet-highlight` in `src/styles/global.css` (both appearances), shapes are
-not persisted across visits, failed feeds keep their Retry states, and reduced
-motion holds the bars still. See [ADR 0012](docs/adr/0012-skeleton-loading.md)
-and `lat.md/loading.md`.
-
-## Local development
-
-```bash
-bun install
-bun run dev          # astro dev, http://localhost:8787
-bun test             # pure engines: portfolio, PnL, gap scan, activity, vault, presentation
-bun run build        # npx cf build -> .cloudflare/output/v1
-npx astro check      # types (astro2tsx needs Node, not Bun)
-```
-
-Production URL is `https://pzz-tracker.bc1pzzfnxl.com` (`site` in
-`astro.config.mjs`). `cloudflare.config.ts` declares the Worker and the
-`pzz-tracker.bc1pzzfnxl.com` custom domain, so a deploy creates the DNS record
-and certificate. `cf` runs on Node 22.18+, never on Bun:
-
-```bash
-npx cf auth login       # once; separate credentials from wrangler
-npx cf deploy           # builds and deploys
-# or build once, deploy the same artifact:
-npx cf build
-npx cf deploy --prebuilt
-```
-
-Pushes to `main` run the deploy job in `.github/workflows/ci.yml`; it needs
-`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
-
-`robots.txt` allows AI search crawlers (`GPTBot`, `ClaudeBot`, `PerplexityBot`,
-`Google-Extended`) and blocks uncredited scraping (`CCBot`); `/llms.txt`
-summarizes the app for answer engines.
-
-Port 8787 is pinned for both `dev` and `preview` in `astro.config.mjs`.
-
-Astro 7 runs `astro dev` as a background daemon: `bunx astro dev status`,
-`bunx astro dev logs`, `bunx astro dev stop` manage it.
-
-### Adding Bklit components
-
-`@bklit` is declared in `components.json` as
-`https://ui.bklit.com/r/{name}.json`, so the registry needs no token:
-
-```bash
-bunx shadcn@latest add -y -o @bklit/<slug>
-```
-
-Installed files land in `src/components/charts/`. The registry merges its
-`--chart-*` tokens into `src/styles/global.css`; this app remaps them onto its
-own palette right after the block the CLI writes, so a reinstall only touches
-the tokens that follow. Charts draw with `--chart-1..5` and the tiles keep their
-own chrome (heading, total, range control, legend), which the library does not
-provide.
-
-An install always leaves two things to undo, so check `git diff` afterwards: the
-CLI re-appends its own `.dark` block (the app has a real one now, so keep the
-values here and re-map anything it adds), and it can re-add a dependency nothing
-imports any more (`@number-flow/react` came back twice). Primitives the app has
-rejected stay out: see ADR 0004 for the markers and callout decisions.
-
 ## Data flow
 
 | Feed | Source | Cache |
@@ -229,42 +151,110 @@ rejected stay out: see ADR 0004 for the markers and callout decisions.
 | Transaction detail + tip | Blockstream Esplora `/tx/:id`, `/blocks/tip/height` → mempool.space | 30 s |
 | Fees + mempool depth | mempool.space → Esplora `/fee-estimates` | 30 s |
 
-Every route falls back to a second keyless provider and returns JSON errors, so a
-throttled explorer degrades one tile instead of the page (ADR 0002).
+Every route in `src/pages/api/v1/*` has a second keyless provider and returns
+JSON errors, so a throttled explorer degrades one tile instead of the page
+([ADR 0002](docs/adr/0002-explorer-and-price-fallbacks.md)). Read-through
+`caches.default` keeps upstream traffic down. Watched addresses and txids are
+sent to those upstreams through the Worker proxy — never a private key, which
+the app never asks for.
 
-All upstream traffic goes through Worker routes in `src/pages/api/v1/*` with
-read-through `caches.default`, so the browser never calls an explorer directly.
-Watched addresses and txids are sent to those upstreams through the proxy (that
-is how balances and history load) — never any private key, which the app never
-asks for.
+## Quick start
 
-## Where things live
+Requirements: [Bun](https://bun.sh) for install, dev and tests;
+[Node.js](https://nodejs.org) 22.18+ for `cf` and `astro check` (neither runs
+under Bun); a Cloudflare account only when deploying.
 
-```
-src/lib/btc/        engines: descriptor, hd, gap-scan, portfolio, pnl, activity, tx
-src/lib/bench/      backtest engine (Go port), indicators, strategy registry, candle cache, money split
-src/lib/vault.ts    localStorage Vault (sources + currency)
-src/lib/present.ts  chart-shaped data (hero bars, candles, PnL and flow series, transaction marks)
-src/components/AppShell.tsx  the page shell: header, panes, URL sync (ADR 0003)
-src/components/wallet/  wallet pane, provider, sources panel, tx drawer, tiles
-src/components/wallet/charts/  the tile wrappers (hero, PnL, flows, candles, allocation) + shared chrome
-src/components/bench/   benchmark workbench: strategy switcher, setup, rule lab, results
-src/components/charts/  Bklit primitives, from the registry; the app's own rug/mark children live beside the tiles
-src/pages/api/v1/   Worker proxy routes
-public/             brand assets: the pzz badge mark (header, favicon, og)
-research/           the tracker veille that grounded the tile set
-lat.md/             the structured knowledge graph behind those docs
+```bash
+bun install
+bun run dev          # Astro dev on http://localhost:8787
 ```
 
-## Limits (v1)
+Port 8787 is pinned for both `dev` and `preview` in `astro.config.mjs`. Astro 7
+runs `astro dev` as a background daemon: `bunx astro dev status`,
+`bunx astro dev logs` and `bunx astro dev stop` manage it. Copy `.env.example`
+to `.env.local` only if you need one of its secrets — the app itself needs no
+key.
+
+Production lives at `https://pzz-tracker.bc1pzzfnxl.com` (`site` in
+`astro.config.mjs`). `cloudflare.config.ts` declares the `pzz-tracker` Worker
+and that custom domain.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `bun run dev` | Astro dev server on `:8787` |
+| `bun run build` | `npx cf build` → `.cloudflare/output/v1` |
+| `bun run preview` | Astro preview on `:8787` |
+| `bun test` | Engine tests: portfolio, PnL, gap scan, activity, bench, vault, presentation |
+| `bun run check` | `astro check` for types and diagnostics |
+| `bun run lat:check` | Validate the `lat.md/` knowledge graph |
+| `bun run deploy` | Build and deploy the Worker with `cf` |
+| `bun run deploy:dry` | Checks and build without uploading |
+| `bun run deploy:prebuilt` | Deploy the existing build artifact |
+| `bun run dev:portless` | Start the dev server through portless |
+
+`sh bench/fluid-bench/run.sh` builds, runs tests and checks, measures keyboard
+steps on the Benchmark slider, and compares snapshots with
+`bench/fluid-bench/baseline.json`.
+
+### Adding Bklit components
+
+`@bklit` is declared in `components.json` as
+`https://ui.bklit.com/r/{name}.json`, so the registry needs no token:
+
+```bash
+bunx shadcn@latest add -y -o @bklit/<slug>
+```
+
+Installed files land in `src/components/charts/`. The registry merges its
+`--chart-*` tokens into `src/styles/global.css`; remap them onto the app palette
+right after the block the CLI writes, so a reinstall only touches what follows.
+Check `git diff` afterwards: the CLI can re-append its own `.dark` block and
+re-add an unused dependency such as `@number-flow/react`. Rejected primitives
+stay out (see [ADR 0004](docs/adr/0004-bklit-ui-for-plots.md)).
+
+## Deployment
+
+`cf` runs on Node 22.18+, never on Bun:
+
+```bash
+npx cf auth login       # once
+bun run deploy          # build, upload assets + Worker, attach custom domain
+bun run deploy:dry      # same checks and build, no upload
+```
+
+`bun run deploy:prebuilt` deploys the artifact from `bun run build` without
+rebuilding it. Pushes to `main` run the `deploy` job in
+`.github/workflows/ci.yml` after `check` passes; it needs
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. See
+[ADR 0009](docs/adr/0009-cloudflare-cli.md).
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, checks, conventions and data policy |
+| [`lat.md/`](./lat.md/) | Knowledge graph: wallet, bench, charts, loading and theme behaviour |
+| [`docs/adr/`](./docs/adr/) | Architecture decision records 0001–0012 |
+| [`GLOSSARY.md`](./GLOSSARY.md) | Shared domain vocabulary |
+| [`public/llms.txt`](./public/llms.txt) | App summary for answer engines |
+| [`research/`](./research/) | Product veille behind the tile set |
+| [`bench/fluid-bench/`](./bench/fluid-bench/) | Slider timing proof and snapshot baseline |
+
+`public/robots.txt` allows AI search crawlers (`GPTBot`, `ClaudeBot`,
+`PerplexityBot`, `Google-Extended`) and blocks uncredited scraping (`CCBot`);
+[`public/llms.txt`](./public/llms.txt) summarizes the app for answer engines.
+
+## Limits
 
 - Mainnet only; no testnet keys.
 - xpub gap scan is bounded (100 addresses per chain, gap 20) and cached in
   `localStorage` (`pzz-hd-cache-v1`).
 - The activity and UTXO feeds read the 12 most recent addresses so a large xpub
   cannot hammer mempool.space (the Activity and Coins subtitles show `used/total`
-  when truncated), and the activity feed pages each address's history
-  up to 4 × 25 confirmed transactions until it covers ~400 days — enough for the
+  when truncated), and the activity feed pages each address's history up to
+  4 × 25 confirmed transactions until it covers ~400 days — enough for the
   year-long Flows. A very busy address may still show a flat tail where that cap
   stops.
 - Spot candles are real Coinbase OHLC; the 1Y period is capped at 300 daily
@@ -276,6 +266,8 @@ lat.md/             the structured knowledge graph behind those docs
 - Manual "Invested" amounts are stored in the currency they were entered in and
   converted to the display currency at today's spot ratio (an FX approximation,
   not the historical rate).
+- Benchmark results are in-sample; the 36-cell grid explores neighbouring
+  settings and is never a prediction.
 - If the transaction feed fails, Activity says so and offers Retry; Flows labels
   the failure instead of showing a $0 that looks like real data. The same
   failed-with-Retry pattern covers Coins, Allocation, Spot and the Network strip.
@@ -283,10 +275,12 @@ lat.md/             the structured knowledge graph behind those docs
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): `bun install`, `bun test`,
-`npx astro check`, `npx cf build` and `bunx lat check` must pass. One focused
-commit per change, docs updated in the same change.
+Changes go through a branch and a pull request; `bun test`, `bun run check`,
+`bun run build` and `bun run lat:check` must pass. Read
+[`CONTRIBUTING.md`](./CONTRIBUTING.md) for setup, commit conventions and the
+review checklist. The data policy is strict: this repository holds code only —
+never private keys, seeds, secrets, generated credentials or dumps.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 bc1pzzfnxl.
+[MIT](./LICENSE). Copyright (c) 2026 bc1pzzfnxl.
