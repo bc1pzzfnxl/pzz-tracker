@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Copy } from "lucide-react"
+import { Check, ChevronDown, Copy, Pause, Play, Trash2 } from "lucide-react"
 import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import { formatSats } from "@/lib/chart-format"
 import { formatCount, plural } from "@/lib/locale"
@@ -9,9 +9,6 @@ import type { Spot, SpotCurrency } from "@/lib/mempool"
 import type { Invested, VaultSource } from "@/lib/vault"
 import { Modal } from "./Modal"
 import { useWallet } from "./WalletProvider"
-
-const PILL =
-  "typo-label-01-medium h-8 shrink-0 select-none rounded-full px-3 outline-none transition-[transform,opacity,color] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
 
 /** Modal panel listing tracked Sources and the add form. No login, no sync. */
 export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -155,84 +152,75 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
               : spot
                 ? `${formatSats(sats)} · ${formatFiat(satsToFiat(sats, spot[currency]), currency)}`
                 : formatSats(sats)
+          const meta =
+            source.kind === "extkey"
+              ? `${formatCount(addresses)} active ${plural(addresses, "address")}${source.standard ? ` · ${source.standard}` : ""}`
+              : (source.standard ?? "address")
           return (
-            <li key={source.id} className="flex flex-col gap-3 rounded-2xl border border-border-soft p-3 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1">
-                {/* The balance can be as wide as the whole column at 390, so the
-                    row wraps: the label shrinks and ellipsizes, the balance drops
-                    to its own line, still right-aligned. */}
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <li key={source.id} className="rounded-2xl border border-border-soft p-4">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <p className="typo-label-02-semibold min-w-0 truncate text-fg-loud">{source.label}</p>
-                  <p className="typo-label-01-medium ml-auto min-w-0 tabular-nums text-fg-soft">{balanceText}</p>
+                  <span className="typo-label-01-medium inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-soft px-2 text-fg-normal">
+                    {meta}
+                  </span>
                 </div>
-                <div className="mt-2 flex items-start gap-2 rounded-xl bg-surface-soft p-2.5">
-                  <p className="min-w-0 flex-1 break-all font-mono typo-label-01-regular leading-relaxed text-fg-normal">
-                    {source.descriptor}
-                  </p>
+                <div className="ml-auto flex items-center gap-1">
                   <CopySourceButton text={source.descriptor} kind={source.kind} />
                 </div>
-                <p className="typo-label-01-regular mt-1 text-fg-soft">
-                  {source.kind === "extkey"
-                    ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
-                    : (source.standard ?? "address")}
-                </p>
-                <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => setInvested(source.id, invested)} />
               </div>
-              <div className="flex shrink-0 items-center justify-end gap-1">
-                <button
-                  type="button"
-                  onClick={() => flipSource(source.id)}
-                  className={
-                    source.enabled
-                      ? `${PILL} bg-positive-soft text-positive-strong hover:opacity-80`
-                      : `${PILL} bg-surface-soft text-fg-soft hover:text-fg-normal`
-                  }
-                  aria-pressed={source.enabled}
-                  aria-label={`Include ${source.label} in balances and activity`}
-                >
-                  {source.enabled ? "Tracked" : "Paused"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => remove(source.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && confirming) {
-                      // Disarm without closing the modal.
-                      event.preventDefault()
-                      event.stopPropagation()
-                      setConfirmId(null)
+
+              <p className="typo-label-01-medium mt-1.5 tabular-nums text-fg-soft">{balanceText}</p>
+
+              <SourceDescriptor text={source.descriptor} />
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => setInvested(source.id, invested)} />
+                <div className="ml-auto inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => flipSource(source.id)}
+                    className={`typo-label-01-medium inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 outline-none transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus ${
+                      source.enabled
+                        ? "bg-positive-soft text-positive-strong hover:opacity-80"
+                        : "bg-surface-soft text-fg-soft hover:text-fg-normal"
+                    }`}
+                    aria-pressed={source.enabled}
+                    aria-label={`Include ${source.label} in balances and activity`}
+                  >
+                    {source.enabled ? (
+                      <Pause aria-hidden size={12} strokeWidth={2.25} />
+                    ) : (
+                      <Play aria-hidden size={12} strokeWidth={2.25} />
+                    )}
+                    {source.enabled ? "Tracked" : "Paused"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(source.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && confirming) {
+                        // Disarm without closing the modal.
+                        event.preventDefault()
+                        event.stopPropagation()
+                        setConfirmId(null)
+                      }
+                    }}
+                    className={`typo-label-01-medium inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 outline-none transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 ${
+                      confirming
+                        ? "bg-danger-soft text-danger-strong focus-visible:ring-danger"
+                        : "text-fg-soft hover:bg-surface-soft hover:text-danger-strong focus-visible:ring-focus"
+                    }`}
+                    aria-label={
+                      confirming
+                        ? `Confirm remove source ${source.label} from this browser`
+                        : `Remove source ${source.label}`
                     }
-                  }}
-                  className={`typo-label-01-medium inline-flex h-8 w-[7.75rem] shrink-0 select-none items-center justify-center rounded-full px-3 outline-none transition-[transform,background-color,color] duration-[180ms] ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 ${
-                    confirming
-                      ? "bg-danger-soft text-danger-strong focus-visible:ring-danger"
-                      : "bg-transparent text-fg-soft hover:text-danger-strong focus-visible:ring-focus"
-                  }`}
-                  aria-label={
-                    confirming
-                      ? `Confirm remove source ${source.label} from this browser`
-                      : `Remove source ${source.label}`
-                  }
-                >
-                  <span className="inline-grid place-items-center">
-                    <span
-                      aria-hidden="true"
-                      className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
-                        confirming ? "translate-y-[2px] opacity-0" : "translate-y-0 opacity-100"
-                      }`}
-                    >
-                      Remove
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
-                        confirming ? "translate-y-0 opacity-100" : "-translate-y-[2px] opacity-0"
-                      }`}
-                    >
-                      Confirm remove
-                    </span>
-                  </span>
-                </button>
+                  >
+                    <Trash2 aria-hidden size={12} strokeWidth={2.25} />
+                    {confirming ? "Confirm" : "Remove"}
+                  </button>
+                </div>
                 <span role="status" aria-live="polite" className="sr-only">
                   {confirming
                     ? `This forgets ${source.label} and its invested amount from this browser. Funds stay on-chain.`
@@ -249,6 +237,75 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
         first-seen price.
       </p>
     </Modal>
+  )
+}
+
+/** Keeps the row compact: the descriptor is one truncated line until Show is
+ *  clicked, and Show only appears when the line actually clips. */
+function SourceDescriptor({ text }: { text: string }) {
+  const [open, setOpen] = React.useState(false)
+  const [truncated, setTruncated] = React.useState(false)
+  const descriptorRef = React.useRef<HTMLParagraphElement>(null)
+  const detailId = React.useId()
+
+  React.useLayoutEffect(() => {
+    const el = descriptorRef.current
+    if (!el) return
+    const measure = () => setTruncated(el.scrollWidth > el.clientWidth + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [open, text])
+
+  return (
+    <div className="mt-2.5 rounded-xl bg-surface-soft px-3 py-2">
+      <div className="flex items-center gap-2">
+        <p
+          ref={descriptorRef}
+          id={detailId}
+          className={`min-w-0 flex-1 font-mono typo-label-01-regular leading-relaxed text-fg-loud ${
+            open ? "break-words" : "truncate"
+          }`}
+        >
+          {open ? <Descriptor text={text} /> : text}
+        </p>
+        {(truncated || open) && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailId}
+            aria-label={open ? "Hide full address" : "Show full address"}
+            onClick={() => setOpen((value) => !value)}
+            className="typo-label-01-medium inline-flex h-6 shrink-0 select-none items-center gap-0.5 rounded-full px-2 text-fg-normal outline-none transition-[background-color,color] duration-150 ease-out hover:bg-surface-white hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            {open ? "Hide" : "Show"}
+            <ChevronDown
+              aria-hidden
+              size={12}
+              strokeWidth={2.25}
+              className={`transition-transform duration-150 ease-out motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+            />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Full descriptor broken at 4-character chunks so narrow lines keep clean
+ *  endings; textContent stays the exact descriptor. */
+function Descriptor({ text }: { text: string }) {
+  const chunks = text.match(/.{1,4}/g) ?? [text]
+  return (
+    <>
+      {chunks.map((chunk, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && <wbr />}
+          {chunk}
+        </React.Fragment>
+      ))}
+    </>
   )
 }
 
@@ -328,7 +385,7 @@ function InvestedField({
   }
 
   return (
-    <div className="mt-2 flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <label htmlFor={`invested-${source.id}`} className="typo-label-01-regular text-fg-soft">
         Invested
       </label>
