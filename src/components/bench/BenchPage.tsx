@@ -122,6 +122,11 @@ function duelOutcome(result: BenchResult, baselineName: string): { label: string
     : { label: `Lagged ${baselineName}`, tone: "danger" }
 }
 
+const MemoStrategyGuide = React.memo(StrategyGuide)
+const MemoMoneyFields = React.memo(MoneyFields)
+const MemoStrategyParams = React.memo(StrategyParams)
+const MemoStrategyLab = React.memo(StrategyLab)
+
 /** The bench as a one-column Workbench: the strategy switcher sits at the top,
  *  then the full-width Set up section, then Curves & data (the live Rule lab and
  *  the results revealed below it by Run the backtest). No sidebar, stepper or
@@ -274,9 +279,9 @@ export function BenchBody() {
   // The shell hides this pane with `hidden` instead of unmounting it.
   const rootRef = React.useRef<HTMLDivElement | null>(null)
 
-  const setParam = (name: string, v: number | string | boolean) => {
+  const setParam = React.useCallback((name: string, v: number | string | boolean) => {
     setParams((p) => ({ ...p, [name]: v }))
-  }
+  }, [])
 
   const resetMoney = () => {
     setMode("weekly")
@@ -350,10 +355,12 @@ export function BenchBody() {
     () => ({ candles, years: periodYears, money: moneyCfg }),
     [candles, periodYears, moneyCfg],
   )
+  const deferredInputs = React.useDeferredValue(inputs)
 
   /** The other profiles at their defaults, computed once per money/window
    *  change and reused by the strategy switcher and the envelope band. */
-  const defaultProfiles = React.useMemo(() => defaultProfileRuns(inputs), [inputs])
+  const defaultsFor = deferredInputs.candles.length === 0 ? inputs : deferredInputs
+  const defaultProfiles = React.useMemo(() => defaultProfileRuns(defaultsFor), [defaultsFor])
 
   /** The selected profile runs once with its own parameters; the results pane
    *  and its strategy card both read the same outcome. */
@@ -381,6 +388,7 @@ export function BenchBody() {
       return null
     }
   }, [built, result, candles, source, desc, params, periodYears])
+  const deferredCurveData = React.useDeferredValue(curveData)
 
   /** What the plan really puts in over the simulated window, from the same weekly
    *  boundaries the engine injects on — so the promise and the run agree. */
@@ -773,9 +781,9 @@ export function BenchBody() {
               <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
                 Set what this profile trades with. Both sides receive the same money; only the timing differs.
               </p>
-              <StrategyGuide key={desc.id} rule={desc.profile.rule} how={desc.profile.how} />
+              <MemoStrategyGuide key={desc.id} rule={desc.profile.rule} how={desc.profile.how} />
             </header>
-            <MoneyFields
+            <MemoMoneyFields
               mode={mode}
               setMode={setMode}
               capital={capital}
@@ -794,7 +802,7 @@ export function BenchBody() {
             <div className="mt-6 border-t border-border-sub pt-5">
               <p className="typo-label-02-semibold text-accent-strong">Profile parameters</p>
               <div className="mt-4">
-                <StrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
+                <MemoStrategyParams desc={desc} values={params} onParam={setParam} error={buildError} />
               </div>
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -833,7 +841,7 @@ export function BenchBody() {
                 curves, metrics and parameter grid.
               </p>
             </header>
-            <StrategyLab data={curveData} setParam={setParam} />
+            <MemoStrategyLab data={deferredCurveData} setParam={setParam} />
             <div className="mt-6 border-t border-border-sub pt-5">
               {pane === "results" ? (
                 <div ref={resultsRef} className="scroll-mt-4" onClick={busy ? skipRun : undefined}>
