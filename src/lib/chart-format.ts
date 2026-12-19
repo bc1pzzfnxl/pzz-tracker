@@ -200,9 +200,15 @@ function toUtcTime(value: DateInput): number {
  * A timestamp (epoch ms, ISO date or Date) in the locale, always read in UTC so the server and the browser print
  * the same day and time. Invalid input comes back unchanged.
  */
+/** ICU versions disagree on the abbreviated-year mark ("Dec ’26" vs "Dec 26");
+ *  collapse it so UTC labels stay byte-stable across Node/Bun/Workers builds. */
+function tidyDateLabel(value: string): string {
+  return value.replace(/\s*[\u2019]\s*/g, " ")
+}
+
 export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
   const time = toUtcTime(value)
-  return Number.isNaN(time) ? String(value) : dateFormatter(locale, options).format(time)
+  return Number.isNaN(time) ? String(value) : tidyDateLabel(dateFormatter(locale, options).format(time))
 }
 
 /**
@@ -211,10 +217,10 @@ export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions
  */
 export function formatDay(date: string, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
   const time = toUtcTime(date)
-  return Number.isNaN(time) ? date : dateFormatter(locale, options).format(time)
+  return Number.isNaN(time) ? date : tidyDateLabel(dateFormatter(locale, options).format(time))
 }
 
 /** A time (ms) in the locale, read in UTC so the server and the browser print the same: `{ hour: "numeric" }` → "6 PM". */
 export function formatTime(time: number | Date, options: Intl.DateTimeFormatOptions, locale = APP_LOCALE) {
-  return dateFormatter(locale, options).format(typeof time === "number" ? time : time.getTime())
+  return tidyDateLabel(dateFormatter(locale, options).format(typeof time === "number" ? time : time.getTime()))
 }
