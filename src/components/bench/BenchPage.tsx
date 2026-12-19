@@ -356,6 +356,7 @@ export function BenchBody() {
     [candles, periodYears, moneyCfg],
   )
   const deferredInputs = React.useDeferredValue(inputs)
+  const deferredParams = React.useDeferredValue(params)
 
   /** The other profiles at their defaults, computed once per money/window
    *  change and reused by the strategy switcher and the envelope band. */
@@ -368,27 +369,37 @@ export function BenchBody() {
     setupRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })
   }, [reduce])
 
-  const selection = React.useMemo(() => runSelection(inputs, desc, params, built), [inputs, desc, params, built])
+  const selection = React.useMemo(
+    () => runSelection(defaultsFor, desc, deferredParams, undefined),
+    [defaultsFor, desc, deferredParams],
+  )
   const result = selection.result
 
   // The rule chart annotates the exact engine run the results pane reads, so
-  // its fills, window and stats cannot drift from the production backtest.
+  // its fills, window and stats cannot drift from the production backtest. Its
+  // input is a deferred snapshot: the chart is an annotation, so the `fill`
+  // path may catch up a frame later while the controls stay synchronous.
+  const chartInput = React.useMemo(
+    () => ({ built, result, params, years: periodYears }),
+    [built, result, params, periodYears],
+  )
+  const deferredChartInput = React.useDeferredValue(chartInput)
   const curveData = React.useMemo(() => {
-    if (!built || !result || !result.ok || candles.length === 0 || source === null) return null
+    const chart = deferredChartInput
+    if (!chart.built || !chart.result || !chart.result.ok || candles.length === 0 || source === null) return null
     try {
       return buildCurveData({
         candles,
         source,
         desc,
-        params,
-        years: periodYears,
-        result: result.value,
+        params: chart.params,
+        years: chart.years,
+        result: chart.result.value,
       })
     } catch {
       return null
     }
-  }, [built, result, candles, source, desc, params, periodYears])
-  const deferredCurveData = React.useDeferredValue(curveData)
+  }, [deferredChartInput, candles, source, desc])
 
   /** What the plan really puts in over the simulated window, from the same weekly
    *  boundaries the engine injects on — so the promise and the run agree. */
@@ -439,7 +450,8 @@ export function BenchBody() {
 
   /** Run the backtest: the duel plays first; reduced motion lands flat. */
   const startRun = () => {
-    const value = result?.ok ? result.value : null
+    const current = runSelection(inputs, desc, params, built)
+    const value = current.result?.ok ? current.result.value : null
     const canDuel = value !== null && value.points.length > 1 && !reduce
     setTab("ledger")
     setInstant(!canDuel)
@@ -841,7 +853,7 @@ export function BenchBody() {
                 curves, metrics and parameter grid.
               </p>
             </header>
-            <MemoStrategyLab data={deferredCurveData} setParam={setParam} />
+            <MemoStrategyLab data={curveData} setParam={setParam} />
             <div className="mt-6 border-t border-border-sub pt-5">
               {pane === "results" ? (
                 <div ref={resultsRef} className="scroll-mt-4" onClick={busy ? skipRun : undefined}>
