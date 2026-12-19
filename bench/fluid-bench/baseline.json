@@ -1,0 +1,128 @@
+{
+  "main": {
+    "text": "Benchmark Live: binance daily, 2,920 candles, USD PROFILES Select a profile to compare against the baseline. Every figure below reflects this choice. The pill is each profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends in cash. TREND +66.9% USD Dual MA Crossover Ends in cash · 10 trades REVERSION +0.1% sats RSI Dip Accumulator 104 trades MOMENTUM +49.9% sats MACD Momentum Trend 33 trades VALUATION -0.2% sats 200W SMA Valuation 104 trades SET UP Dual MA Crossover Set what this profile trades with. Both sides receive the same money; only the timing differs. How this profile works Buys with all available cash when the fast average crosses above the slow one, and sells everything back to cash when it crosses below while Exit to fiat is on; otherwise it holds through the bearish cross. Enter Exit Cash The fast moving average (SMA or EMA) crosses above the slow one; if the window opens already bullish, it buys on the first decidable day Weekly buy $110/wk Fee 10 bps Window 1Y 2Y 4Y How the money goes in Invest now Invest weekly Both $110 a week for 104 weeks: $11,440 in total. Profile parameters MA Type SMA EMA Fast MA 21 Slow MA 55 Exit to fiat Yes No Reset money Run the backtest CURVES & DATA Rule lab & results Watch the selected strategy's rule curve respond live, then run the backtest for the full equity curves, metrics and parameter grid. RULE LAB · TREND Fast EMA Slow EMA Buy Sell PRICE · DAILY CANDLES executions on open $50k $100k Dec 24 Aug 25 Apr 26 Dec 26 EMA 21 / 55 thresholds & strategy signals $40k $60k $80k $100k $120k Dec 24 Aug 25 Apr 26 Dec 26 Fast EMA $49,665.8 Executions 10 (5 buy / 5 sell) Signals 11 Equity alpha +66.87% Backtest results Run the backtest above to fill the equity curves, metrics table, gap, waterfall and parameter grid here. Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and the optimizer is in-sample.",
+    "sliders": [
+      {
+        "label": "Weekly buy",
+        "now": null,
+        "text": "110",
+        "disabled": null
+      },
+      {
+        "label": "Fee",
+        "now": null,
+        "text": "10",
+        "disabled": null
+      },
+      {
+        "label": "Fast MA",
+        "now": null,
+        "text": "21",
+        "disabled": null
+      },
+      {
+        "label": "Slow MA",
+        "now": null,
+        "text": "55",
+        "disabled": null
+      }
+    ],
+    "pressed": [
+      {
+        "text": "Trend+66.9%USDDual MA CrossoverEnds in cash · 10 trades",
+        "pressed": "true"
+      },
+      {
+        "text": "Reversion+0.1%satsRSI Dip Accumulator104 trades",
+        "pressed": "false"
+      },
+      {
+        "text": "Momentum+49.9%satsMACD Momentum Trend33 trades",
+        "pressed": "false"
+      },
+      {
+        "text": "Valuation-0.2%sats200W SMA Valuation104 trades",
+        "pressed": "false"
+      }
+    ],
+    "imgs": [
+      "Daily BTC price candles with 5 buys and 5 sells marked",
+      "Fast EMA and Slow EMA with thresholds and strategy signals"
+    ]
+  },
+  "heldOut": {
+    "text": "Benchmark Live: binance daily, 2,920 candles, USD PROFILES Select a profile to compare against the baseline. Every figure below reflects this choice. The pill is each profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends in cash. TREND +66.9% USD Dual MA Crossover Ends in cash · 10 trades REVERSION +0.5% sats RSI Dip Accumulator 107 trades MOMENTUM +49.9% sats MACD Momentum Trend 33 trades VALUATION -0.2% sats 200W SMA Valuation 104 trades SET UP RSI Dip Accumulator Set what this profile trades with. Both sides receive the same money; only the timing differs. How this profile works Keeps dry powder and buys in slices: each day RSI is below Oversold it spends Dip Buy % of available cash; when new money lands with RSI at or above Oversold and at or under 70, it spends Base Buy %; optionally sells TP Sell % above Take Profit RSI. Enter Exit Cash While RSI is under Oversold, spends Dip Buy % of available cash each day it stays there. When new money lands (initial capital included) with RSI at or above Oversold and at or under 70, spends Base Buy % of available cash instead. Deposits with RSI above 70 wait in cash Weekly buy $50.00/wk Fee 10 bps Window 1Y 2Y 4Y How the money goes in Invest now Invest weekly Both $50.00 a week for 104 weeks: $5,200 in total. Profile parameters RSI Period 19 Oversold 30 Take Profit RSI 75 Base Buy % 25% Dip Buy % 100% TP Sell % 0% Reset money Run the backtest CURVES & DATA Rule lab & results Watch the selected strategy's rule curve respond live, then run the backtest for the full equity curves, metrics and parameter grid. RULE LAB · REVERSION RSI (19) Buy Sell Dip zone PRICE · DAILY CANDLES executions on open $50k $100k Dec 24 Aug 25 Apr 26 Dec 26 RSI 19 · ZONES & THRESHOLDS thresholds & strategy signals 0 50 100 Dec 24 Aug 25 Apr 26 Dec 26 RSI (19) 35.6 Executions 107 (107 buy / 0 sell) Equity alpha +0.49% THRESHOLD HANDLES Oversold 30 - + Base buy max 70 fixed Take Profit RSI 75 - + Backtest results Run the backtest above to fill the equity curves, metrics table, gap, waterfall and parameter grid here. Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and the optimizer is in-sample.",
+    "sliders": [
+      {
+        "label": "Weekly buy",
+        "now": null,
+        "text": "50",
+        "disabled": null
+      },
+      {
+        "label": "Fee",
+        "now": null,
+        "text": "10",
+        "disabled": null
+      },
+      {
+        "label": "RSI Period",
+        "now": null,
+        "text": "19",
+        "disabled": null
+      },
+      {
+        "label": "Oversold",
+        "now": null,
+        "text": "30",
+        "disabled": null
+      },
+      {
+        "label": "Take Profit RSI",
+        "now": null,
+        "text": "75",
+        "disabled": null
+      },
+      {
+        "label": "Base Buy %",
+        "now": null,
+        "text": "25",
+        "disabled": null
+      },
+      {
+        "label": "Dip Buy %",
+        "now": null,
+        "text": "100",
+        "disabled": null
+      },
+      {
+        "label": "TP Sell %",
+        "now": null,
+        "text": "0",
+        "disabled": null
+      }
+    ],
+    "pressed": [
+      {
+        "text": "Trend+66.9%USDDual MA CrossoverEnds in cash · 10 trades",
+        "pressed": "false"
+      },
+      {
+        "text": "Reversion+0.5%satsRSI Dip Accumulator107 trades",
+        "pressed": "true"
+      },
+      {
+        "text": "Momentum+49.9%satsMACD Momentum Trend33 trades",
+        "pressed": "false"
+      },
+      {
+        "text": "Valuation-0.2%sats200W SMA Valuation104 trades",
+        "pressed": "false"
+      }
+    ],
+    "imgs": [
+      "Daily BTC price candles with 107 buys and 0 sells marked",
+      "RSI (19) with thresholds and strategy signals"
+    ]
+  }
+}
