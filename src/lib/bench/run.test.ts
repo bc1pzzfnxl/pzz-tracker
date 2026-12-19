@@ -16,6 +16,7 @@ import {
   type RunInputs,
 } from "./run"
 import { buildStrategy, defaultParams, describeStrategy } from "./strategies"
+import { dayKey, windowBounds, windowStartIndex } from "./windows"
 
 const money = {
   initialCapital: 1000,
@@ -34,8 +35,13 @@ function candles(count: number, price: (i: number) => number, start = Date.UTC(2
 
 const wave = (i: number) => 100 + 20 * Math.sin(i / 7) + i * 0.05
 
+function rangeFor(list: Ohlc[], years = 1) {
+  const first = Math.max(0, list.length - Math.round(years * 365))
+  return { start: dayKey(list[first]!.time), end: dayKey(list[list.length - 1]!.time) }
+}
+
 function inputs(list: Ohlc[], years = 1): RunInputs {
-  return { candles: list, years, money }
+  return { candles: list, range: rangeFor(list, years), money }
 }
 
 function okResult(selection: ReturnType<typeof runSelection>) {
@@ -66,7 +72,7 @@ describe("run policy", () => {
     expect(profile!.endsInCash).toBe((result.points.at(-1)?.stratSats ?? 0) === 0)
     expect(profile!.error).toBeNull()
     expect(profile!.reason).toBeNull()
-    expect(result.startIndex).toBe(startIndexFor(data.length, 1, strategy.warmup))
+    expect(result.startIndex).toBe(startIndexFor(data, input.range, strategy.warmup))
     expect(result.startIndex).toBeGreaterThanOrEqual(strategy.warmup)
   })
 
@@ -158,7 +164,7 @@ describe("run policy", () => {
       expect(outcome.result).not.toBeNull()
       expect(outcome.profile.available).toBe(true)
       const strategy = buildStrategy(outcome.profile.desc.id, defaultParams(outcome.profile.desc))
-      expect(outcome.result!.startIndex).toBe(startIndexFor(data.length, 1, strategy.warmup))
+      expect(outcome.result!.startIndex).toBe(startIndexFor(data, input.range, strategy.warmup))
       expect(outcome.result!.startIndex).toBeGreaterThanOrEqual(strategy.warmup)
     }
 
@@ -288,8 +294,8 @@ describe("run policy", () => {
     expect(Number.isNaN(grid[0][invalidX])).toBe(true)
   })
 
-  test("grid cells start at the window or their own warmup, never before it", () => {
-    // Short feed: the window starts at 0, so each cell's own warmup is its start.
+  test("grid cells start at the date range or their own warmup, never before it", () => {
+    // Short feed: the range starts at 0, so each cell's own warmup is its start.
     const data = candles(120, wave)
     const input = inputs(data)
     const desc = describeStrategy("MA_CROSS")
@@ -300,18 +306,58 @@ describe("run policy", () => {
     const slow = axes.ys[0]
     expect(fast).toBeLessThan(slow)
     const strategy = desc.build({ ...values, fast, slow })
-    const expected = runBench(data, { ...money, startIndex: startIndexFor(data.length, 1, strategy.warmup) }, strategy)
+    const bounds = windowBounds(data, input.range)!
+    const expected = runBench(data.slice(0, bounds.end + 1), { ...money, startIndex: windowStartIndex(bounds, strategy.warmup) }, strategy)
     expect(grid[0][0]).toBeCloseTo(expected.stats.satsAlpha, 9)
   })
 
-  test("startIndexFor never goes below the warmup or the window start", () => {
-    expect(startIndexFor(200, 1, 55)).toBe(55)
-    expect(startIndexFor(2920, 2, 55)).toBe(2920 - 730)
-    expect(startIndexFor(2920, 2, 2500)).toBe(2500)
-    expect(startIndexFor(1400, 4, 1399)).toBe(1399)
-    for (const warmup of [0, 14, 34, 55, 1399]) {
-      expect(startIndexFor(500, 4, warmup)).toBeGreaterThanOrEqual(warmup)
+  test("startIndexFor floors the selected start date at the strategy warmup", () => {
+    const short = candles(200, wave)
+    expect(startIndexFor(short, rangeFor(short, 1), 55)).toBe(55)
+
+    const wide = candles(2920, wave)
+    const twoYears = rangeFor(wide, 2)
+    expect(startIndexFor(wide, twoYears, 55)).toBe(2920 - 730)
+    expect(startIndexFor(wide, twoYears, 2500)).toBe(2500)
+
+    const early = { start: dayKey(wide[40]!.time), end: dayKey(wide[120]!.time) }
+    expect(startIndexFor(wide, early, 55)).toBe(55)
+    expect(startIndexFor(wide, { start: "not-a-date", end: dayKey(wide[10]!.time) }, 55)).toBe(0)
+  })
+
+  test("an end date before the last candle stops every run there", () => {
+    const data = candles(800, wave)
+    const base = inputs(data, 2)
+    const input: RunInputs = {
+      ...base,
+      range: { start: dayKey(data[200]!.time), end: dayKey(data[499]!.time) },
     }
+    const desc = describeStrategy("MA_CROSS")
+    const values = defaultParams(desc)
+    const strategy = buildStrategy(desc.id, values)
+    const result = okResult(runSelection(input, desc, values, strategy))
+    expect(result.startIndex).toBe(200)
+    expect(result.points.at(-1)?.t).toBe(data[499]!.time)
+    expect(result.stats.days).toBe(300)
+    for (const outcome of defaultProfileRuns(input)) {
+      if (outcome.result) expect(outcome.result.points.at(-1)?.t).toBe(data[499]!.time)
+    }
+  })
+
+  test("an invalid or non-overlapping date range fails explicitly", () => {
+    const data = candles(200, wave)
+    const input: RunInputs = {
+      ...inputs(data),
+      range: { start: dayKey(data[100]!.time), end: dayKey(data[50]!.time) },
+    }
+    const desc = describeStrategy("MA_CROSS")
+    const values = defaultParams(desc)
+    const selection = runSelection(input, desc, values, undefined)
+    expect(selection.result?.ok).toBe(false)
+    if (selection.result && !selection.result.ok) {
+      expect(selection.result.error).toBe("Choose a date range within the loaded history.")
+    }
+    expect(selection.profile?.reason).toBe("Choose a valid date range")
   })
 
   test("contributionFor counts the engine's weekly boundaries from the start", () => {

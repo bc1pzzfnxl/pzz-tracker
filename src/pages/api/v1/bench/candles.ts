@@ -2,8 +2,8 @@ import type { APIRoute } from "astro"
 import { withEdgeCache } from "@/lib/net/edge-cache"
 import { binanceDailyCandles, mempoolDailyCandles, mempoolHistoricalPrices } from "@/lib/upstream/market"
 
-// ~8 years: the 200W average needs 1,399 days of warmup, so 4Y of simulation
-// needs ~2,860 candles before the window itself is honest.
+// ~8 years: the 200W average needs 1,399 days of warmup, leaving years of
+// simulation for the date range the UI picks from the series.
 const MAX_DAYS = 2920
 
 export const prerender = false

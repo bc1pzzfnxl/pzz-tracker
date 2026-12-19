@@ -41,7 +41,8 @@ live strategy backtest workbench — without ever sharing a key.
   one shell: switching swaps panes in place — no reload, no refetch, no URL
   change, state preserved and scroll reset.
 - **A real backtest, not a demo.** Four strategies ported from the `pzz-bench`
-  Go engine run on daily market data over the same warmup-adjusted window, with
+  Go engine run on daily market data over the same warmup-adjusted date range,
+  with
   a live Rule lab, a dollar equity duel, equity curves, a parameter grid and
   in-sample caveats.
 - **Tokens all the way down.** Light and dark share one semantic palette with
@@ -99,7 +100,7 @@ model, [ADR 0004](docs/adr/0004-bklit-ui-for-plots.md) for charts and
 | **Wallet** | Paste an address, extended pubkey or single-sig descriptor; bounded gap scan (100 addresses per chain, gap 20); a Sources panel with per-source `Invested` cost basis (prorated by sats; empty sources use the first-seen price estimate); local vault for sources and currency; no keys, seeds or signing. |
 | **The grid** | Eight tiles answering value, activity, unrealized PnL, coins, spot, allocation, net flow and network fees; responsive 12-column grid with breakpoints below. |
 | **Charts** | Bklit UI primitives (d3 + Motion) under the app's own chrome: range-switchable value bars, PnL lines, a year-long flows area, real Coinbase OHLC with volume and the wallet's four largest transactions ticked under the timeline, and an allocation bar with ledger. |
-| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on daily Binance candles with mempool fallback; profile cards with alpha pills, the rule guide, money plan/window, parameter controls and a live two-lane Rule lab. In-sample, never a prediction. |
+| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on daily Binance candles with mempool fallback; profile cards with alpha pills, the rule guide, money plan, explicit UTC date-range pickers, parameter controls and a live two-lane Rule lab. In-sample, never a prediction. |
 | **Rule lab** | Daily candles with real execution dots beside the profile's indicator lane: MACD line/signal/histogram and zero filter, RSI zones and thresholds, fast/slow MAs, 200W ratio; editable threshold handles stay in sync with the sliders. |
 | **Duel & results** | `Run the backtest` races Strategy against DCA/buy-and-hold in dollars — live heads, leader pill, crossing rings, trade dots, tug-of-war bar — then settles on the verdict, final values, date and `Replay` while the ledger reveals in steps. A click, Escape or Skip cuts the scene; reduced motion lands static. |
 | **Curves & grid** | Curves & metrics holds equity curves with the other three strategies shaded as a range, gap to baseline, equity waterfall and metrics table; Parameter grid holds 36 neighbouring backtests with the best cell highlighted and box plots per row. |

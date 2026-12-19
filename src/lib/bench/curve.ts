@@ -82,7 +82,6 @@ export interface CurveData {
   unit: string
   primaryDomain?: [number, number]
   stats: CurveStats
-  years: number
   source: "binance" | "mempool"
 }
 
@@ -91,7 +90,6 @@ export interface CurveInput {
   source: "binance" | "mempool"
   desc: StrategyDesc
   params: ParamValues
-  years: number
   /** The engine run this chart annotates; its trades and window are reused. */
   result: BenchResult
 }
@@ -116,10 +114,12 @@ const finite = (value: unknown): value is number => typeof value === "number" &&
 /** Builds the real chart series for one engine run. The indicator columns come
  *  from the same modules as strategies.ts and the execution events are the
  *  engine's own trades; rule signals are derived from the exact profile params. */
-export function buildCurveData({ candles, source, desc, params, years, result }: CurveInput): CurveData {
+export function buildCurveData({ candles, source, desc, params, result }: CurveInput): CurveData {
   const strategyId = desc.id
   const start = result.startIndex
-  const windowCandles = candles.slice(start)
+  // The engine result carries the simulated day count (start through the
+  // selected end date), so the Rule lab stops where the run stops.
+  const windowCandles = candles.slice(start, start + result.points.length)
   const at = (index: number) => start + index
 
   const closes = candles.map((candle) => candle.close)
@@ -410,7 +410,6 @@ export function buildCurveData({ candles, source, desc, params, years, result }:
     unit,
     primaryDomain,
     stats,
-    years,
     source,
   }
 }

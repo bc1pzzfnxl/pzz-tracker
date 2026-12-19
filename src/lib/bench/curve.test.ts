@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { buildCurveData } from "./curve"
 import { runBench, type Ohlc } from "./engine"
 import { startIndexFor } from "./run"
+import { dayKey } from "./windows"
 import { STRATEGIES, buildStrategy, defaultParams, describeStrategy } from "./strategies"
 
 const money = {
@@ -25,10 +26,11 @@ function runCurve(id: string, list: Ohlc[], patch: Record<string, number | boole
   const desc = describeStrategy(id)
   const params = { ...defaultParams(desc), ...patch }
   const built = buildStrategy(id, params)
-  const start = startIndexFor(list.length, 1, built.warmup)
+  const range = { start: dayKey(list[list.length - 365]!.time), end: dayKey(list[list.length - 1]!.time) }
+  const start = startIndexFor(list, range, built.warmup)
   const result = runBench(list, { ...money, startIndex: start }, built)
-  const curve = buildCurveData({ candles: list, source: "binance", desc, params, years: 1, result })
-  return { curve, result, desc, params }
+  const curve = buildCurveData({ candles: list, source: "binance", desc, params, result })
+  return { curve, result, desc, params, range }
 }
 
 describe("strategy curve trace", () => {
@@ -48,6 +50,20 @@ describe("strategy curve trace", () => {
       )
       expect(executions.every((event) => event.kind === "buy" || event.kind === "sell" || event.kind === "seed")).toBe(true)
     }
+  })
+
+  test("curve rows stop at the selected end date when the loaded series continues", () => {
+    const list = candles(1600, wave)
+    const desc = describeStrategy("MA_CROSS")
+    const params = defaultParams(desc)
+    const built = buildStrategy(desc.id, params)
+    const endIndex = 1200
+    const range = { start: dayKey(list[1000]!.time), end: dayKey(list[endIndex]!.time) }
+    const start = startIndexFor(list, range, built.warmup)
+    const result = runBench(list.slice(0, endIndex + 1), { ...money, startIndex: start }, built)
+    const curve = buildCurveData({ candles: list, source: "binance", desc, params, result })
+    expect(curve.rows.length).toBe(result.points.length)
+    expect(curve.rows.at(-1)?.time).toBe(list[endIndex]!.time)
   })
 
   test("profile thresholds and indicator keys describe each strategy", () => {

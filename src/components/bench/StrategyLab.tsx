@@ -128,52 +128,47 @@ function StrategyLabChart({
 
   return (
     <div className="min-w-0 rounded-2xl border border-border-soft bg-surface-white p-4">
-      <header className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="min-w-0 typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">
-          Rule lab · {data.tag}
-        </p>
-        <ul className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 typo-label-01-regular text-fg-normal">
+      <ul className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 typo-label-01-regular text-fg-normal">
+        <li className="flex items-center gap-1.5">
+          <span className="h-0.5 w-3 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+          {data.primaryLabel}
+        </li>
+        {data.secondaryKey ? (
           <li className="flex items-center gap-1.5">
-            <span className="h-0.5 w-3 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-            {data.primaryLabel}
+            <span className="h-0.5 w-3 shrink-0 rounded-full bg-data" aria-hidden="true" />
+            {data.secondaryLabel ?? "Signal"}
           </li>
-          {data.secondaryKey ? (
-            <li className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 shrink-0 rounded-full bg-data" aria-hidden="true" />
-              {data.secondaryLabel ?? "Signal"}
-            </li>
-          ) : null}
-          {isMacd ? (
-            <li className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="flex h-2 w-3 shrink-0 items-end gap-px">
-                <span className="h-1.5 w-1 bg-positive" />
-                <span className="h-2 w-1 bg-danger" />
-              </span>
-              Histogram
-            </li>
-          ) : null}
+        ) : null}
+        {isMacd ? (
           <li className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
-            Buy
+            <span aria-hidden="true" className="flex h-2 w-3 shrink-0 items-end gap-px">
+              <span className="h-1.5 w-1 bg-positive" />
+              <span className="h-2 w-1 bg-danger" />
+            </span>
+            Histogram
           </li>
+        ) : null}
+        <li className="flex items-center gap-1.5">
+          <span className="size-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
+          Buy
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
+          Sell
+        </li>
+        {hasFiltered ? (
           <li className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-            Sell
+            <span className="size-2 shrink-0 rounded-full bg-fg-soft" aria-hidden="true" />
+            Filtered
           </li>
-          {hasFiltered ? (
-            <li className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full bg-fg-soft" aria-hidden="true" />
-              Filtered
-            </li>
-          ) : null}
-          {isRsi ? (
-            <li className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full bg-positive/30" aria-hidden="true" />
-              Dip zone
-            </li>
-          ) : null}
-        </ul>
-      </header>
+        ) : null}
+        {isRsi ? (
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 shrink-0 rounded-full bg-positive/30" aria-hidden="true" />
+            Dip zone
+          </li>
+        ) : null}
+      </ul>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <div className="min-w-0">

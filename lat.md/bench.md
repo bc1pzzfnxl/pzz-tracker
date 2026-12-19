@@ -1,8 +1,9 @@
 # Benchmark
 
-The second pane backtests four strategies against DCA over the same window on a
-one-column workbench: the strategy switcher sits at the top, then the full-width
-`Set up` section, then the full-width `Curves & data` section.
+The second pane backtests four strategies against DCA over the same selected
+date range on a one-column workbench: the strategy switcher sits at the top,
+then the full-width `Set up` section, then the full-width `Curves & data`
+section.
 
 ## The workbench
 
@@ -28,9 +29,9 @@ and the pre-run placeholder while focusing the `Profiles` heading.
 
 ### A dead end names its exit
 
-When the parameters cannot build, or the window has too little history, the
-Results block names the reason and its `BackStep` scrolls back to `Set up` where
-the controls live instead of hiding the setup.
+When the parameters cannot build, or the selected date range has too little
+history, the Results block names the reason and its `BackStep` scrolls back to
+`Set up` where the controls live instead of hiding the setup.
 
 ## The strategy switcher
 
@@ -42,7 +43,7 @@ signed alpha pill.
 The grid is `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`; each card shows tag,
 name, a meta line (`Ends in cash · N trades`) and a signed alpha pill with icon
 and unit (`USD` or `sats`). Cards without a value show the reason (`Check
-parameters`, `Unavailable on this window`) and a neutral dash pill.
+parameters`, `Unavailable in this date range`) and a neutral dash pill.
 
 One shared accent tint (`bg-accent-tint` with `border-accent-border`) glides
 behind the cards: the box sits at the measured `left/top/width/height` while
@@ -79,9 +80,12 @@ drafts so the thumb and ARIA value never disagree with the workbench.
 
 Every editable control carries a small info button beside its label: the four
 profiles' parameters come from [[src/lib/bench/strategies.ts#ParamSpec]] `hint`,
-and the money fields (`Start capital`, `Weekly buy`, `Fee`, `Window`,
+and the money fields (`Start capital`, `Weekly buy`, `Fee`, `Date range`,
 `How the money goes in`) carry their own hint in
-[[src/components/bench/BenchPage.tsx#MoneyFields]]. The button and popup are
+[[src/components/bench/BenchPage.tsx#MoneyFields]]. `Date range` uses
+[[src/components/bench/DateRangeField.tsx#DateRangeField]], two native date
+inputs (`From` / `To`, UTC days bounded by the loaded candles) that keep the
+pair ordered. The button and popup are
 [[src/components/ui/info-tip.tsx#InfoTip]], built on `@ui-sdk/react/tooltip`:
 hover, keyboard focus, click and tap open the tooltip (`toggleable`, 300 ms
 hover delay, 80 ms close delay), Escape and outside presses close it, and the
@@ -142,7 +146,8 @@ price and indicator lanes sit side by side at `xl` and stack below.
 
 The chart is built from the same engine run as the Results block:
 [[src/lib/bench/curve.ts#buildCurveData]] takes the `BenchResult` and the candles,
-slices the run window from `result.startIndex`, computes the indicator columns
+slices the run from `result.startIndex` for `result.points.length` days (so it
+stops on the selected end date), computes the indicator columns
 with the production indicator helpers, and exposes actual fills plus rule
 signals in `events` (buy, sell, seed, cross-up, cross-down, filtered). The
 upper lane is daily candles with real buy/sell execution dots
@@ -196,47 +201,52 @@ the same Monday boundaries the engine injects on
 wallet icon, and warns when the weekly stream is under a tenth of the lump sum
 (`isNoisyPlan`).
 
-The window is derived from the series actually loaded
-([[src/lib/bench/windows.ts#windowOptions]]): the candle route serves 2,920 days,
-so only the 1Y/2Y/4Y options those candles can cover are offered, the page opens
-on two years, and a stale choice is reset when a shorter feed lands. At 1,500
-candles the 200-week profile had only ~100 simulated days even in 4Y; 2,920 gives
-it a real window everywhere, and the mempool fallback is resampled to one close
-per day.
+The date range is explicit UTC calendar days over the series actually loaded
+([[src/lib/bench/windows.ts#defaultDateRange]]): the page opens on the last two
+years of candles (or all available), the `From` / `To` inputs are bounded by the
+loaded calendar, and an out-of-range selection falls back to that default. The
+candle route serves up to 2,920 days, so any range inside the loaded history can
+be simulated; the mempool fallback is resampled to one close per day.
+`windowBounds` maps inclusive dates to candle indices, and `resolveWindow` slices
+the series at the selected end date while keeping earlier candles for indicator
+warmup, so results, charts and weekly deposits all stop on the chosen day.
 
 ### Run policy
 
 [[src/lib/bench/run.ts]] owns the bench's run policy so the page cannot restate it.
 
 [[src/lib/bench/run.ts#startIndexFor]] derives the effective start index
-`max(window start, strategy warmup)`, so no run begins before its own indicators
+`max(range start, strategy warmup)`, so no run begins before its own indicators
 are valid. [[src/lib/bench/run.ts#classifyProfile]] classifies a profile as ok,
-invalid params, needs-window (with the `Needs N years` or `Needs more history`
-reason) or run error, keeping the same error strings and flags the strategy cards show.
+invalid params, needs-history (with `Needs more history` or an invalid range
+reason) or run error, keeping the same error strings and flags the strategy
+cards show. Both strategies and the baseline are simulated over at least 30
+days after that start; an earlier end date or insufficient post-warmup history
+fails explicitly instead of silently shrinking the comparison.
 [[src/lib/bench/run.ts#resultEndsInCash]] is the single ends-in-cash rule (final
 point `stratSats === 0`, never the scrubbed frame) shared by the strategy cards
 and the duel verdict.
 
-The strategy switcher, the envelope band and the parameter grid share the same default runs
-and window policy instead of repeating backtests. [[src/lib/bench/run.ts#runSelection]]
+The strategy switcher, the envelope band and the parameter grid share the same
+default runs and date-range policy instead of repeating backtests. [[src/lib/bench/run.ts#runSelection]]
 runs the selected profile once; [[src/lib/bench/run.ts#defaultProfileRuns]]
 computes the other profiles at their defaults once and retains their raw points;
 [[src/lib/bench/run.ts#sidebarProfiles]] builds the cards from those runs; and
 [[src/lib/bench/run.ts#buildField]] feeds the band from the same default
 outcomes with no second `runBench` call. Each default row keeps its own honest
-start (`max(window start, strategy warmup)`), so on short feeds a profile can
+start (`max(range start, strategy warmup)`), so on short ranges a profile can
 start later than the selected run. [[src/lib/bench/run.ts#buildField]] aligns
 each other run's points to the selected run's dates by timestamp (`t`) through
 [[src/lib/bench/run.ts#alignPoints]], leaving a day before that run's start
 absent rather than shifting the series or substituting zero. On the normal
-2,920-candle feed every run shares the window and the plot is unchanged.
+2,920-candle feed every run shares the date range and the plot is unchanged.
 
-The grid runs 36 backtests on the selected window through
+The grid runs 36 backtests on the selected date range through
 [[src/lib/bench/run.ts#evaluateGrid]], each cell floored at its own strategy
 warmup so no cell starts before its indicators are valid; invalid combinations
 become `NaN`, never a plausible zero. [[src/lib/bench/run.ts#gridAxes]] and
 [[src/lib/bench/run.ts#axisValues]] own the axis values and display labels. The
-contribution promise uses the same effective start through
+contribution promise uses the same effective start and end date through
 [[src/lib/bench/run.ts#contributionFor]].
 
 ## Results
@@ -252,7 +262,10 @@ sat counter pair or timeline scrubber.
 
 All of it stacks in one full-width column: the duel, the curves, the metrics
 table, the gap chart and the money split share the same left and right edges,
-so every plot and its stats line up vertically.
+so every plot and its stats line up vertically. The metrics table starts with a
+`Paid in` row (`result.stats.invested`, the starting capital plus weekly
+contributions, shown for both sides) before `Final equity`, `Sats stacked`,
+`Max drawdown` and `Trades / fees`.
 
 The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
 
@@ -358,7 +371,7 @@ The palette is global: the wallet and the benchmark share the same vivid ramps
 ([[docs/adr/0011-vivid-bench-palette.md]]).
 
 Amber is reserved for the baseline (the DCA or buy-and-hold series, its card and
-its controls). Caveats about trust — the short-window notice under the settled duel and
+its controls). Caveats about trust - the short-range notice under the settled duel and
 the noisy-plan note in Set up — use a neutral `Caveat` box with a warning icon, so
 a warning can never read as a data series. See
 [[src/components/bench/BenchPage.tsx#Caveat]].

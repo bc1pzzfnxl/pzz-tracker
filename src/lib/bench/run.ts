@@ -6,8 +6,7 @@
 import { runBench, weeklyDeposits, type BenchConfig, type BenchPoint, type BenchResult, type Ohlc } from "./engine"
 import type { MoneyPlan } from "./money"
 import { STRATEGIES, defaultParams, type ParamSpec, type ParamValues, type Strategy, type StrategyDesc } from "./strategies"
-import { fitsWindow, minWindowYears, windowStartIndex } from "./windows"
-import { plural } from "@/lib/locale"
+import { fitsWindow, windowBounds, windowStartIndex, type DateRange, type WindowBounds } from "./windows"
 
 /** What a profile row knows about one run: its copy, its curve over the
  *  shared window, and whether the window is long enough to run it at all.
@@ -32,7 +31,7 @@ export interface ProfileRun {
   error: string | null
   /** True when the error came from building the strategy with these values. */
   invalidParams?: boolean
-  /** Window problem ("Needs 4 years" or "Needs more history"), shown neutral. */
+  /** Window problem ("Needs more history" or an invalid range), shown neutral. */
   reason: string | null
 }
 
@@ -42,14 +41,30 @@ export type MoneyConfig = Omit<BenchConfig, "startIndex">
 /** Everything a run needs besides the strategy and its parameters. */
 export interface RunInputs {
   candles: Ohlc[]
-  years: number
+  range: DateRange
   money: MoneyConfig
 }
 
+/** The selected date range resolved against the loaded candles: bounds are
+ *  inclusive indices in the full series, while `candles` is sliced through the
+ *  selected end date so runs never simulate past it. */
+export interface ResolvedWindow {
+  bounds: WindowBounds
+  candles: Ohlc[]
+}
+
+/** Resolve the UI date range to candle indices and truncate the series at the
+ *  end date (pre-start candles stay for indicator warmup). */
+export function resolveWindow(candles: Ohlc[], range: DateRange): ResolvedWindow | null {
+  const bounds = windowBounds(candles, range)
+  return bounds ? { bounds, candles: candles.slice(0, bounds.end + 1) } : null
+}
+
 /** The absolute candle index where a strategy may start: never before the
- *  selected window opens and never before its own indicator warmup. */
-export function startIndexFor(candleCount: number, years: number, warmup: number): number {
-  return Math.max(windowStartIndex(candleCount, years), warmup)
+ *  selected date range opens and never before its own indicator warmup. */
+export function startIndexFor(candles: readonly Ohlc[], range: DateRange, warmup: number): number {
+  const bounds = windowBounds(candles, range)
+  return bounds ? windowStartIndex(bounds, warmup) : 0
 }
 
 /** Ending in cash is a property of the final point, not of a scrubbed frame:
@@ -58,10 +73,10 @@ export function resultEndsInCash(result: { points: readonly BenchPoint[] }): boo
   return (result.points.at(-1)?.stratSats ?? 0) === 0
 }
 
-function configFor(inputs: RunInputs, warmup: number): BenchConfig {
+function configFor(window: ResolvedWindow, inputs: RunInputs, warmup: number): BenchConfig {
   return {
     ...inputs.money,
-    startIndex: startIndexFor(inputs.candles.length, inputs.years, warmup),
+    startIndex: windowStartIndex(window.bounds, warmup),
   }
 }
 
@@ -124,22 +139,26 @@ export function classifyProfile(inputs: RunInputs, desc: StrategyDesc, values: P
       result: null,
     }
   }
-  if (!fitsWindow(inputs.candles.length, inputs.years, strategy.warmup)) {
-    const need = minWindowYears(inputs.candles.length, strategy.warmup)
+  const window = resolveWindow(inputs.candles, inputs.range)
+  if (!window) {
     return {
-      profile: unavailableProfile(desc, values, {
-        reason: need === null ? "Needs more history" : `Needs ${need} ${plural(need, "year")}`,
-      }),
+      profile: unavailableProfile(desc, values, { reason: "Choose a valid date range" }),
+      result: null,
+    }
+  }
+  if (!fitsWindow(window.bounds, strategy.warmup)) {
+    return {
+      profile: unavailableProfile(desc, values, { reason: "Needs more history" }),
       result: null,
     }
   }
   try {
-    const result = runBench(inputs.candles, configFor(inputs, strategy.warmup), strategy)
+    const result = runBench(window.candles, configFor(window, inputs, strategy.warmup), strategy)
     return { profile: profileFromResult(desc, values, result), result }
   } catch (error) {
     return {
       profile: unavailableProfile(desc, values, {
-        error: error instanceof Error ? error.message : "Couldn't run this profile on this window.",
+        error: error instanceof Error ? error.message : "Couldn't run this profile on this date range.",
       }),
       result: null,
     }
@@ -187,32 +206,36 @@ export function runSelection(
       }
     }
   }
-  if (!fitsWindow(inputs.candles.length, inputs.years, built.warmup)) {
+  const window = resolveWindow(inputs.candles, inputs.range)
+  if (!window) {
+    return {
+      result: { ok: false, error: "Choose a date range within the loaded history." },
+      profile: unavailableProfile(desc, values, { reason: "Choose a valid date range" }),
+    }
+  }
+  if (!fitsWindow(window.bounds, built.warmup)) {
     // The results pane keeps the engine's own shortfall message while the
     // sidebar row classifies the same outcome as a window need.
-    const need = minWindowYears(inputs.candles.length, built.warmup)
     let message: string | null = null
     try {
-      runBench(inputs.candles, configFor(inputs, built.warmup), built)
+      runBench(window.candles, configFor(window, inputs, built.warmup), built)
     } catch (error) {
       message = error instanceof Error ? error.message : null
     }
     return {
-      result: { ok: false, error: message ?? "Couldn't run the backtest on this window." },
-      profile: unavailableProfile(desc, values, {
-        reason: need === null ? "Needs more history" : `Needs ${need} ${plural(need, "year")}`,
-      }),
+      result: { ok: false, error: message ?? "Couldn't run the backtest on this date range." },
+      profile: unavailableProfile(desc, values, { reason: "Needs more history" }),
     }
   }
   try {
-    const value = runBench(inputs.candles, configFor(inputs, built.warmup), built)
+    const value = runBench(window.candles, configFor(window, inputs, built.warmup), built)
     return { result: { ok: true, value }, profile: profileFromResult(desc, values, value) }
   } catch (error) {
     const message = error instanceof Error ? error.message : null
     return {
-      result: { ok: false, error: message ?? "Couldn't run the backtest on this window." },
+      result: { ok: false, error: message ?? "Couldn't run the backtest on this date range." },
       profile: unavailableProfile(desc, values, {
-        error: message ?? "Couldn't run this profile on this window.",
+        error: message ?? "Couldn't run this profile on this date range.",
       }),
     }
   }
@@ -341,11 +364,13 @@ export function evaluateGrid(
   if (inputs.candles.length === 0) return []
   const axes = gridAxes(desc, params)
   if (!axes) return []
+  const window = resolveWindow(inputs.candles, inputs.range)
+  if (!window) return []
   return axes.ys.map((yv) =>
     axes.xs.map((xv) => {
       try {
         const strategy = desc.build({ ...params, [axes.axName]: xv, [axes.ayName]: yv })
-        const ran = runBench(inputs.candles, configFor(inputs, strategy.warmup), strategy)
+        const ran = runBench(window.candles, configFor(window, inputs, strategy.warmup), strategy)
         return metric === "sats" ? ran.stats.satsAlpha : ran.stats.equityAlpha
       } catch {
         return NaN

@@ -23,6 +23,7 @@ import { InfoTip } from "@/components/ui/info-tip"
 import { Loading } from "@/components/ui/loading"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
+import { DateRangeField } from "./DateRangeField"
 import { buildCurveData } from "@/lib/bench/curve"
 import { useIsomorphicLayoutEffect, useReducedMotion } from "@/hooks/use-chart-motion"
 import { BenchSample } from "./BenchSample"
@@ -45,7 +46,13 @@ import {
   type StrategyDesc,
 } from "@/lib/bench/strategies"
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
-import { defaultWindow, windowOptions } from "@/lib/bench/windows"
+import {
+  candleDayRange,
+  defaultDateRange,
+  windowBounds,
+  windowStartIndex,
+  type DateRange,
+} from "@/lib/bench/windows"
 import { RUN_CHART_MS, RUN_LAND, RUN_STEP, runStepDelay, type LandingBeat } from "@/lib/bench/reveal"
 import { DuelStage } from "./DuelStage"
 import {
@@ -56,8 +63,8 @@ import {
   gridAxes as computeGridAxes,
   resultEndsInCash,
   runSelection,
+  resolveWindow,
   sidebarProfiles,
-  startIndexFor,
   type AlignedRun,
   type ProfileRun,
   type RunInputs,
@@ -70,6 +77,8 @@ import { cn } from "@/lib/utils"
 
 type Status = "loading" | "ready" | "error"
 type Pane = "money" | "results"
+
+const EMPTY_RANGE: DateRange = { start: "", end: "" }
 
 const shortDay = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
 
@@ -143,7 +152,7 @@ export function BenchBody() {
   const [feeBps, setFeeBpsState] = React.useState(10)
   const [dca, setDcaState] = React.useState(50)
   const [capital, setCapitalState] = React.useState(1000)
-  const [periodYears, setPeriodYears] = React.useState(2)
+  const [dateRange, setDateRange] = React.useState<DateRange | null>(null)
   const [tab, setTab] = React.useState<"ledger" | "lab">("ledger")
   const [metricState, setMetricState] = React.useState<"sats" | "equity">("sats")
   // "auto" lets the run pick the reading: a strategy that ends in cash holds 0
@@ -332,7 +341,7 @@ export function BenchBody() {
     setFeeBpsState(10)
     setDcaState(50)
     setCapitalState(1000)
-    setPeriodYears(defaultWindow(candles.length))
+    setDateRange(null)
   }
 
   const selectProfile = (id: string) => {
@@ -386,10 +395,12 @@ export function BenchBody() {
   const built = build.strategy
   const buildError = build.error
 
-  // One shared window for the hero AND every card: full candle array in, explicit
-  // start out. The options are derived from the series actually loaded, so "4Y"
-  // can no longer silently mean two years.
-  const offeredYears = React.useMemo(() => windowOptions(candles.length), [candles.length])
+  // One shared date range for the hero AND every card: full candle array in,
+  // explicit UTC start/end days out. The calendar bounds come from the loaded
+  // series, and pre-range candles only warm indicators.
+  const calendar = React.useMemo(() => candleDayRange(candles), [candles])
+  const fallbackRange = React.useMemo(() => defaultDateRange(candles), [candles])
+  const activeRange = dateRange ?? fallbackRange ?? EMPTY_RANGE
 
   /** The money half of a run, shared by the hero and every card. */
   const moneyCfg = React.useMemo(
@@ -404,8 +415,8 @@ export function BenchBody() {
   )
 
   const inputs = React.useMemo<RunInputs>(
-    () => ({ candles, years: periodYears, money: moneyCfg }),
-    [candles, periodYears, moneyCfg],
+    () => ({ candles, range: activeRange, money: moneyCfg }),
+    [candles, activeRange, moneyCfg],
   )
   const deferredInputs = React.useDeferredValue(inputs)
   const deferredParams = React.useDeferredValue(params)
@@ -432,8 +443,8 @@ export function BenchBody() {
   // input is a deferred snapshot: the chart is an annotation, so the `fill`
   // path may catch up a frame later while the controls stay synchronous.
   const chartInput = React.useMemo(
-    () => ({ built, result, params, years: periodYears }),
-    [built, result, params, periodYears],
+    () => ({ built, result, params }),
+    [built, result, params],
   )
   const deferredChartInput = React.useDeferredValue(chartInput)
   const curveData = React.useMemo(() => {
@@ -445,7 +456,6 @@ export function BenchBody() {
         source,
         desc,
         params: chart.params,
-        years: chart.years,
         result: chart.result.value,
       })
     } catch {
@@ -453,23 +463,23 @@ export function BenchBody() {
     }
   }, [deferredChartInput, candles, source, desc])
 
-  /** What the plan really puts in over the simulated window, from the same weekly
-   *  boundaries the engine injects on — so the promise and the run agree. */
+  /** What the plan really puts in over the simulated date range, from the same
+   *  weekly boundaries the engine injects on - so the promise and the run agree. */
   const contributed = React.useMemo(() => {
-    const start = startIndexFor(candles.length, periodYears, built?.warmup ?? 0)
-    return contributionFor(candles, start, plan)
-  }, [candles, periodYears, built, plan])
+    const resolved = resolveWindow(candles, activeRange)
+    if (!resolved) return null
+    const start = windowStartIndex(resolved.bounds, built?.warmup ?? 0)
+    return contributionFor(resolved.candles, start, plan)
+  }, [candles, activeRange, built, plan])
 
   const noisy = contributed !== null && isNoisyPlan(plan.initialCapital, contributed.total - plan.initialCapital)
 
-  // A window the series cannot serve must not stay selected after the data lands
-  // (a stale 4Y against 730 candles).
+  // A range outside the loaded candles must not stay selected after the data
+  // lands or changes; fall back to the default last-two-years range.
   React.useEffect(() => {
-    if (candles.length === 0) return
-    if (!offeredYears.includes(periodYears as (typeof offeredYears)[number])) {
-      setPeriodYears(defaultWindow(candles.length))
-    }
-  }, [candles.length, offeredYears, periodYears])
+    if (!dateRange || candles.length === 0) return
+    if (!windowBounds(candles, dateRange)) setDateRange(defaultDateRange(candles))
+  }, [candles, dateRange])
 
   React.useEffect(() => {
     if (metricChoice.current !== "auto" || !result) return
@@ -506,7 +516,7 @@ export function BenchBody() {
     const currentPlan = moneyPlan(mode, money.capital, money.dca)
     const currentInputs: RunInputs = {
       candles,
-      years: periodYears,
+      range: activeRange,
       money: {
         initialCapital: currentPlan.initialCapital,
         weeklyDCA: currentPlan.weeklyDCA,
@@ -646,8 +656,8 @@ export function BenchBody() {
       <Notice
         title="Not enough history"
         body={result.error}
-        hint="Shorten the periods or choose a longer window, then run the backtest again."
-        action={<BackStep onClick={scrollToSetup}>Change the window</BackStep>}
+        hint="Shorten the periods or pick a longer date range, then run the backtest again."
+        action={<BackStep onClick={scrollToSetup}>Change the date range</BackStep>}
       />
     ) : (
       <>
@@ -688,17 +698,6 @@ export function BenchBody() {
     <div ref={rootRef} className="mt-8 pb-8">
       <div className="mb-4">
         <h1 className="typo-heading-02-semibold leading-tight text-fg-loud">Benchmark</h1>
-        <p className="typo-label-02-regular mt-1.5 leading-normal text-fg-normal">
-          {status === "ready" && source ? (
-            <>
-              <span className="font-semibold text-accent-strong">Live:</span> {source} daily, {formatCount(candles.length)} {plural(candles.length, "candle")}, USD
-            </>
-          ) : status === "error" ? (
-            "Couldn't load price history"
-          ) : (
-            <span aria-hidden className="boot-skeleton inline-block h-3 w-56 align-middle" />
-          )}
-        </p>
       </div>
 
       {status === "error" ? (
@@ -761,7 +760,7 @@ export function BenchBody() {
                         ? `${formatCount(profile.trades)} ${plural(profile.trades, "trade")}`
                         : "-"
                     }`
-                  : (profile.reason ?? (profile.invalidParams ? "Check parameters" : "Unavailable on this window"))
+                  : (profile.reason ?? (profile.invalidParams ? "Check parameters" : "Unavailable in this date range"))
                 return (
                   <button
                     key={profile.desc.id}
@@ -871,9 +870,10 @@ export function BenchBody() {
               setDca={setDca}
               feeBps={feeBps}
               setFeeBps={setFeeBps}
-              offeredYears={offeredYears}
-              periodYears={periodYears}
-              setPeriodYears={setPeriodYears}
+              range={activeRange}
+              minDate={calendar?.min ?? ""}
+              maxDate={calendar?.max ?? ""}
+              onRangeChange={setDateRange}
               contributed={contributed?.total ?? null}
               weeklyCount={contributed?.deposits ?? 0}
               noisy={noisy}
@@ -957,9 +957,9 @@ export function BenchBody() {
                       />
                       {result.value.stats.days < 180 && (
                         <Caveat>
-                          Short window: this strategy needs {formatCount(result.value.stats.indicatorWarmup)} days of
+                          Short date range: this strategy needs {formatCount(result.value.stats.indicatorWarmup)} days of
                           history before it can trade, leaving only {formatCount(result.value.stats.days)} to compare.
-                          Shorten the periods or choose a longer window, then run the backtest again.
+                          Shorten the periods or pick a longer date range, then run the backtest again.
                         </Caveat>
                       )}
                     </div>
@@ -1169,9 +1169,10 @@ function MoneyFields({
   setDca,
   feeBps,
   setFeeBps,
-  offeredYears,
-  periodYears,
-  setPeriodYears,
+  range,
+  minDate,
+  maxDate,
+  onRangeChange,
   contributed,
   weeklyCount,
   noisy,
@@ -1184,10 +1185,11 @@ function MoneyFields({
   setDca: (v: number) => void
   feeBps: number
   setFeeBps: (v: number) => void
-  offeredYears: number[]
-  periodYears: number
-  setPeriodYears: (v: number) => void
-  /** Everything this plan puts in over the simulated window, or null before the
+  range: DateRange
+  minDate: string
+  maxDate: string
+  onRangeChange: (v: DateRange) => void
+  /** Everything this plan puts in over the simulated date range, or null before the
    *  candles land. Comes from the engine's own weekly boundaries. */
   contributed: number | null
   weeklyCount: number
@@ -1195,7 +1197,7 @@ function MoneyFields({
 }) {
   return (
     <div>
-      <div className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+      <div className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
         {mode !== "weekly" ? (
           <div className="bench-field-in">
             <Slider
@@ -1234,12 +1236,13 @@ function MoneyFields({
           value={feeBps}
           onChange={setFeeBps}
         />
-        <Choice
-          label="Window"
-          hint="How many years of recent price history the backtest covers. Every profile is compared over this same window; earlier candles only warm up indicators."
-          value={String(periodYears)}
-          options={offeredYears.map((years) => ({ value: String(years), label: `${years}Y` }))}
-          onChange={(v) => setPeriodYears(Number(v))}
+        <DateRangeField
+          label="Date range"
+          hint="Start and end dates for the backtest. Every profile is compared over this same range; candles before the start only warm up indicators."
+          value={range}
+          min={minDate}
+          max={maxDate}
+          onChange={onRangeChange}
         />
       </div>
 
@@ -1450,6 +1453,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
     [pts],
   )
   const rows: Array<[string, string, string]> = [
+    ["Paid in", usd(s.invested), usd(s.invested)],
     ["Final equity", usd(s.finalStrat), usd(s.finalBase)],
     ["Sats stacked", sats(s.satsStrat), sats(s.satsBase)],
     ["Max drawdown", formatMdd(s.mddStrat), formatMdd(s.mddBase)],
@@ -1860,7 +1864,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
         <div>
           <h2 className="typo-label-03-semibold leading-snug text-balance text-fg-loud">Try neighbouring settings</h2>
           <p className="typo-body-02-regular mt-1 max-w-prose text-fg-normal text-pretty">
-            Each cell re-runs the whole backtest on the same window. Click or tap a cell to load its settings.
+            Each cell re-runs the whole backtest on the same date range. Click or tap a cell to load its settings.
           </p>
         </div>
         <Choice
@@ -1881,7 +1885,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
         </p>
       ) : best ? (
         <p className="typo-label-02-medium mt-3 max-w-prose leading-normal text-fg-normal text-pretty">
-          No setting beats the baseline on this window. Try a wider window or other periods.
+          No setting beats the baseline in this date range. Try a longer date range or other periods.
         </p>
       ) : null}
 
