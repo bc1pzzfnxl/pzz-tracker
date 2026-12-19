@@ -163,20 +163,19 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                     to its own line, still right-aligned. */}
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <p className="typo-label-02-semibold min-w-0 truncate text-fg-loud">{source.label}</p>
-                  <p className="typo-label-01-medium ml-auto shrink-0 tabular-nums text-fg-soft">{balanceText}</p>
+                  <p className="typo-label-01-medium ml-auto min-w-0 tabular-nums text-fg-soft">{balanceText}</p>
                 </div>
-                <div className="mt-1 flex min-w-0 items-start gap-2">
-                  <p className="min-w-0 flex-1 break-all font-mono typo-label-01-regular leading-relaxed text-fg-soft">
+                <div className="mt-2 flex items-start gap-2 rounded-xl bg-surface-soft p-2.5">
+                  <p className="min-w-0 flex-1 break-all font-mono typo-label-01-regular leading-relaxed text-fg-normal">
                     {source.descriptor}
-                    <span className="font-sans">
-                      {" · "}
-                      {source.kind === "extkey"
-                        ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
-                        : (source.standard ?? "address")}
-                    </span>
                   </p>
                   <CopySourceButton text={source.descriptor} kind={source.kind} />
                 </div>
+                <p className="typo-label-01-regular mt-1 text-fg-soft">
+                  {source.kind === "extkey"
+                    ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
+                    : (source.standard ?? "address")}
+                </p>
                 <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => setInvested(source.id, invested)} />
               </div>
               <div className="flex shrink-0 items-center justify-end gap-1">
@@ -256,36 +255,39 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
 /** Full source descriptor with a copy action; keeps the full xpub/address in
  *  the DOM and on the clipboard, while the label above stays compact. */
 function CopySourceButton({ text, kind }: { text: string; kind: VaultSource["kind"] }) {
-  const [copied, setCopied] = React.useState(false)
+  const [state, setState] = React.useState<"idle" | "copied" | "error">("idle")
   const label = kind === "address" ? "address" : "extended pubkey"
 
   React.useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1600)
+    if (state === "idle") return
+    const timer = window.setTimeout(() => setState("idle"), 1600)
     return () => window.clearTimeout(timer)
-  }, [copied])
+  }, [state])
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
-      setCopied(true)
+      setState("copied")
     } catch {
-      setCopied(false)
+      setState("error")
     }
   }
+
+  const copied = state === "copied"
+  const failed = state === "error"
 
   return (
     <button
       type="button"
       onClick={() => void copy()}
-      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      aria-label={`Copy ${label}`}
       title={`Copy ${text}`}
-      className="typo-label-01-medium inline-flex h-7 shrink-0 select-none items-center gap-1 rounded-full border border-border-soft bg-surface-white px-2 text-fg-soft outline-none transition-[transform,background-color,color] duration-150 ease-out hover:bg-surface-soft hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-9 focus-visible:ring-2 focus-visible:ring-focus"
+      className={`typo-label-01-medium inline-flex h-7 shrink-0 select-none items-center gap-1 rounded-full border border-border-soft bg-surface-white px-2 outline-none transition-[transform,background-color,color] duration-150 ease-out hover:bg-surface-soft hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus ${failed ? "text-danger-strong" : "text-fg-soft"}`}
     >
       {copied ? <Check aria-hidden size={12} strokeWidth={2.5} /> : <Copy aria-hidden size={12} strokeWidth={2} />}
-      <span aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
+      <span aria-hidden="true">{copied ? "Copied" : failed ? "Failed" : "Copy"}</span>
       <span role="status" aria-live="polite" className="sr-only">
-        {copied ? `${label} copied to clipboard` : ""}
+        {copied ? `${label} copied to clipboard` : failed ? `Copy failed — select the ${label} to copy it manually.` : ""}
       </span>
     </button>
   )
