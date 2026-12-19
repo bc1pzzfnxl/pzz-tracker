@@ -10,6 +10,8 @@ html {
 @layer base {
     body {
         font-family: "Allo", "SF Pro Rounded", ui-rounded, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
     }
 }
 

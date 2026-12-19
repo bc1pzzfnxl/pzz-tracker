@@ -13,7 +13,7 @@ interface DateRangeFieldProps {
 }
 
 const INPUT_CLASS =
-  "h-9 w-full min-w-0 rounded-full border border-border-soft bg-surface-white px-2.5 typo-label-02-medium tabular-nums text-fg-loud outline-none transition-[border-color,box-shadow] duration-150 ease-out pointer-fine:hover:border-border-sub focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus"
+  "h-9 w-full min-w-0 rounded-full border border-border-soft bg-surface-white px-2.5 typo-label-02-medium tabular-nums text-fg-loud outline-none transition-[border-color,box-shadow] duration-150 ease-out pointer-fine:hover:border-border-sub focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:text-[16px]"
 
 /** Two native date inputs: inclusive UTC start/end days for the bench range.
  *  Keeping the pair in order means a date change can never submit an empty or

@@ -27,6 +27,12 @@ under reduced motion). `Adjust the money` scrolls back to `Set up` while keeping
 the results visible; `Start over` resets to `Dual MA Crossover`, money defaults
 and the pre-run placeholder while focusing the `Profiles` heading.
 
+The section titles (`Set up`, `Curves & data`, `Results`) share the
+`typo-heading-01-semibold` step under the page `h1`, beneath
+`typo-label-01-semibold` uppercase overlines. The date inputs in
+[[src/components/bench/DateRangeField.tsx#DateRangeField]] keep 16px text on
+coarse pointers so iOS Safari never zooms the page.
+
 ### A dead end names its exit
 
 When the parameters cannot build, or the selected date range has too little

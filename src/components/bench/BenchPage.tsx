@@ -917,7 +917,7 @@ export function BenchBody() {
               <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Curves &amp; data</p>
               <h2
                 id="curves-title"
-                className="typo-heading-02-semibold mt-1 text-balance leading-tight text-fg-loud"
+                className="typo-heading-01-semibold mt-1 text-balance leading-tight text-fg-loud"
               >
                 Rule lab &amp; results
               </h2>
@@ -935,7 +935,7 @@ export function BenchBody() {
                     <h3
                       ref={resultsHeadingRef}
                       tabIndex={-1}
-                      className="typo-heading-02-semibold mt-1 rounded-sm text-balance leading-tight text-fg-loud outline-none"
+                      className="typo-heading-01-semibold mt-1 rounded-sm text-balance leading-tight text-fg-loud outline-none"
                     >
                       {desc.name} vs {baseline}
                     </h3>
