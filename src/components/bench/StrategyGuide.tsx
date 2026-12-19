@@ -32,7 +32,7 @@ export function StrategyGuide({ rule, how }: Pick<StrategyProfile, "rule" | "how
           <TabsPanel
             key={row.label}
             value={row.label}
-            className="mt-3 rounded-xl border border-border-soft bg-surface-white px-4 py-3"
+            className="strategy-guide-panel mt-3 rounded-xl border border-border-soft bg-surface-white px-4 py-3"
           >
             <p className="max-w-prose typo-body-02-regular text-fg-normal text-pretty">{row.text}</p>
           </TabsPanel>

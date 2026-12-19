@@ -60,6 +60,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 }
 
 // `overlayClassName` styles the backdrop, as on SheetContent (e.g. a plain dim instead of the blur).
+// Reduced motion keeps the 200 ms opacity fade (matching the overlay) but drops the 0.95 scale movement.
 function DialogContent({
   className,
   overlayClassName,
@@ -71,7 +72,7 @@ function DialogContent({
       <DialogOverlay className={overlayClassName} />
       <DialogContentPrimitive
         className={cn(
-          "bg-surface-white text-fg-loud fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] gap-4 overflow-y-auto rounded-xl p-6 shadow-[0_12px_40px_rgb(0_0_0/0.16)] outline-none transition-[opacity,scale] duration-200 data-closed:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 sm:max-w-lg",
+          "bg-surface-white text-fg-loud fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] gap-4 overflow-y-auto rounded-xl p-6 shadow-[0_12px_40px_rgb(0_0_0/0.16)] outline-none transition-[opacity,scale] duration-200 data-closed:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-[opacity] motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100 sm:max-w-lg",
           className,
         )}
         {...props}

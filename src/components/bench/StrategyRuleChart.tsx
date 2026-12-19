@@ -225,12 +225,17 @@ export function TracePriceChart({
       role="img"
       aria-label={`Daily BTC price candles with ${data.stats.buys} buys and ${data.stats.sells} sells marked`}
     >
+      {/* Rule lab charts pre-reveal while hidden and update on every tuning
+          step; snap data changes statically instead of re-morphing paths or
+          y-domains on each change. */}
       <ComposedChart
         data={rows}
         margin={showAxis ? CHART_MARGIN : { ...CHART_MARGIN, bottom: 8 }}
         aspectRatio=""
         style={{ height: "100%" }}
-        animationDuration={500}
+        animationDuration={0}
+        yDomainTween={false}
+        yDomainTweenDuration={0}
       >
         <Grid horizontal numTicksRows={4} />
         <Candlestick
@@ -340,12 +345,15 @@ export function TraceIndicatorChart({
       role="img"
       aria-label={`${data.primaryLabel}${data.secondaryLabel ? ` and ${data.secondaryLabel}` : ""} with thresholds and strategy signals`}
     >
+      {/* Same static live-update snap as the price lane above. */}
       <ComposedChart
         data={rows}
         margin={showAxis ? CHART_MARGIN : { ...CHART_MARGIN, bottom: 8 }}
         aspectRatio=""
         style={{ height: "100%" }}
-        animationDuration={500}
+        animationDuration={0}
+        yDomainTween={false}
+        yDomainTweenDuration={0}
         yDomains={domains}
         maxBarSize={5}
       >

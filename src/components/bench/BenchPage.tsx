@@ -740,7 +740,8 @@ export function BenchBody() {
                     "pointer-events-none absolute top-0 left-0 z-0 rounded-2xl border border-accent-border bg-accent-tint",
                     pillReady &&
                       !reduce &&
-                      "transition-[transform,width,height] duration-[260ms] ease-out motion-reduce:transition-none",
+                      // Profile cards share the row box dimensions, so a transform-only slide keeps the pill in sync.
+                      "transition-[transform] duration-[260ms] ease-out motion-reduce:transition-none",
                   )}
                   style={{
                     width: pill.width,
@@ -1196,28 +1197,32 @@ function MoneyFields({
     <div>
       <div className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         {mode !== "weekly" ? (
-          <Slider
-            label="Start capital"
-            hint="Cash you put in on day one. A larger amount makes the same percentage gain worth more dollars."
-            display={usd(capital)}
-            min={250}
-            max={10000}
-            step={250}
-            value={capital}
-            onChange={setCapital}
-          />
+          <div className="bench-field-in">
+            <Slider
+              label="Start capital"
+              hint="Cash you put in on day one. A larger amount makes the same percentage gain worth more dollars."
+              display={usd(capital)}
+              min={250}
+              max={10000}
+              step={250}
+              value={capital}
+              onChange={setCapital}
+            />
+          </div>
         ) : null}
         {mode !== "now" ? (
-          <Slider
-            label="Weekly buy"
-            hint="Cash added every Monday over the test window. The baseline invests each deposit straight away; the strategy spends it only when its rules say so."
-            display={`${usd(dca)}/wk`}
-            min={5}
-            max={500}
-            step={5}
-            value={dca}
-            onChange={setDca}
-          />
+          <div className="bench-field-in">
+            <Slider
+              label="Weekly buy"
+              hint="Cash added every Monday over the test window. The baseline invests each deposit straight away; the strategy spends it only when its rules say so."
+              display={`${usd(dca)}/wk`}
+              min={5}
+              max={500}
+              step={5}
+              value={dca}
+              onChange={setDca}
+            />
+          </div>
         ) : null}
         <Slider
           label="Fee"

@@ -641,33 +641,48 @@ select {
 @layer components {
     /* The static pre-hydration skeleton: plain markup, same shimmer pace as
        skullet's slow sweep, held still under reduced motion. Layered so the
-       radius utilities (rounded-full, rounded-none) can override the default. */
+       radius utilities (rounded-full, rounded-none) can override the default.
+       The highlight is a compositor-only sweep layer: a pseudo-element 220%
+       wide slid across the bar with transform instead of repainting a
+       background gradient every frame. */
     .boot-skeleton {
+        position: relative;
+        overflow: hidden;
         border-radius: var(--skullet-radius);
-        background:
-            linear-gradient(
-                    100deg,
-                    var(--skullet-base) 35%,
-                    var(--skullet-highlight) 50%,
-                    var(--skullet-base) 65%
-                )
-                0 0 / 220% 100% var(--skullet-base);
+        background: var(--skullet-base);
+    }
+
+    .boot-skeleton::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 220%;
+        background: linear-gradient(
+            100deg,
+            var(--skullet-base) 35%,
+            var(--skullet-highlight) 50%,
+            var(--skullet-base) 65%
+        );
         animation: boot-skeleton-sweep 2.4s linear infinite;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .boot-skeleton {
-            animation: none;
+        .boot-skeleton::after {
+            display: none;
         }
     }
 }
 
+/* A 220%-wide layer translated from -65% to +65% of its own width matches the
+   old 120% → -120% background-position travel of the 220% gradient. */
 @keyframes boot-skeleton-sweep {
     from {
-        background-position: 120% 0;
+        transform: translateX(-65%);
     }
     to {
-        background-position: -120% 0;
+        transform: translateX(65%);
     }
 }
 
@@ -699,24 +714,23 @@ html[data-boot="empty"] #boot-empty {
 
 /* The guide's tab pill travels between phases with the same 200 ms ease-out
    slide as the pane's segmented controls. TabsIndicator positions it from the
-   Tabs CSS vars; the first placement and reduced motion stay instant. */
+   Tabs CSS vars; only the horizontal offset moves between the equal-width tabs,
+   so the glide runs on the compositor via transform alone. The first placement
+   and reduced motion stay instant. */
 .strategy-guide-indicator {
     position: absolute;
     top: var(--active-tab-top);
-    left: var(--active-tab-left);
+    left: 0;
     width: var(--active-tab-width);
     height: var(--active-tab-height);
+    transform: translateX(var(--active-tab-left));
     border-radius: 9999px;
     background: var(--surface-white);
     box-shadow:
         0 1px 2px var(--thumb-shadow),
         0 0 0 1px var(--border-soft);
     pointer-events: none;
-    transition:
-        top 200ms var(--ease-out),
-        left 200ms var(--ease-out),
-        width 200ms var(--ease-out),
-        height 200ms var(--ease-out);
+    transition: transform 200ms var(--ease-out);
 }
 
 .strategy-guide-indicator:not([data-visible]) {
@@ -730,6 +744,24 @@ html[data-boot="empty"] #boot-empty {
 @media (prefers-reduced-motion: reduce) {
     .strategy-guide-indicator {
         transition: none;
+    }
+}
+
+/* Phase copy fades in when a panel becomes selected. UI SDK Tabs toggles
+   data-selected on the selected panel (and leaves inactive panels unmounted
+   here), so the keyframe restarts per phase switch without replaying on
+   unrelated renders. Opacity only: no movement or height animation, and the
+   gentle fade is kept under reduced motion. */
+.strategy-guide-panel[data-selected] {
+    animation: strategy-guide-panel-in 120ms var(--ease-out) both;
+}
+
+@keyframes strategy-guide-panel-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
     }
 }
 
@@ -888,5 +920,39 @@ html[data-boot="empty"] #boot-empty {
         inset: 0 0 auto;
         visibility: hidden;
         pointer-events: none;
+    }
+}
+
+/* Money fields that appear when the contribution mode is switched: a short
+   rise and fade on mount only, so unrelated re-renders stay still. Reduced
+   motion keeps the fade and drops the travel. */
+.bench-field-in {
+    animation: bench-field-in 160ms var(--ease-out) both;
+}
+
+@keyframes bench-field-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes bench-field-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bench-field-in {
+        animation-name: bench-field-fade-in;
+        animation-duration: 150ms;
     }
 }

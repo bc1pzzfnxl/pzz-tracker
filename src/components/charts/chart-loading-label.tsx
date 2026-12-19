@@ -1,6 +1,6 @@
 "use client";
 
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ShimmeringText } from "../shimmering-text";
 import {
@@ -22,17 +22,24 @@ export function ChartLoadingLabel({
   className,
   exiting = false,
 }: ChartLoadingLabelProps) {
+  const prefersReducedMotion = useReducedMotion();
+
   if (!text.trim()) {
     return null;
   }
 
   return (
     <m.div
-      animate={{
-        y: exiting ? LOADING_LABEL_EXIT_Y_PX : 0,
-        opacity: exiting ? 0 : 1,
-        filter: exiting ? "blur(2px)" : "blur(0px)",
-      }}
+      // Reduced motion: fade opacity only, with no vertical movement or blur.
+      animate={
+        prefersReducedMotion
+          ? { opacity: exiting ? 0 : 1 }
+          : {
+              y: exiting ? LOADING_LABEL_EXIT_Y_PX : 0,
+              opacity: exiting ? 0 : 1,
+              filter: exiting ? "blur(2px)" : "blur(0px)",
+            }
+      }
       aria-live="polite"
       className={cn(
         "pointer-events-none absolute inset-0 flex items-center justify-center",
@@ -40,13 +47,17 @@ export function ChartLoadingLabel({
       )}
       initial={false}
       role="status"
-      transition={{
-        duration: LOADING_LABEL_EXIT_S,
-        ease: [...LINE_LOADING_PULSE_EASE],
-      }}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0.18, ease: [...LINE_LOADING_PULSE_EASE] }
+          : {
+              duration: LOADING_LABEL_EXIT_S,
+              ease: [...LINE_LOADING_PULSE_EASE],
+            }
+      }
     >
       <ShimmeringText
-        className="whitespace-nowrap font-medium text-sm tracking-normal [--color:var(--muted-foreground)] [--shimmering-color:var(--foreground)]"
+        className="whitespace-nowrap font-medium text-sm tracking-normal [--color:var(--muted-foreground)]"
         text={text}
       />
     </m.div>

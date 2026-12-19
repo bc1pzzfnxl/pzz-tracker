@@ -43,7 +43,18 @@ shows a skeleton only while it is still empty, then reveals. A failed feed shows
 an error explaining what could not load and a `Retry loading` button, and a ready
 wallet with no coins or no transactions keeps its empty copy with a next step. In [[src/components/bench/BenchPage.tsx#BenchBody]]
 the whole Workbench is skeletonised until the candle feed settles; its inline
-status line shows a shimmer bar instead of `loading market data…`.
+status line shows a pulsing label instead of `loading market data…`.
+
+## Loading chart labels
+
+`ChartLoadingLabel` fades out with `ShimmeringText`
+([[src/components/shimmering-text.tsx#ShimmeringText]]), which pulses opacity
+instead of repainting a background gradient each frame.
+
+The pulse runs between 0.55 and 1 and holds at full opacity when stopped or
+under reduced motion. While exiting with normal motion, the wrapper fades,
+drops 30 px and blurs slightly; under `prefers-reduced-motion` it fades opacity
+only for 180 ms with no movement or blur.
 
 ## Boot skeleton
 
@@ -51,7 +62,7 @@ The client-only island's first HTML is a static `#boot-skeleton` mirroring the m
 
 An inline head script reads the vault key ([[src/lib/vault.ts#VAULT_STORAGE_KEY]]) before paint and calls [[src/lib/vault.ts#bootVaultIsEmpty]], serialized into the script at build time from that exported self-contained predicate, to set `data-boot="empty"` when no valid source exists ([[src/lib/vault.ts#normalizeVault]] validates each row through the same function); CSS then shows either the empty grid (EmptyHero copy, Spot, Fees) or the full eight-tile grid. The header, nav labels and empty-hero wording are rendered at build time from shared copy ([[src/lib/copy.ts#BRAND_NAME]], [[src/lib/copy.ts#SHELL_LABELS]], [[src/lib/copy.ts#EMPTY_HERO_COPY]]) that the live components render too, and the inline theme script shares [[src/lib/theme.ts#THEME_STORAGE_KEY]] and [[src/lib/theme.ts#THEME_COLORS]] with the app theme code. Both variants repeat the real header and footer and mirror each tile's sample geometry — Activity's six rows, Coins' five UTXOs and coin-size strip, the four chart blocks, Fees' columns — so the bars land in the same boxes as the skullet skeleton that takes over.
 
-It uses the same tokens and a CSS shimmer (`--skullet-radius` as the default bar radius, so `rounded-full` and `rounded-none` match skullet's pills and blocks); the theme class is already on `<html>`, so it paints in the correct appearance before any JavaScript runs. The inline shimmer is pure CSS and stops under `prefers-reduced-motion`; inside the app skullet handles reduced motion itself (bars hold still).
+It uses the same tokens and a CSS sweep (`--skullet-radius` as the default bar radius, so `rounded-full` and `rounded-none` match skullet's pills and blocks): a 220%-wide highlight layer translates across each bar on the compositor instead of repainting a background gradient. The theme class is already on `<html>`, so it paints in the correct appearance before any JavaScript runs. The inline sweep stops under `prefers-reduced-motion` (the highlight layer is hidden, leaving the calm base bar); inside the app skullet handles reduced motion itself (bars hold still).
 
 [[src/components/AppShell.tsx#AppShell]] removes the boot frame in a layout effect, so React's first measured skeleton paints in the same frame with no overlap or blank frame; skullet's shape memory is still cleared on entry and `pagehide`. The hand-off keeps layout shift low: a throttled audit measured a cumulative layout shift of about 0.03.
 

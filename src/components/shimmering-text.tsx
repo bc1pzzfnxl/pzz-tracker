@@ -4,31 +4,21 @@ import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Highlight band painted across the text. The gradient is 3× the text width
- * with the band in its middle third, so at either end of the sweep the visible
- * window is solid `--color` and the band enters/leaves fully off-text.
- */
-const SHIMMER_GRADIENT =
-  "linear-gradient(90deg, var(--color) 0%, var(--color) 40%, var(--shimmering-color) 50%, var(--color) 60%, var(--color) 100%)";
-const SHIMMER_BG_SIZE = "300% 100%";
-/** Band off the right edge → band off the left edge (left-to-right sweep). */
-const SWEEP_FROM = "100% 0%";
-const SWEEP_TO = "0% 0%";
+const PULSE_MIN_OPACITY = 0.55;
 
 export type ShimmeringTextProps = Omit<
   ComponentProps<typeof m.span>,
   "children"
 > & {
-  /** The text to render with the shimmering effect. */
+  /** The text to render with the pulsing loading effect. */
   text: string;
   /**
-   * Duration in seconds for one shimmer sweep across the text.
+   * Duration in seconds for one opacity pulse cycle.
    * @defaultValue 1.5
    */
   duration?: number;
   /**
-   * Pause the shimmer (e.g. when the hero leaves the viewport).
+   * Pause the pulse (e.g. when the loading label leaves the viewport).
    * @defaultValue false
    */
   paused?: boolean;
@@ -51,31 +41,25 @@ export function ShimmeringText({
   const reducedMotion = useReducedMotion();
   const stopped = isStopped || paused || reducedMotion === true;
 
-  // One gradient across the whole run (rather than per-character colors), so
-  // the highlight is a smooth band and RTL / cursive scripts keep their glyph
-  // joining and visual order.
+  // Loading label pulse: opacity is compositor-friendly, unlike a clipped
+  // gradient whose background-position repaints the text every frame. Stopped
+  // and reduced-motion states hold the text at full opacity.
   return (
     <LazyMotion features={domAnimation}>
       <m.span
         animate={
           stopped
-            ? { backgroundPosition: SWEEP_TO }
-            : { backgroundPosition: [SWEEP_FROM, SWEEP_TO] }
+            ? { opacity: 1 }
+            : { opacity: [PULSE_MIN_OPACITY, 1, PULSE_MIN_OPACITY] }
         }
         className={cn(
           "inline-block select-none whitespace-nowrap leading-none",
-          "[--color:var(--muted-foreground)] [--shimmering-color:var(--foreground)]",
+          "[--color:var(--muted-foreground)]",
           className
         )}
-        initial={{ backgroundPosition: SWEEP_FROM }}
+        initial={{ opacity: stopped ? 1 : PULSE_MIN_OPACITY }}
         style={{
-          backgroundImage: SHIMMER_GRADIENT,
-          backgroundSize: SHIMMER_BG_SIZE,
-          backgroundRepeat: "no-repeat",
-          backgroundClip: "text",
-          WebkitBackgroundClip: "text",
-          color: "transparent",
-          WebkitTextFillColor: "transparent",
+          color: "var(--color)",
           ...style,
         }}
         transition={
@@ -86,7 +70,6 @@ export function ShimmeringText({
                 ease: "easeInOut",
                 repeat: Number.POSITIVE_INFINITY,
                 repeatType: "loop",
-                repeatDelay: duration * 0.4,
               }
         }
         {...props}

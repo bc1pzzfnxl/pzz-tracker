@@ -141,3 +141,11 @@ layout runs per frame. `animejs` is removed from the dependencies. The inactive
 Wallet/Benchmark pane also stays laid out at its real width behind the active
 one, so showing a pane does not resize and rerender every chart while the nav
 thumb is moving.
+
+## Update: live Rule lab updates snap
+
+The Benchmark Rule lab recomputes both its price and indicator lanes on every
+tuning step, so their ComposedCharts pass `animationDuration={0}`,
+`yDomainTween={false}` and `yDomainTweenDuration={0}`. A 500 ms path/domain
+morph replayed on each step would queue long tasks while the slider drags; the
+charts snap statically and keep their colors, data and tooltip behavior.

@@ -45,9 +45,10 @@ and unit (`USD` or `sats`). Cards without a value show the reason (`Check
 parameters`, `Unavailable on this window`) and a neutral dash pill.
 
 One shared accent tint (`bg-accent-tint` with `border-accent-border`) glides
-behind the cards, measured against the relative grid (`left/top/width/height`,
-260 ms `--ease-out`); below `xl` it moves in two dimensions as the grid wraps.
-Reduced motion snaps it immediately. The selected card carries the accent check
+behind the cards: the box sits at the measured `left/top/width/height` while
+the slide runs on `transform` only over 260 ms `--ease-out` (width and height
+snap, so layout never animates); below `xl` it slides in two dimensions as the
+grid wraps. Reduced motion snaps it immediately. The selected card carries the accent check
 and accent tag; cards keep `aria-pressed`, a `focus-visible` ring and the short
 press scale. The switcher reads the same runs as the results through the
 run-policy module ([[src/lib/bench/run.ts#sidebarProfiles]]): the chosen profile
@@ -117,12 +118,14 @@ strategy actually does with its parameters.
 the three `Enter`, `Exit`, `Cash` phases as one tab at a time, using the UI
 SDK `Tabs` from `@ui-sdk/react/tabs` (real tablist and panel roles,
 arrow/Home/End keys, `data-selected` state). The selected marker is the SDK's
-`TabsIndicator`: a white pill with the hairline shadow that travels between
-tabs in 200 ms `var(--ease-out)` (no transition on first placement, under
+`TabsIndicator`: a white pill with the hairline shadow whose position comes from
+the SDK's CSS variables and whose horizontal glide runs on `transform` only
+(`translateX`, 200 ms `var(--ease-out)`; no transition on first placement, under
 reduced motion, or when `data-activation-direction` is `none`), matching the
-segmented controls below in `Set up`. The panel is a white bordered card whose text wraps
-inside `max-w-prose` (60–75 characters), not the full card width. The guide is
-keyed by profile id so switching profiles opens again on `Enter`.
+segmented controls below in `Set up`. The panel is a white bordered card whose
+text wraps inside `max-w-prose` (60-75 characters), not the full card width; its
+copy fades in with a 120 ms opacity-only keyframe when a phase becomes selected.
+The guide is keyed by profile id so switching profiles opens again on `Enter`.
 
 | Profile | Enter | Exit | Cash |
 | --- | --- | --- | --- |
@@ -163,7 +166,9 @@ threshold handles below the chart map editable thresholds (`oversold`,
 thresholds (`baseMax`, `zero`) are read-only badges. The chart is `aria-label`led
 on each lane; parameter controls live above in Set up's auto-fit `180px`
 grid. No new dependency: all charts are the vendored Bklit components and
-project tokens.
+project tokens. Rule lab updates snap statically on each tuning change
+(`animationDuration={0}`, `yDomainTween={false}`, `yDomainTweenDuration={0}`)
+instead of re-morphing paths and y-domains while a slider drags.
 
 ## The money model
 
@@ -179,6 +184,11 @@ the metrics table all read that one label.
 | Invest now | start capital | `initialCapital > 0`, no weekly, baseline `LUMP_SUM` |
 | Invest weekly | weekly amount | `initialCapital = 0`, weekly, baseline `PURE_DCA` |
 | Both | both | both, baseline `PURE_DCA` |
+
+Conditional fields (`Start capital` and `Weekly buy`) mount in a `.bench-field-in`
+wrapper, so switching mode eases only the revealed field in with a 160 ms opacity
+fade and 4 px rise (reduced motion keeps a 150 ms opacity-only fade); layout
+never animates and stable fields do not replay.
 
 The `Set up` section prints what the plan really puts in over the simulated window, counted on
 the same Monday boundaries the engine injects on
@@ -295,6 +305,12 @@ at the finish and stays on screen in its final frame: the final values, the
 ring settle, `Final · date` in the footer and a `Replay` button beside
 `Curves in dollars · strategy`. There is no separate verdict card, sat counter
 pair or timeline scrubber; the metrics table below carries the detailed numbers.
+
+One requestAnimationFrame loop drives the race, settle and hold without
+per-frame React state: the clip width, curve heads, crossing rings, trade dots,
+tug bar, legend dollar values, footer day/date and settle ring are painted
+directly onto DOM/SVG refs. React renders only when the lead bucket changes
+(the pill pop) or the scene swaps to its finished verdict.
 
 At `DUEL_MS` the two result tabs and the ledger mount under the still-mounted
 duel without one blanket fade. The curves card lands on
