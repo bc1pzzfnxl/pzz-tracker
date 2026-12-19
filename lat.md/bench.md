@@ -177,23 +177,20 @@ instead of re-morphing paths and y-domains while a slider drags.
 
 ## The money model
 
-Money asks one question — how does it get in — and the baseline follows from the
-answer ([[src/lib/bench/money.ts#moneyPlan]]):
-
-The baseline's name in the copy follows the plan: `DCA` for weekly plans and
-`Buy and hold` when everything goes in on day one. The verdict, the gap chart and
-the metrics table all read that one label.
+Money asks one question - how does it get in - and compares both sides against
+the DCA baseline on that same contribution schedule
+([[src/lib/bench/money.ts#moneyPlan]]). The verdict, the gap chart and the
+metrics table all read the `DCA` baseline label.
 
 | Mode | Fields | Engine |
 | --- | --- | --- |
-| Invest now | start capital | `initialCapital > 0`, no weekly, baseline `LUMP_SUM` |
 | Invest weekly | weekly amount | `initialCapital = 0`, weekly, baseline `PURE_DCA` |
-| Both | both | both, baseline `PURE_DCA` |
+| Both | start capital + weekly amount | both, baseline `PURE_DCA` |
 
-Conditional fields (`Start capital` and `Weekly buy`) mount in a `.bench-field-in`
-wrapper, so switching mode eases only the revealed field in with a 160 ms opacity
-fade and 4 px rise (reduced motion keeps a 150 ms opacity-only fade); layout
-never animates and stable fields do not replay.
+In `Both`, `Start capital` mounts in a `.bench-field-in` wrapper, so it eases in
+with a 160 ms opacity fade and 4 px rise (reduced motion keeps a 150 ms
+opacity-only fade); layout never animates. `Weekly buy` is always present and
+never replays.
 
 The `Set up` section prints what the plan really puts in over the simulated window, counted on
 the same Monday boundaries the engine injects on
@@ -302,7 +299,7 @@ alpha the grid is measured in.
 Pressing `Run the backtest` reveals the Results block below `Rule lab`, plays a duel on the equity chart first, and keeps that duel as the Results hero: the ledger tabs and stats reveal beneath it while `Set up` stays above.
 
 [[src/components/bench/DuelStage.tsx#DuelStage]] is that duel: the two equity
-curves in dollars (Strategy against the baseline, DCA or buy and hold) race
+curves in dollars (Strategy against the DCA baseline) race
 across the chart for `DUEL_RACE_MS` (3.6 s) on
 [[src/lib/bench/reveal.ts#easeInOutCubic]], then settle for `DUEL_SETTLE_MS`
 (520 ms) and hold on the settled verdict pill for `DUEL_HOLD_MS` (280 ms)

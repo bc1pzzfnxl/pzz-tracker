@@ -638,7 +638,7 @@ export function BenchBody() {
 
   const peloton = field?.peloton ?? null
 
-  const baseline = plan.baseline === "LUMP_SUM" ? "buy and hold" : "DCA"
+  const baseline = "DCA"
 
   // Reveal classes are dropped once the scene has settled: an element that
   // keeps a CSS animation inside the hidden ledger panel would otherwise replay
@@ -1212,20 +1212,16 @@ function MoneyFields({
             />
           </div>
         ) : null}
-        {mode !== "now" ? (
-          <div className="bench-field-in">
-            <Slider
-              label="Weekly buy"
-              hint="Cash added every Monday over the test window. The baseline invests each deposit straight away; the strategy spends it only when its rules say so."
-              display={`${usd(dca)}/wk`}
-              min={5}
-              max={500}
-              step={5}
-              value={dca}
-              onChange={setDca}
-            />
-          </div>
-        ) : null}
+        <Slider
+          label="Weekly buy"
+          hint="Cash added every Monday over the test window. The baseline invests each deposit straight away; the strategy spends it only when its rules say so."
+          display={`${usd(dca)}/wk`}
+          min={5}
+          max={500}
+          step={5}
+          value={dca}
+          onChange={setDca}
+        />
         <Slider
           label="Fee"
           hint="Trading fee charged on every buy and sell, in basis points (10 bps = 0.10%). Higher fees hurt strategies that trade often."
@@ -1249,18 +1245,9 @@ function MoneyFields({
       <div className="mt-4">
         <Choice
           label="How the money goes in"
-          hint="Invest now puts everything in on day one. Invest weekly adds a fixed amount each week. Both combines a day-one lump sum with weekly buys."
+          hint="Invest weekly adds a fixed amount each week. Both combines a day-one lump sum with weekly buys."
           value={mode}
           options={[
-            {
-              value: "now",
-              label: (
-                <>
-                  <span className="sm:hidden">Now</span>
-                  <span className="hidden sm:inline">Invest now</span>
-                </>
-              ),
-            },
             {
               value: "weekly",
               label: (
@@ -1281,17 +1268,15 @@ function MoneyFields({
         <span>
           {contributed === null
             ? "Counting the deposits the simulation will actually make…"
-            : mode === "now"
-              ? `${usd(contributed)} in on day one, nothing after.`
-              : mode === "weekly"
-                ? `${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`
-                : `${usd(capital)} in on day one plus ${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`}
+            : mode === "weekly"
+              ? `${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`
+              : `${usd(capital)} in on day one plus ${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`}
         </span>
       </p>
       {noisy ? (
         <Caveat>
           {usd(dca)} a week is under a tenth of the {usd(capital)} you start with, so the weekly buys barely move the
-          result. Raise the weekly buy, or choose Invest now to test the lump sum on its own.
+          result. Raise the weekly buy, or choose Invest weekly to test the recurring plan on its own.
         </Caveat>
       ) : null}
     </div>

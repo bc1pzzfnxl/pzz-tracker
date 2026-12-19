@@ -58,15 +58,16 @@ after 200 ms.
 
 | Mode | Fields | Engine |
 | --- | --- | --- |
-| Invest now | start capital | `initialCapital > 0`, `weeklyDCA = 0`, baseline `LUMP_SUM` |
 | Invest weekly | weekly amount | `initialCapital = 0`, `weeklyDCA > 0`, baseline `PURE_DCA` |
 | Both | both fields | both, baseline `PURE_DCA` |
 
-The baseline follows from the mode, so "DCA style" is gone. The step prints what
-the plan actually puts in over the simulated window — deposits counted on the
-same Monday boundaries the engine injects on (`weeklyDeposits`) — and warns when
-the weekly stream is under a tenth of the lump sum, which is where it stops
-moving the needle.
+Both remaining modes compare against DCA on the same contribution schedule. The
+lump-sum-only `Invest now` mode was removed because it answered a different
+question (lump sum vs buy-and-hold) rather than comparing against DCA. The step
+prints what the plan actually puts in over the simulated window - deposits
+counted on the same Monday boundaries the engine injects on (`weeklyDeposits`) -
+and warns when the weekly stream is under a tenth of the lump sum, which is
+where it stops moving the needle.
 
 `validateConfig` now accepts `initialCapital = 0` and refuses a plan that
 contributes nothing at all. The day-one baseline buy is skipped when there is no

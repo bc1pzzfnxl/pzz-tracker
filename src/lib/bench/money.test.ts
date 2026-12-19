@@ -2,15 +2,6 @@ import { describe, expect, test } from "bun:test"
 import { isNoisyPlan, moneyPlan, weeklyShare } from "./money"
 
 describe("money plan", () => {
-  test("invest now puts the lump in and switches the baseline to lump sum", () => {
-    expect(moneyPlan("now", 1000, 50)).toEqual({
-      mode: "now",
-      initialCapital: 1000,
-      weeklyDCA: 0,
-      baseline: "LUMP_SUM",
-    })
-  })
-
   test("invest weekly starts from nothing and buys every deposit", () => {
     expect(moneyPlan("weekly", 1000, 50)).toEqual({
       mode: "weekly",

@@ -1,10 +1,9 @@
-// One question instead of two sliders: how does the money get in? The baseline
-// follows from the answer, so "lump sum vs weekly DCA" can no longer be an
-// invisible third variable.
+// One question instead of two sliders: how does the money get in? Both plans
+// are compared against the DCA baseline on the same contribution schedule.
 
 import type { BaselineType } from "./engine"
 
-export type ContributionMode = "now" | "weekly" | "both"
+export type ContributionMode = "weekly" | "both"
 
 export interface MoneyPlan {
   mode: ContributionMode
@@ -19,13 +18,10 @@ export interface MoneyPlan {
 export const NOISE_SHARE = 0.1
 
 export function moneyPlan(mode: ContributionMode, capital: number, weekly: number): MoneyPlan {
-  if (mode === "weekly") {
-    return { mode, initialCapital: 0, weeklyDCA: weekly, baseline: "PURE_DCA" }
-  }
   if (mode === "both") {
     return { mode, initialCapital: capital, weeklyDCA: weekly, baseline: "PURE_DCA" }
   }
-  return { mode, initialCapital: capital, weeklyDCA: 0, baseline: "LUMP_SUM" }
+  return { mode: "weekly", initialCapital: 0, weeklyDCA: weekly, baseline: "PURE_DCA" }
 }
 
 /** Weekly top-ups are noise next to the lump: returns the share of the total

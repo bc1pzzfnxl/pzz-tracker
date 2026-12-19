@@ -26,7 +26,7 @@ interface DuelStageProps {
   result: BenchResult
   /** The chosen profile's display name ("Dual MA Crossover"). */
   strategyName: string
-  /** "DCA" or "buy and hold", as the bench copy writes it. */
+  /** The baseline name ("DCA"), as the bench copy writes it. */
   baselineName: string
   /** The verdict pill shown once the race settles. */
   outcome: DuelOutcome
@@ -201,7 +201,7 @@ const setShown = (el: Element | null, shown: boolean) => {
 }
 
 /**
- * The run scene's duel: Strategy and the baseline (DCA or buy and hold) race
+ * The run scene's duel: Strategy and the DCA baseline race
  * across the equity chart in dollars. Both heads sweep the curves with their
  * running values, the leader badge pops when the lead changes, a ring flashes
  * where the curves cross, trade dots bloom as the front reaches them, and the
