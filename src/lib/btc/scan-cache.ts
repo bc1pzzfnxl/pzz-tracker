@@ -32,10 +32,6 @@ export function readHdCache(): Store {
   }
 }
 
-export function getHdCache(extkey: string): HdCacheEntry | undefined {
-  return readHdCache()[extkey]
-}
-
 export function saveHdCache(extkey: string, result: GapScanResult): void {
   const current = readHdCache()
   current[extkey] = {
@@ -45,16 +41,4 @@ export function saveHdCache(extkey: string, result: GapScanResult): void {
     lastScannedAt: result.lastScannedAt,
   }
   storage()?.setItem(STORAGE_KEY, JSON.stringify(current))
-}
-
-export function clearHdCache(extkey?: string): void {
-  const target = storage()
-  if (!target) return
-  if (!extkey) {
-    target.removeItem(STORAGE_KEY)
-    return
-  }
-  const current = readHdCache()
-  delete current[extkey]
-  target.setItem(STORAGE_KEY, JSON.stringify(current))
 }

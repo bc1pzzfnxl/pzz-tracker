@@ -122,11 +122,6 @@ The bench reads four more primitives than the tiles: a range band, a signed line
 | Where the money came from | `Bar` with `baseKey` + `waterfallData` | Own dollars, market, fees |
 | Spread per row | `boxPlotData` + `BarWhisker` + `BarTick` | Is this setting robust or lucky? |
 
-The strategy pills carry a `LineSparkline` of each strategy's equity over the
-window, so picking between four is a comparison rather than four names. It reads
-the same `field` memo as the band: the selected strategy draws the user's
-parameters, the others their defaults.
-
 The equity card switches between dollars and sats with one control under the
 legend. Sats is the unit the bench is built around, and the plot makes the
 verdict visible: a strategy that exits to fiat flattens at zero while DCA climbs.
