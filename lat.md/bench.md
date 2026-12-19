@@ -64,6 +64,18 @@ enumerated specs. Tuning updates the strategy card alpha and the result on
 the spot; changing the profile resets the parameters to that profile's defaults,
 and `Start over` resets the profile, money and results.
 
+Slider moves stay immediate inside the control: [[src/components/bench/Slider.tsx#Slider]]
+owns a draft value for the thumb (with a sent-value queue so a later external
+reset or profile switch adopts the prop) and hands the numeric value to
+[[src/components/bench/BenchPage.tsx#BenchBody]] on a React transition, guarded
+by an epoch so a reset drops stale steps. The selected run, default runs,
+strategy card alphas, envelope band, contribution copy and the Rule lab's
+`buildCurveData` input read deferred snapshots, so React renders only the moved
+control urgently and yields the rest to the next key or pointer event; the
+deferred render settles on the exact engine run. `Run the backtest` recomputes
+from the latest control values, and resets/profile switches remount the slider
+drafts so the thumb and ARIA value never disagree with the workbench.
+
 Every editable control carries a small info button beside its label: the four
 profiles' parameters come from [[src/lib/bench/strategies.ts#ParamSpec]] `hint`,
 and the money fields (`Start capital`, `Weekly buy`, `Fee`, `Window`,
