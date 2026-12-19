@@ -56,22 +56,6 @@ export function mergeActivity(perAddress: ActivityEntry[][]): ActivityEntry[] {
     .sort((a, b) => Number(b.pending) - Number(a.pending) || b.timeMs - a.timeMs)
 }
 
-/** One Esplora page holds at most 25 confirmed transactions. */
-export const ACTIVITY_MAX_PAGES = 4
-
-/**
- * Whether to page further into an address's history. A page is newest-first, so
- * its oldest confirmed transaction tells us how far back we got; we stop once it
- * predates the window (or the per-address cap is reached). Pages without a
- * confirmed transaction (all mempool) cannot be paged.
- */
-export function needsOlderPage(page: MempoolTx[], cutoffMs: number, pagesFetched: number, maxPages = ACTIVITY_MAX_PAGES): boolean {
-  if (page.length === 0 || pagesFetched >= maxPages) return false
-  const times = page.filter((tx) => tx.status.confirmed && tx.status.block_time).map((tx) => (tx.status.block_time ?? 0) * 1000)
-  if (times.length === 0) return false
-  return Math.min(...times) > cutoffMs
-}
-
 /** The pagination cursor: the oldest confirmed txid of a page. */
 export function pageCursor(page: MempoolTx[]): string | undefined {
   for (let i = page.length - 1; i >= 0; i--) if (page[i].status.confirmed) return page[i].txid

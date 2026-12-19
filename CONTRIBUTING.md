@@ -49,5 +49,7 @@ secrets. See [ADR 0009](docs/adr/0009-cloudflare-cli.md).
 - Watch-only means watch-only: no private keys, no seeds, no signing. Any input
   that could accept key material must refuse it by name.
 - Keep secrets out of commits and history. `.env.local` is gitignored.
-- Feed limits are load-bearing: 12 most recent addresses, 4 × 25 txs per
-  address. If you touch the feeds, keep them bounded and cached.
+- Feeds cover every enabled watched address with bounded concurrency (six at a
+  time) and a 90s budget; activity paginates each address's full history with a
+  500-page safety cap, and historical tx pages get a 24h edge cache. Keep the
+  feeds bounded and cached.

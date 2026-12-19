@@ -170,11 +170,6 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                     ? `${formatCount(addresses)} active ${plural(addresses, "address")} · ${source.standard ?? ""}`
                     : (source.standard ?? "address")}
                 </p>
-                {confirming && (
-                  <p className="typo-label-01-regular mt-1 text-danger-strong">
-                    This forgets {source.label} and its invested amount from this browser. Funds stay on-chain.
-                  </p>
-                )}
                 <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => setInvested(source.id, invested)} />
               </div>
               <div className="flex shrink-0 items-center justify-end gap-1">
@@ -191,34 +186,52 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                 >
                   {source.enabled ? "Tracked" : "Paused"}
                 </button>
-                {confirming ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => remove(source.id)}
-                      className={`${PILL} bg-danger-soft text-danger-strong focus-visible:ring-danger`}
-                      aria-label={`Remove source ${source.label} from this browser`}
+                <button
+                  type="button"
+                  onClick={() => remove(source.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && confirming) {
+                      // Disarm without closing the modal.
+                      event.preventDefault()
+                      event.stopPropagation()
+                      setConfirmId(null)
+                    }
+                  }}
+                  className={`typo-label-01-medium inline-flex h-8 w-[7.75rem] shrink-0 select-none items-center justify-center rounded-full px-3 outline-none transition-[transform,background-color,color] duration-[180ms] ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 ${
+                    confirming
+                      ? "bg-danger-soft text-danger-strong focus-visible:ring-danger"
+                      : "bg-transparent text-fg-soft hover:text-danger-strong focus-visible:ring-focus"
+                  }`}
+                  aria-label={
+                    confirming
+                      ? `Confirm remove source ${source.label} from this browser`
+                      : `Remove source ${source.label}`
+                  }
+                >
+                  <span className="inline-grid place-items-center">
+                    <span
+                      aria-hidden="true"
+                      className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
+                        confirming ? "translate-y-[2px] opacity-0" : "translate-y-0 opacity-100"
+                      }`}
                     >
-                      Remove source
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmId(null)}
-                      className={`${PILL} px-2 text-fg-soft hover:text-fg-loud`}
+                      Remove
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
+                        confirming ? "translate-y-0 opacity-100" : "-translate-y-[2px] opacity-0"
+                      }`}
                     >
-                      Keep
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => remove(source.id)}
-                    className={`${PILL} px-2 text-fg-soft hover:text-danger-strong`}
-                    aria-label={`Remove source ${source.label}`}
-                  >
-                    Remove
-                  </button>
-                )}
+                      Confirm remove
+                    </span>
+                  </span>
+                </button>
+                <span role="status" aria-live="polite" className="sr-only">
+                  {confirming
+                    ? `This forgets ${source.label} and its invested amount from this browser. Funds stay on-chain.`
+                    : ""}
+                </span>
               </div>
             </li>
           )
@@ -274,12 +287,11 @@ function InvestedField({
       </label>
       <input
         id={`invested-${source.id}`}
-        type="number"
+        type="text"
         inputMode="decimal"
-        min="0"
-        step="any"
         value={value}
         placeholder="Auto"
+        autoComplete="off"
         onChange={(event) => setValue(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {

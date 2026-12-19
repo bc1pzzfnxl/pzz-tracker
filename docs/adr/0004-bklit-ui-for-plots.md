@@ -100,7 +100,7 @@ the steps green / red, so the levels are context and the movement is the story.
 
 ## Update: a rug on the candles, sparklines in the pills
 
-- The Bitcoin tile marks the wallet's biggest transactions with a rug under the
+- The Bitcoin tile marks every confirmed wallet transaction with a rug under the
   plot: one 2 px tick per day, in the bottom margin. `ChartMarkers` was installed
   and removed the same day — a badge above the plot with an icon, a count and a
   dashed guide is a dashboard pattern that fought a chart whose landmarks are

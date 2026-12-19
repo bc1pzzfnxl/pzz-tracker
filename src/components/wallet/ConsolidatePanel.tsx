@@ -97,10 +97,8 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
           </button>
         ))}
         <input
-          type="number"
+          type="text"
           inputMode="decimal"
-          min="0"
-          step="any"
           value={custom}
           placeholder="e.g. 12"
           aria-label="Custom fee rate in sat per vB"
@@ -112,35 +110,59 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
         />
       </div>
 
-      <div className="mb-4 flex items-center gap-3">
-        <label htmlFor="consolidate-outputs" className="typo-label-02-medium text-fg-normal">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label htmlFor="consolidate-outputs" className="typo-label-02-medium min-w-0 text-fg-normal">
           Outputs
         </label>
         <input
           id="consolidate-outputs"
-          type="number"
+          type="text"
           inputMode="numeric"
-          min="1"
-          max="10"
+          pattern="[0-9]*"
           value={outputs}
           onChange={(event) => setOutputs(Math.min(10, Math.max(1, Math.floor(Number(event.target.value) || 1))))}
-          className="typo-label-02-medium h-9 w-20 rounded-xl border border-border-soft bg-surface-soft px-3 text-center tabular-nums text-fg-loud outline-none pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-label-02-medium h-9 w-20 shrink-0 rounded-xl border border-border-soft bg-surface-soft px-3 text-center tabular-nums text-fg-loud outline-none pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
         />
-        <p className="typo-label-01-regular text-fg-soft">Fewer outputs make the consolidation cheaper.</p>
+        <p className="typo-label-01-regular min-w-0 max-w-full break-words text-fg-soft [overflow-wrap:anywhere]">
+          Fewer outputs make the consolidation cheaper.
+        </p>
       </div>
 
       {plan ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <PlanStat label="Size" value={`~${formatNumber(plan.vsize)} vB`} />
-          <PlanStat label="Fee" value={formatSats(plan.feeSats)} hint={formatFiat(satsToFiat(plan.feeSats, price), currency)} />
-          <PlanStat label="You keep" value={formatSats(plan.netSats)} hint={formatFiat(satsToFiat(plan.netSats, price), currency)} />
-          <PlanStat
-            label="Cost"
-            value={`${plan.costPct < 0.01 && plan.costPct > 0 ? "<0.01" : plan.costPct.toFixed(2)}%`}
-            hint={plan.costPct < 0.5 ? "Cheap: good time to consolidate" : plan.costPct < 2 ? "Fair: consider waiting for lower fees" : "Steep: wait for lower fees"}
-            tone={plan.costPct < 0.5 ? "in" : plan.costPct < 2 ? undefined : "out"}
-          />
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <PlanStat
+              className="col-span-2 sm:col-span-3"
+              label="You keep"
+              value={formatSats(plan.netSats)}
+              hint={formatFiat(satsToFiat(plan.netSats, price), currency)}
+            />
+            <PlanStat label="Size" value={`~${formatNumber(plan.vsize)} vB`} />
+            <PlanStat label="Fee" value={formatSats(plan.feeSats)} hint={formatFiat(satsToFiat(plan.feeSats, price), currency)} />
+            <PlanStat
+              className="col-span-2 sm:col-span-1"
+              label="Cost"
+              value={`${plan.costPct < 0.01 && plan.costPct > 0 ? "<0.01" : plan.costPct.toFixed(2)}%`}
+              hint={plan.costPct < 0.5 ? "Cheap" : plan.costPct < 2 ? "Fair" : "Steep"}
+              tone={plan.costPct < 0.5 ? "in" : plan.costPct < 2 ? undefined : "out"}
+            />
+          </div>
+          <p
+            className={
+              plan.costPct < 0.5
+                ? "typo-label-01-regular mt-2 break-words text-positive-strong [overflow-wrap:anywhere]"
+                : plan.costPct < 2
+                  ? "typo-label-01-regular mt-2 break-words text-fg-normal [overflow-wrap:anywhere]"
+                  : "typo-label-01-regular mt-2 break-words text-danger-strong [overflow-wrap:anywhere]"
+            }
+          >
+            {plan.costPct < 0.5
+              ? "Cheap: good time to consolidate."
+              : plan.costPct < 2
+                ? "Fair: consider waiting for lower fees."
+                : "Steep: wait for lower fees."}
+          </p>
+        </>
       ) : (
         <p className="typo-label-02-regular mb-4 text-fg-soft">
           {confirmed.length === 0
@@ -173,22 +195,38 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
   )
 }
 
-function PlanStat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "in" | "out" }) {
+function PlanStat({
+  label,
+  value,
+  hint,
+  tone,
+  className,
+}: {
+  label: string
+  value: string
+  hint?: string
+  tone?: "in" | "out"
+  className?: string
+}) {
   return (
-    <div className="rounded-2xl border border-border-soft p-3">
-      <p className="typo-label-01-medium text-fg-soft">{label}</p>
+    <div className={`min-w-0 rounded-2xl border border-border-soft p-3${className ? ` ${className}` : ""}`}>
+      <p className="typo-label-01-medium break-words text-fg-soft [overflow-wrap:anywhere]">{label}</p>
       <p
         className={
           tone === "in"
-            ? "typo-label-02-semibold mt-1 tabular-nums text-positive-strong"
+            ? "typo-label-02-semibold mt-1 break-words tabular-nums text-positive-strong [overflow-wrap:anywhere]"
             : tone === "out"
-              ? "typo-label-02-semibold mt-1 tabular-nums text-danger-strong"
-              : "typo-label-02-semibold mt-1 tabular-nums text-fg-loud"
+              ? "typo-label-02-semibold mt-1 break-words tabular-nums text-danger-strong [overflow-wrap:anywhere]"
+              : "typo-label-02-semibold mt-1 break-words tabular-nums text-fg-loud [overflow-wrap:anywhere]"
         }
       >
         {value}
       </p>
-      {hint && <p className="typo-label-01-regular mt-0.5 tabular-nums text-fg-soft">{hint}</p>}
+      {hint && (
+        <p className="typo-label-01-regular mt-0.5 break-words tabular-nums text-fg-soft [overflow-wrap:anywhere]">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

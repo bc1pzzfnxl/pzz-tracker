@@ -32,8 +32,6 @@ import { ConsolidatePanel } from "./ConsolidatePanel"
 import { useWallet } from "./WalletProvider"
 
 const DAY = 86_400_000
-/** How many of the wallet's transactions the price chart pins: badges, not a log. */
-const MARKER_LIMIT = 4
 /** A p2wpkh transfer weighs about 140 vB; used for the fee strip's typical cost. */
 const TYPICAL_TX_VB = 140
 
@@ -104,20 +102,20 @@ export function SpotTile() {
     const close = price
     return SPOT_CANDLE_SPECS.map((spec) => ({
       value: spec.value,
-      label: spec.value,
+      label: spec.value === "ALL" ? "All" : spec.value,
       candles: spotCandles[spec.value]?.length
         ? spotCandles[spec.value]
         : candlesFor(history.length ? history : [[Date.now(), close]], spec.windowMs),
     }))
   }, [history, price, spotCandles])
 
-  // The markers follow the visible candles, so switching period re-picks the
-  // biggest moves of that window instead of dropping the ones off the chart.
+  // The markers follow the visible candles: every transaction in the selected
+  // window is pinned, and the chart rug dedups them to one tick per day.
   const current = periods.find((entry) => entry.value === period) ?? periods[0]
   const markers = React.useMemo(() => {
     const candles = current?.candles ?? []
     if (candles.length === 0) return []
-    return spotMarkers(activity, candles[0].time, candles[candles.length - 1].time + DAY, MARKER_LIMIT)
+    return spotMarkers(activity, candles[0].time, candles[candles.length - 1].time + DAY)
   }, [activity, current])
 
   if (!spot) {
@@ -170,7 +168,7 @@ export function PnlTile() {
     feeds: { history, activity, utxoStatus },
   } = useWallet()
   const data = React.useMemo(
-    () => pnlSeries(history, totals.confirmedSats, pnl.costBasisFiat, 365, activity),
+    () => pnlSeries(history, totals.confirmedSats, pnl.costBasisFiat, undefined, activity),
     [history, totals.confirmedSats, pnl.costBasisFiat, activity],
   )
   if (pnl.rows.length === 0)

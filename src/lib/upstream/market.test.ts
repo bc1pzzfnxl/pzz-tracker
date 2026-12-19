@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test"
 import {
   BLOCKCHAIN_ORIGIN,
   blockchainSpot,
+  COINBASE_ORIGIN,
   coinbaseCandles,
+  coinbaseHistory,
   esploraFees,
   extractHistoricalPrices,
   mempoolDailyCandles,
@@ -184,6 +186,17 @@ describe("coinbaseCandles adapter", () => {
     expect(candles.map((c) => c.time)).toEqual([0, 60_000])
   })
 
+  test("limit <= 300 keeps the exact single-request URL without start/end", async () => {
+    const calls: string[] = []
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url)
+      return Response.json(rows)
+    }
+    const candles = await coinbaseCandles("USD", 86400, 300, fetchImpl)
+    expect(calls).toEqual([`${COINBASE_ORIGIN}/products/BTC-USD/candles?granularity=86400`])
+    expect(candles).toHaveLength(2)
+  })
+
   test("converts the USD series for a non-pair currency via the ticker", async () => {
     const calls: string[] = []
     const fetchImpl: FetchLike = async (url) => {
@@ -197,6 +210,134 @@ describe("coinbaseCandles adapter", () => {
     expect(calls[1]).toBe(`${BLOCKCHAIN_ORIGIN}/ticker`)
     expect(candles[0].close).toBeCloseTo(1.8 * 1.5)
     expect(candles[1].open).toBeCloseTo(12 * 1.5)
+  })
+
+  // Simulates Coinbase's ranged candles: aligned rows within [start, end],
+  // plus on later pages the previous page's oldest candle again to exercise
+  // boundary deduplication. Close mirrors the timestamp for easy assertions.
+  function pagedFetch(calls: string[], ticker: Ticker | null = null): FetchLike {
+    let candleCalls = 0
+    return async (url) => {
+      calls.push(url)
+      if (url.includes("/ticker")) return Response.json(ticker ?? { USD: { last: 100 }, CAD: { last: 150 } })
+      const u = new URL(url)
+      const granularity = Number(u.searchParams.get("granularity"))
+      const startSec = Date.parse(u.searchParams.get("start") ?? "") / 1000
+      const endSec = Date.parse(u.searchParams.get("end") ?? "") / 1000
+      const first = Math.ceil(startSec / granularity) * granularity
+      const last = Math.floor(endSec / granularity) * granularity
+      const top = candleCalls === 0 ? last : last + granularity
+      candleCalls++
+      const out: number[][] = []
+      for (let t = top; t >= first; t -= granularity) out.push([t, t - 1, t + 1, t, t, 1])
+      return Response.json(out)
+    }
+  }
+
+  test("limit > 300 pages backward with start/end, dedupes boundaries and returns oldest-first newest limit", async () => {
+    const calls: string[] = []
+    const candles = await coinbaseCandles("USD", 86400, 600, pagedFetch(calls))
+    expect(calls.length).toBeGreaterThan(1)
+    expect(calls.length).toBeLessThanOrEqual(4)
+    for (const url of calls) {
+      const u = new URL(url)
+      expect(u.searchParams.get("granularity")).toBe("86400")
+      expect(u.searchParams.get("start")).toBeTruthy()
+      expect(u.searchParams.get("end")).toBeTruthy()
+      const span = Date.parse(u.searchParams.get("end")!) - Date.parse(u.searchParams.get("start")!)
+      expect(span).toBeLessThanOrEqual(280 * 86400 * 1000)
+    }
+    expect(candles).toHaveLength(600)
+    const times = candles.map((c) => c.time)
+    expect(new Set(times).size).toBe(600)
+    for (let i = 1; i < times.length; i++) {
+      expect(times[i]).toBeGreaterThan(times[i - 1])
+      expect(times[i] - times[i - 1]).toBe(86400 * 1000)
+    }
+    expect(candles[candles.length - 1].close).toBe(times[times.length - 1] / 1000)
+  })
+
+  test("pagination stops on an empty batch or rows with no older timestamps", async () => {
+    const emptyCalls: string[] = []
+    let first = true
+    const emptyFetch: FetchLike = async (url) => {
+      emptyCalls.push(url)
+      if (first) {
+        first = false
+        return Response.json([[86_400, 1, 2, 1, 1.5, 1]])
+      }
+      return Response.json([])
+    }
+    const emptyCandles = await coinbaseCandles("USD", 86400, 400, emptyFetch)
+    expect(emptyCalls).toHaveLength(2)
+    expect(emptyCandles).toHaveLength(1)
+
+    const stuckCalls: string[] = []
+    const stuckFetch: FetchLike = async (url) => {
+      stuckCalls.push(url)
+      return Response.json([[86_400, 1, 2, 1, 1.5, 1]])
+    }
+    const stuckCandles = await coinbaseCandles("USD", 86400, 400, stuckFetch)
+    expect(stuckCalls).toHaveLength(2)
+    expect(stuckCandles).toHaveLength(1)
+  })
+})
+
+describe("coinbaseHistory adapter", () => {
+  // Same ranged mock as the candle pager; closes equal the candle time.
+  function historyFetch(calls: string[], ticker: Ticker | null = null): FetchLike {
+    let candleCalls = 0
+    return async (url) => {
+      calls.push(url)
+      if (url.includes("/ticker")) return Response.json(ticker ?? { USD: { last: 100 }, CAD: { last: 150 } })
+      const u = new URL(url)
+      const granularity = Number(u.searchParams.get("granularity"))
+      const startSec = Date.parse(u.searchParams.get("start") ?? "") / 1000
+      const endSec = Date.parse(u.searchParams.get("end") ?? "") / 1000
+      const first = Math.ceil(startSec / granularity) * granularity
+      const last = Math.floor(endSec / granularity) * granularity
+      const top = candleCalls === 0 ? last : last + granularity
+      candleCalls++
+      const out: number[][] = []
+      for (let t = top; t >= first; t -= granularity) out.push([t, t - 1, t + 1, t, t, 1])
+      return Response.json(out)
+    }
+  }
+
+  test("pages past 300 days up to the 5000-day cap, oldest-first, time in seconds", async () => {
+    const calls: string[] = []
+    const prices = await coinbaseHistory("USD", historyFetch(calls))
+    expect(calls.length).toBeGreaterThan(1)
+    expect(calls.length).toBeLessThanOrEqual(20)
+    expect(calls.every((url) => url.includes("/products/BTC-USD/candles?"))).toBe(true)
+    expect(prices).toHaveLength(5000)
+    const nowSec = Math.floor(Date.now() / 1000)
+    expect(prices[0].time).toBeLessThan(nowSec - 400 * 86400)
+    expect(prices[0].time % 86400).toBe(0)
+    expect(prices[0].USD).toBe(prices[0].time)
+    for (let i = 1; i < prices.length; i++) {
+      expect(prices[i].time).toBeGreaterThan(prices[i - 1].time)
+      expect(prices[i].time - prices[i - 1].time).toBe(86400)
+    }
+  })
+
+  test("EUR uses the direct pair and keeps closes in EUR", async () => {
+    const calls: string[] = []
+    const prices = await coinbaseHistory("EUR", historyFetch(calls))
+    expect(calls.every((url) => url.includes("/products/BTC-EUR/candles?"))).toBe(true)
+    expect(calls.some((url) => url.includes("/ticker"))).toBe(false)
+    expect(prices).toHaveLength(5000)
+    expect(prices[0].EUR).toBe(prices[0].time)
+  })
+
+  test("a non-pair currency converts closes via the ticker ratio", async () => {
+    const calls: string[] = []
+    const prices = await coinbaseHistory("CAD", historyFetch(calls))
+    expect(calls.filter((url) => url.includes("/ticker"))).toHaveLength(1)
+    expect(calls[0]).toContain("/products/BTC-USD/candles?")
+    expect(calls[calls.length - 1]).toBe(`${BLOCKCHAIN_ORIGIN}/ticker`)
+    expect(prices).toHaveLength(5000)
+    expect(prices[0].CAD).toBeCloseTo(prices[0].time * 1.5)
   })
 })
 

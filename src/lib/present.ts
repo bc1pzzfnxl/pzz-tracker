@@ -35,7 +35,7 @@ export type PortfolioBar = { label: string; value: number }
 export type PortfolioRange = { value: string; label: string; changeLabel: string; bars: PortfolioBar[] }
 
 /** Hero ranges: last 7 days, five weekly buckets, last twelve monthly closes, and
-    the whole history (monthly closes, capped at 60 bars). */
+    the whole loaded history (one monthly close per month). */
 export function heroRanges(series: Series, sats: number): PortfolioRange[] {
   const daily = dailyCloses(series)
   const now = daily.at(-1)?.[0] ?? Date.now()
@@ -68,7 +68,7 @@ export function heroRanges(series: Series, sats: number): PortfolioRange[] {
     const date = new Date(time)
     byMonth.set(`${date.getUTCFullYear()}-${date.getUTCMonth()}`, { time, price })
   }
-  const months = [...byMonth.values()].sort((a, b) => a.time - b.time).slice(-60)
+  const months = [...byMonth.values()].sort((a, b) => a.time - b.time)
   // Every bar keeps its own label: the axis thins them out on screen, and the
   // tooltip needs the month under the bar it is quoting.
   months.forEach(({ time, price }) => {
@@ -170,13 +170,26 @@ export function candlesFor(series: Series, windowMs: number, count = 42): Candle
 
 export type PnlPoint = { date: string; values: Record<string, number> }
 
-/** The last `days` of value-vs-cost for the PnL tile. A year by default: 90 days
-    hid every cycle that matters, and the history feed carries a year of closes.
+/** Value-vs-cost for the PnL tile. A positive finite `days` limits it to that
+    many days before the last close; otherwise it starts at the earliest
+    activity's UTC day (so years before the wallet first received coins stay
+    off the chart), or keeps the full series when there is no activity.
     The value line is a true equity curve: each day's balance is today's sats
     minus the net flows that happened after it, priced at that day's close. */
-export function pnlSeries(series: Series, sats: number, costBasis: number, days = 365, activity: ActivityEntry[] = []): PnlPoint[] {
-  const cutoff = (series.at(-1)?.[0] ?? Date.now()) - days * DAY
+export function pnlSeries(
+  series: Series,
+  sats: number,
+  costBasis: number,
+  days?: number,
+  activity: ActivityEntry[] = [],
+): PnlPoint[] {
   const flows = [...activity].sort((a, b) => a.timeMs - b.timeMs)
+  let cutoff = Number.NEGATIVE_INFINITY
+  if (days !== undefined && Number.isFinite(days) && days > 0) {
+    cutoff = (series.at(-1)?.[0] ?? Date.now()) - days * DAY
+  } else if (flows.length > 0) {
+    cutoff = Math.floor(flows[0].timeMs / DAY) * DAY
+  }
   const totalNet = flows.reduce((sum, entry) => sum + entry.netSats, 0)
   let prefix = 0
   let fi = 0
@@ -259,21 +272,25 @@ export type SpotMarker = {
 
 /**
  * The transactions worth marking on the candles: the largest ones inside the
- * visible window, oldest first.
- *
- * A year of weekly buys is 52 entries and the plot is ~300 px wide, so the
- * selection is by size, not by date — a handful of deliberate moves rather than
- * every confirmation. Pending entries are skipped: their timestamp is the page
- * load, not a block time, so they would sit on today whatever happened.
+ * visible window, oldest first. Every transaction in the window is kept by
+ * default; a finite `limit` keeps only the biggest moves (the chart rug dedups
+ * them to one tick per day). Pending entries are skipped: their timestamp is
+ * the page load, not a block time, so they would sit on today whatever happened.
  */
-export function spotMarkers(activity: ActivityEntry[], fromMs: number, toMs: number, limit = 4): SpotMarker[] {
+export function spotMarkers(
+  activity: ActivityEntry[],
+  fromMs: number,
+  toMs: number,
+  limit = Number.POSITIVE_INFINITY,
+): SpotMarker[] {
   const inside: SpotMarker[] = []
   for (const entry of activity) {
     if (entry.pending || entry.timeMs < fromMs || entry.timeMs > toMs) continue
     inside.push({ timeMs: entry.timeMs, direction: entry.direction, sats: Math.abs(entry.netSats) })
   }
   inside.sort((a, b) => b.sats - a.sats)
-  return inside.slice(0, Math.max(0, limit)).sort((a, b) => a.timeMs - b.timeMs)
+  const kept = Number.isFinite(limit) ? inside.slice(0, Math.max(0, limit)) : inside
+  return kept.sort((a, b) => a.timeMs - b.timeMs)
 }
 
 /** One source and what it is worth, in the card's currency. */

@@ -10,7 +10,8 @@ export const prerender = false
     25 confirmed transactions older than `after` (`/txs/chain/:txid`). Blockstream's
     Esplora API serves the same payload shape and is far less aggressive than
     mempool.space at throttling bursts (observed 2026-11-07); mempool stays as the
-    fallback. */
+    fallback. Historical pages (`after` set) are immutable, so they get a long
+    edge-cache TTL; the first page keeps the short TTL because mempool changes. */
 export const GET: APIRoute = async (ctx) => {
   const url = new URL(ctx.request.url)
   const address = (url.searchParams.get("address") ?? "").trim()
@@ -33,6 +34,6 @@ export const GET: APIRoute = async (ctx) => {
       }
       return Response.json({ error: "Couldn't fetch transactions right now. Try again in a moment." }, { status: 502 })
     },
-    45,
+    after ? 86_400 : 45,
   )
 }

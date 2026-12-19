@@ -94,12 +94,12 @@ no rendered row wraps around the palette.
 
 ## Pinned transactions
 
-The Bitcoin tile marks the wallet's own biggest moves as a rug under the price: one 2 px tick per day, on the timeline.
+The Bitcoin tile marks the wallet's own transactions as a rug under the price: one 2 px tick per day, on the timeline.
 
-`spotMarkers` in `src/lib/present.ts` picks them: confirmed entries inside the
-visible period, the largest four by sats, returned in time order. A year of
-weekly buys is 52 entries and the plot is ~300 px wide, so size is the rule, not
-date — the ticks are a handful of deliberate moves, not the feed.
+`spotMarkers` in `src/lib/present.ts` keeps every confirmed entry inside the
+visible period, returned in time order; the rug dedups neighbouring entries per
+day. A finite `limit` still keeps only the largest entries by sats when a caller
+wants a handful instead of the full history.
 
 Each transaction is pinned to the candle that contains its block time, so the tick
 and the tooltip row point at the same column. The mark is deliberately the
@@ -185,6 +185,8 @@ The chart layer holds no arithmetic; the series it draws are tested upstream.
 `heroRanges`, `heroChange`, `priceMove`, `allocationClasses`, `candlesFor`,
 `pnlSeries`, `netFlow` and `spotMarkers` live in `src/lib/present.ts` and are
 covered by `src/lib/present.test.ts`, including the rule that every All-range
-bar carries its own month label so the tooltip can name it, that the hero change
-follows the selected range with a 24 h fallback and owns its range captions, and
-that a marker is picked by size inside the window, never by date.
+bar carries its own month label so the tooltip can name it, that full-history
+PnL starts at the earliest activity day, that the hero change follows the
+selected range with a 24 h fallback and owns its range captions, and that
+markers default to every confirmed entry in the window while an explicit limit
+keeps the largest by sats.

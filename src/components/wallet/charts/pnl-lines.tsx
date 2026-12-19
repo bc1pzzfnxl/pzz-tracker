@@ -23,6 +23,8 @@ import { APP_LOCALE } from "@/lib/locale"
 /** One line: the key it reads in each point's `values`, its name, its colour. */
 type PnlSeries = { key: string; label: string; color: string }
 
+const DAY = 86_400_000
+
 type PnlLinesProps = Omit<React.ComponentProps<"div">, "children"> & {
   title?: string
   /** The label over the headline figure ("Unrealized"). */
@@ -56,10 +58,14 @@ function PnlLines({
     () => data.map((point) => ({ date: new Date(`${point.date}T00:00:00Z`), ...point.values })),
     [data],
   )
-  const labels = React.useMemo(
-    () => data.map((point) => formatDay(point.date, { month: "short", day: "numeric" }, locale)),
-    [data, locale],
-  )
+  const labels = React.useMemo(() => {
+    // Multi-year history repeats month names on the axis, so quote the year
+    // there; a short history keeps the compact month + day label.
+    const span = data.length > 1 ? Date.parse(data[data.length - 1].date) - Date.parse(data[0].date) : 0
+    const options: Intl.DateTimeFormatOptions =
+      span > 365 * DAY ? { month: "short", year: "2-digit" } : { month: "short", day: "numeric" }
+    return data.map((point) => formatDay(point.date, options, locale))
+  }, [data, locale])
   const money = React.useCallback(
     (value: number) => formatCurrency(value, { locale, currency, maximumFractionDigits: 2 }),
     [currency, locale],

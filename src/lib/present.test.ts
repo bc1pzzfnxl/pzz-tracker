@@ -66,6 +66,12 @@ describe("spotMarkers", () => {
     expect(spotMarkers(many, from, to, 4)).toHaveLength(4)
     expect(spotMarkers(many, from, to, 0)).toEqual([])
   })
+  test("keeps every move in the window by default, oldest first", () => {
+    const many = Array.from({ length: 8 }, (_, i) => flow(i + 1, 1_000 * (i + 1)))
+    const markers = spotMarkers(many, from, to)
+    expect(markers).toHaveLength(8)
+    expect(markers.map((m) => m.timeMs)).toEqual([...markers.map((m) => m.timeMs)].sort((a, b) => a - b))
+  })
 })
 
 describe("netFlow", () => {
@@ -130,11 +136,23 @@ describe("pnlSeries", () => {
   /** One close a day for 400 days, a dollar higher each day, ending at PRICE. */
   const series: Series = Array.from({ length: 401 }, (_, i) => [NOW - (400 - i) * DAY, PRICE - (400 - i)])
 
-  test("defaults to the last year", () => {
+  test("returns the full series when no days are given", () => {
     const points = pnlSeries(series, BTC, 50_000)
-    expect(points).toHaveLength(366)
-    expect(points[0].date).toBe("2025-11-08")
+    expect(points).toHaveLength(401)
+    expect(points[0].date).toBe(new Date(NOW - 400 * DAY).toISOString().slice(0, 10))
     expect(points.at(-1)?.date).toBe("2026-11-08")
+  })
+
+  test("starts at the earliest activity's UTC day when no days are given", () => {
+    const points = pnlSeries(series, BTC, 50_000, undefined, [flow(3, 0.1 * BTC), flow(10, 0.5 * BTC)])
+    expect(points).toHaveLength(11)
+    expect(points[0].date).toBe(new Date(NOW - 10 * DAY).toISOString().slice(0, 10))
+    expect(points.at(-1)?.date).toBe("2026-11-08")
+  })
+
+  test("falls back to the full series when days is non-finite", () => {
+    expect(pnlSeries(series, BTC, 50_000, Number.NaN)).toHaveLength(401)
+    expect(pnlSeries(series, BTC, 50_000, Number.POSITIVE_INFINITY)).toHaveLength(401)
   })
 
   test("honours an explicit window", () => {
@@ -146,8 +164,8 @@ describe("pnlSeries", () => {
     const last = points.at(-1)
     expect(last?.values.value).toBe(PRICE)
     expect(last?.values.cost).toBe(50_000)
-    // the series rises $1 a day, so a year back the value is $366 lower
-    expect(Math.round(points[0].values.value)).toBe(PRICE - 365)
+    // the series rises $1 a day, so 400 days back the value is $400 lower
+    expect(Math.round(points[0].values.value)).toBe(PRICE - 400)
     expect(points.every((point) => point.values.cost === 50_000)).toBe(true)
   })
 
@@ -174,9 +192,15 @@ describe("heroRanges", () => {
     expect(ranges.map((r) => r.value)).toEqual(["week", "month", "year", "all"])
     const all = ranges.find((r) => r.value === "all")
     expect(all && all.bars.length).toBeGreaterThan(12)
-    expect(all && all.bars.length).toBeLessThanOrEqual(60)
     // oldest first, newest last, every bar priced at today's sats
     expect(all?.bars.at(-1)?.value).toBe(PRICE)
+  })
+
+  test("All keeps more than 60 monthly bars for a long history", () => {
+    const long: Series = Array.from({ length: 84 }, (_, i) => [Date.UTC(2019, i, 15), PRICE])
+    const all = heroRanges(long, BTC).find((r) => r.value === "all")
+    expect(all?.bars).toHaveLength(84)
+    expect(all?.bars[0]?.label).toMatch(/^[A-Z][a-z]{2} \d{2}$/)
   })
 
   test("every All bar carries its own month label, newest last", () => {

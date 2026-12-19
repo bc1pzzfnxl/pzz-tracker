@@ -13,8 +13,10 @@ coins, net flow and network fees in one tile grid.
   Blockstream / Coinbase through proxied Worker routes (`src/pages/api/v1/*`);
   the browser never calls an explorer directly.
 - Cost basis: per-source manual "Invested" amount, otherwise first-seen estimate.
-- Limits: mainnet only; 12 most recent addresses; activity paged to ~400 days;
-  testnet and multisig out of scope for v1.
+- Limits: mainnet only; every enabled address is queried (six concurrent, 90s
+  feed budget); activity pages full history up to a 500-page safety cap; PnL
+  uses full price history and spot candles page back to Coinbase's 2015
+  listing; testnet and multisig are out of scope for v1.
 
 Plain content:
 - https://pzz-tracker.bc1pzzfnxl.com/

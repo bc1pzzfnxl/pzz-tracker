@@ -72,13 +72,12 @@ moving the needle.
 contributes nothing at all. The day-one baseline buy is skipped when there is no
 lump to buy with.
 
-**The window is derived from the series actually loaded.** The candle route asks
-for 2,920 days (~8 years); the UI offers only the 1Y/2Y/4Y options that many
-candles can serve (`windowOptions`), opens on 2 years, and resets a stale choice
-when a shorter feed lands. The 200-week average needs 1,399 days of warmup, so
-at 1,500 candles it only ever had ~100 simulated days even in 4Y — near-zero
-stats on a row that looked broken. 2,920 candles give it a full simulated
-window at every option, and any window it still cannot serve says why.
+**The date range is derived from the series actually loaded.** The candle route asks
+for 2,920 days (~8 years); the UI opens on the last two years inside the loaded
+calendar and lets the user pick any From/To range (`windows.ts`), resetting a
+stale choice when a shorter feed lands. The 200-week average needs 1,399 days of
+warmup, so a short range can leave it with too few days; 2,920 candles give it a
+full simulated range, and any range it still cannot serve says why.
 
 ## Consequences
 

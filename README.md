@@ -97,9 +97,9 @@ model, [ADR 0004](docs/adr/0004-bklit-ui-for-plots.md) for charts and
 
 | Area | What you get |
 |---|---|
-| **Wallet** | Paste an address, extended pubkey or single-sig descriptor; bounded gap scan (100 addresses per chain, gap 20); a Sources panel with per-source `Invested` cost basis (prorated by sats; empty sources use the first-seen price estimate); local vault for sources and currency; no keys, seeds or signing. |
+| **Wallet** | Paste an address, extended pubkey or single-sig descriptor; bounded gap scan (100 addresses per chain, gap 20); a Sources panel with per-source `Invested` cost basis (prorated by sats across that source's coins; empty sources use the first-seen price estimate); multiple sources add up while overlapping addresses are rejected; local vault for sources and currency; no keys, seeds or signing. |
 | **The grid** | Eight tiles answering value, activity, unrealized PnL, coins, spot, allocation, net flow and network fees; responsive 12-column grid with breakpoints below. |
-| **Charts** | Bklit UI primitives (d3 + Motion) under the app's own chrome: range-switchable value bars, PnL lines, a year-long flows area, real Coinbase OHLC with volume and the wallet's four largest transactions ticked under the timeline, and an allocation bar with ledger. |
+| **Charts** | Bklit UI primitives (d3 + Motion) under the app's own chrome: range-switchable value bars, full-history PnL lines, a year-long flows area, real Coinbase OHLC with volume and every wallet transaction ticked under the timeline, and an allocation bar with ledger. |
 | **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on daily Binance candles with mempool fallback; profile cards with alpha pills, the rule guide, money plan, explicit UTC date-range pickers, parameter controls and a live two-lane Rule lab. In-sample, never a prediction. |
 | **Rule lab** | Daily candles with real execution dots beside the profile's indicator lane: MACD line/signal/histogram and zero filter, RSI zones and thresholds, fast/slow MAs, 200W ratio; editable threshold handles stay in sync with the sliders. |
 | **Duel & results** | `Run the backtest` races Strategy against DCA/buy-and-hold in dollars — live heads, leader pill, crossing rings, trade dots, tug-of-war bar — then settles on the verdict, final values, date and `Replay` while the ledger reveals in steps. A click, Escape or Skip cuts the scene; reduced motion lands static. |
@@ -116,9 +116,9 @@ Eight tiles, each answering one question:
 |---|---|---|
 | Portfolio value | `HeroBars` (`BarChart`) | How much is it worth, and how did it move? Week/Month/Year/All, change follows the tab. |
 | Activity | list + tx drawer | What moved lately? |
-| Unrealized PnL | `PnlLines` (`LineChart`) | Am I up, against which cost basis, over the last year? |
+| Unrealized PnL | `PnlLines` (`LineChart`) | Am I up, against which cost basis, across the wallet's history? |
 | Coins | list + histogram + simulator | Which UTXOs make up the balance, and what would sweeping them cost? |
-| Bitcoin | `SpotCandles` (`ComposedChart`) | What is spot doing over 1D–1Y? Real OHLC with volume in the same frame, and the wallet's four biggest transactions ticked under the timeline. |
+| Bitcoin | `SpotCandles` (`ComposedChart`) | What is spot doing over 1D–All? Real OHLC with volume in the same frame, and the wallet's transactions ticked under the timeline. |
 | Allocation | `AllocationBreakdown` (CSS bar + ledger) | How is the portfolio split per source — in sats, share and value? |
 | Flows | `FlowsArea` (`AreaChart`) | Am I accumulating sats, or spending them, over the last year? |
 | Network | custom strip | What does a transaction cost right now? |
@@ -252,18 +252,19 @@ rebuilding it. Pushes to `main` run the `deploy` job in
 - Mainnet only; no testnet keys.
 - xpub gap scan is bounded (100 addresses per chain, gap 20) and cached in
   `localStorage` (`pzz-hd-cache-v1`).
-- The activity and UTXO feeds read the 12 most recent addresses so a large xpub
-  cannot hammer mempool.space (the Activity and Coins subtitles show `used/total`
-  when truncated), and the activity feed pages each address's history up to
-  4 × 25 confirmed transactions until it covers ~400 days — enough for the
-  year-long Flows. A very busy address may still show a flat tail where that cap
-  stops.
-- Spot candles are real Coinbase OHLC; the 1Y period is capped at 300 daily
-  candles by Coinbase. If the candle feed is down the tile falls back to
-  open→close bodies (no invented wicks).
-- The PnL value line is an equity curve reconstructed from the loaded activity
-  (today's sats minus later net flows), so it shares the activity feed's depth
-  limit; the cost-basis line stays flat at today's cost basis.
+- Feeds cover every enabled watched address (six concurrent requests, 90 s feed
+  budget); full transaction history pages up to 500 pages per address as a
+  safety cap, and historical pages are edge-cached for 24 h. A pathological
+  address can still hit that cap.
+- Spot candles are real Coinbase OHLC; `All` pages Coinbase back to its 2015
+  listing (up to 5,000 daily candles), and `1Y` asks for 365 daily candles. If
+  the candle feed is down the tile falls back to open→close bodies from the full
+  mempool price history (no invented wicks).
+- The PnL value line is an equity curve reconstructed from the full loaded
+  activity (from the earliest activity day through the last close), so it is
+  only as complete as the transaction and price feeds; the cost-basis line stays
+  flat at today's cost basis. Coinbase history fallback also pages to its
+  listing era, while mempool history is primary from 2010.
 - Manual "Invested" amounts are stored in the currency they were entered in and
   converted to the display currency at today's spot ratio (an FX approximation,
   not the historical rate).

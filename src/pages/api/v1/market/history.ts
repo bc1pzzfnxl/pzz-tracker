@@ -6,7 +6,9 @@ import { coinbaseHistory, mempoolHistoricalPrices } from "@/lib/upstream/market"
 export const prerender = false
 
 /** GET /api/v1/market/history?currency=USD — full-history daily closes with the
-    60-day tail hourly, in `[time, price]` points oldest-first. */
+    60-day tail hourly, in `[time, price]` points oldest-first. Primary is
+    mempool's 4000ms request; the Coinbase fallback is paginated daily candles
+    (up to the 5000-day cap, back to Coinbase's listing). Cached 600s. */
 export const GET: APIRoute = async (ctx) => {
   const url = new URL(ctx.request.url)
   const currencyParam = (url.searchParams.get("currency") ?? "USD").toUpperCase()

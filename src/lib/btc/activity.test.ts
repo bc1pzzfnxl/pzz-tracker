@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { activityFromTxs, mergeActivity, needsOlderPage, pageCursor, type MempoolTx } from "./activity"
+import { activityFromTxs, mergeActivity, pageCursor, type MempoolTx } from "./activity"
 
 const ADDRESS = "bc1qmine"
 
@@ -69,23 +69,6 @@ describe("mergeActivity", () => {
 
 describe("paging", () => {
   const at = (seconds: number) => tx({ status: { confirmed: true, block_time: seconds } })
-
-  test("keeps paging while the page's oldest tx is inside the window", () => {
-    const page = [at(2_000_000), at(1_900_000)]
-    expect(needsOlderPage(page, 1_800_000_000, 1)).toBe(true)
-  })
-
-  test("stops once the page reaches back past the window", () => {
-    const page = [at(2_000_000), at(1_700_000)]
-    expect(needsOlderPage(page, 1_800_000_000, 1)).toBe(false)
-  })
-
-  test("stops at the page cap, on an empty page, or when nothing is confirmed", () => {
-    const page = [at(2_000_000)]
-    expect(needsOlderPage(page, 1_000_000, 4, 4)).toBe(false)
-    expect(needsOlderPage([], 1_000_000, 1)).toBe(false)
-    expect(needsOlderPage([tx({ status: { confirmed: false } })], 1_000_000, 1)).toBe(false)
-  })
 
   test("the cursor is the oldest confirmed txid, mempool rows ignored", () => {
     const page = [tx({ txid: "new" }), at(1_900_000), tx({ txid: "pending", status: { confirmed: false } })]

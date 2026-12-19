@@ -129,6 +129,7 @@ const periods: SpotPeriod[] = [
   { value: "1W", label: "1W", candles: candlesFor(history, 7 * DAY) },
   { value: "1M", label: "1M", candles: candlesFor(history, 30 * DAY) },
   { value: "1Y", label: "1Y", candles: candlesFor(history, 365 * DAY) },
+  { value: "ALL", label: "All", candles: candlesFor(history, 20 * 365 * DAY) },
 ]
 
 /**

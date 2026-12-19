@@ -106,15 +106,72 @@ async function ratioFor(currency: SpotCurrency, fetchImpl: FetchLike): Promise<n
   return tickerRatio(ticker, currency)
 }
 
-async function coinbaseRows(pair: string, granularity: number, fetchImpl: FetchLike): Promise<number[][]> {
-  const res = await fetchImpl(`${COINBASE_ORIGIN}/products/${pair}/candles?granularity=${granularity}`, {
+async function coinbaseRows(
+  pair: string,
+  granularity: number,
+  fetchImpl: FetchLike,
+  start?: string,
+  end?: string,
+): Promise<number[][]> {
+  // No range keeps the original single-request URL verbatim.
+  const query =
+    start === undefined && end === undefined
+      ? `?granularity=${granularity}`
+      : (() => {
+          const params = new URLSearchParams({ granularity: String(granularity) })
+          if (start !== undefined) params.set("start", start)
+          if (end !== undefined) params.set("end", end)
+          return `?${params.toString()}`
+        })()
+  const res = await fetchImpl(`${COINBASE_ORIGIN}/products/${pair}/candles${query}`, {
     signal: AbortSignal.timeout(8000),
   })
   if (!res.ok) throw new Error(`coinbase candles ${res.status}`)
   return (await res.json()) as number[][]
 }
 
-/** GET market/candles upstream: Coinbase primary only, normalized oldest-first. */
+// Coinbase rejects requests spanning more than 300 aggregations, so paging
+// walks backward in 280-unit windows (18 pages cover the 5000-day cap).
+const COINBASE_PAGE_UNITS = 280
+const COINBASE_MAX_PAGES = 100
+const COINBASE_SINGLE_REQUEST_LIMIT = 300
+export const COINBASE_MAX_LIMIT = 5000
+
+/** Page backward from now, deduping by candle time, newest-first raw rows. */
+async function paginatedCoinbaseRows(
+  pair: string,
+  granularity: number,
+  limit: number,
+  fetchImpl: FetchLike,
+): Promise<number[][]> {
+  const chunkSeconds = COINBASE_PAGE_UNITS * granularity
+  const byTime = new Map<number, number[]>()
+  let endMs = Date.now()
+  let oldestSeen = Number.POSITIVE_INFINITY
+  for (let page = 0; page < COINBASE_MAX_PAGES && byTime.size < limit; page++) {
+    const end = new Date(endMs).toISOString()
+    const start = new Date(endMs - chunkSeconds * 1000).toISOString()
+    const batch = await coinbaseRows(pair, granularity, fetchImpl, start, end)
+    if (!Array.isArray(batch) || batch.length === 0) break
+    let batchOldest = Number.POSITIVE_INFINITY
+    let addedOlder = false
+    for (const row of batch) {
+      const time = row?.[0]
+      if (typeof time !== "number" || !Number.isFinite(time)) continue
+      if (time < oldestSeen) addedOlder = true
+      if (time < batchOldest) batchOldest = time
+      if (!byTime.has(time)) byTime.set(time, row)
+    }
+    // Empty or only overlapping timestamps: stop instead of looping forever.
+    if (!addedOlder || batchOldest === Number.POSITIVE_INFINITY) break
+    oldestSeen = Math.min(oldestSeen, batchOldest)
+    endMs = batchOldest * 1000 - granularity * 1000
+  }
+  return [...byTime.values()].sort((a, b) => b[0] - a[0])
+}
+
+/** GET market/candles upstream: Coinbase primary only, normalized oldest-first.
+    Limits up to 300 use one request; longer series page backward. */
 export async function coinbaseCandles(
   currency: SpotCurrency,
   granularity: number,
@@ -122,19 +179,26 @@ export async function coinbaseCandles(
   fetchImpl: FetchLike = fetch,
 ): Promise<CoinbaseCandle[]> {
   const pair = COINBASE_PAIRS[currency] ?? "BTC-USD"
-  const rows = await coinbaseRows(pair, granularity, fetchImpl)
+  const rows =
+    limit <= COINBASE_SINGLE_REQUEST_LIMIT
+      ? await coinbaseRows(pair, granularity, fetchImpl)
+      : await paginatedCoinbaseRows(pair, granularity, limit, fetchImpl)
   const ratio = await ratioFor(currency, fetchImpl)
   const candles = parseCoinbaseCandles(rows, ratio, limit)
   if (candles.length === 0) throw new Error("empty candles")
   return candles
 }
 
-/** Coinbase daily closes, the fallback series for market/history. */
+/** Coinbase daily closes, the fallback series for market/history. Paginated up
+    to the 5000-day cap; time in seconds, oldest-first, ratio already applied. */
 export async function coinbaseHistory(currency: SpotCurrency, fetchImpl: FetchLike = fetch): Promise<PricePoint[]> {
-  const pair = COINBASE_PAIRS[currency] ?? "BTC-USD"
-  const rows = await coinbaseRows(pair, 86400, fetchImpl)
-  const ratio = await ratioFor(currency, fetchImpl)
-  const prices = parseCoinbaseCloses(rows, currency, ratio)
+  const candles = await coinbaseCandles(currency, 86400, COINBASE_MAX_LIMIT, fetchImpl)
+  const prices: PricePoint[] = candles.map(
+    (candle): PricePoint => ({
+      time: Math.floor(candle.time / 1000),
+      [currency]: candle.close,
+    }),
+  )
   if (prices.length === 0) throw new Error("empty candles")
   return prices
 }

@@ -87,8 +87,16 @@ function candleLabels(candles: Candle[], locale: string): string[] {
   gaps.sort((a, b) => a - b)
   const gap = gaps[Math.floor(gaps.length / 2)] ?? DAY
   if (gap < DAY) return candles.map((candle) => formatTime(candle.time, { hour: "numeric" }, locale))
-  if (gap < 32 * DAY) return candles.map((candle) => formatDay(new Date(candle.time).toISOString(), { month: "short", day: "numeric" }, locale))
-  return candles.map((candle) => formatDay(new Date(candle.time).toISOString(), { month: "short" }, locale))
+  // A span longer than a year would repeat month names on the axis, so add the
+  // year to daily and monthly labels. Hourly labels stay as times.
+  const span = (candles.at(-1)?.time ?? 0) - (candles[0]?.time ?? 0)
+  const multiYear = span > 365 * DAY
+  if (gap < 32 * DAY) {
+    const options: Intl.DateTimeFormatOptions = multiYear ? { month: "short", day: "numeric", year: "2-digit" } : { month: "short", day: "numeric" }
+    return candles.map((candle) => formatDay(new Date(candle.time).toISOString(), options, locale))
+  }
+  const options: Intl.DateTimeFormatOptions = multiYear ? { month: "short", year: "2-digit" } : { month: "short" }
+  return candles.map((candle) => formatDay(new Date(candle.time).toISOString(), options, locale))
 }
 
 function SpotCandles({
@@ -216,7 +224,7 @@ function SpotCandles({
 
       <p className="typo-label-01-regular text-fg-soft">
         {current
-          ? `${candles.length} ${period} candles${hasVolume ? ` · volume in ${symbol}` : ""}${
+          ? `${candles.length} ${current.label} candles${hasVolume ? ` · volume in ${symbol}` : ""}${
               pins.length > 0 ? ` · ${pins.length} transaction${pins.length === 1 ? "" : "s"} pinned` : ""
             }`
           : "No candles"}

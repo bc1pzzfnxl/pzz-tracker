@@ -1,4 +1,4 @@
-// Wallet feed policy and async loaders: bounded address selection, paged
+// Wallet feed policy and async loaders: full address selection, paged
 // activity history, the orchestrated refresh, per-source aggregation,
 // cost-basis FX conversion and spot candle periods. Pure TypeScript with
 // injected fetchers, so tests run without React or the network.
@@ -6,10 +6,8 @@
 import type { Candle } from "@/lib/candles"
 import type { AddressStats, Spot, SpotCurrency } from "@/lib/mempool"
 import {
-  ACTIVITY_MAX_PAGES,
   activityFromTxs,
   mergeActivity,
-  needsOlderPage,
   pageCursor,
   type ActivityEntry,
   type MempoolTx,
@@ -24,6 +22,7 @@ import {
   type SourceInput,
 } from "@/lib/btc/portfolio"
 import { addressesOf, watchedAddresses, type VaultSource, type VaultState } from "@/lib/vault"
+import { claimSourceAddresses, prorateInvestedOverrides } from "@/lib/wallet/sources"
 
 export type Fees = { fastest: number; halfHour: number; hour: number; mempoolCount: number | null }
 
@@ -33,28 +32,23 @@ export type WalletStatus = "idle" | "loading" | "ready" | "error"
 export type FeedCoverage = { used: number; total: number }
 
 export const DAY_MS = 86_400_000
-/** How far back activity is paged: a bit over a year, so Flows can cover 365 days. */
-export const ACTIVITY_WINDOW_MS = 400 * DAY_MS
-/** Bounded feeds: how many watched addresses are actually queried. */
-export const FEED_ADDRESS_CAP = 12
-/** Every request in one refresh shares this timeout budget. */
+/** Safety cap for full-history pagination, so a broken cursor can't loop forever. */
+export const HISTORY_MAX_PAGES = 500
+/** How many addresses' feed requests are in flight at once. */
+export const FEED_CONCURRENCY = 6
+/** Core requests (spot, stats, history) share this timeout budget. */
 export const REFRESH_TIMEOUT_MS = 15_000
+/** Fees, UTXOs and fully paginated activity get a longer budget. */
+export const FEED_TIMEOUT_MS = 90_000
 export const REFRESH_ERROR_MESSAGE =
   "Couldn't refresh the wallet. Check your connection and try again."
 
 /**
- * Feeds cover explicit addresses first, then the most recent extkey receipts:
- * an xpub can resolve to dozens and mempool/Esplora bursts should stay bounded.
+ * All enabled watched addresses in deterministic vault/source order: explicit
+ * addresses and extkey receipts together, de-duplicated.
  */
 export function selectFeedAddresses(vault: VaultState): string[] {
-  const enabled = vault.sources.filter((source) => source.enabled)
-  const plain = enabled.filter((source) => source.kind === "address").map((source) => source.descriptor)
-  const receipts = enabled
-    .filter((source) => source.kind === "extkey")
-    .flatMap((source) => (source.receipts ?? []).map((receipt) => receipt.address))
-  const take = Math.max(0, FEED_ADDRESS_CAP - plain.length)
-  const fromExtkeys = take === 0 ? [] : receipts.slice(-take)
-  return [...new Set([...plain, ...fromExtkeys])].slice(0, FEED_ADDRESS_CAP)
+  return watchedAddresses(vault)
 }
 
 /** How many watched addresses are actually queried out of all enabled addresses. */
@@ -73,17 +67,15 @@ export type PageFetcher = (
 ) => Promise<MempoolTx[]>
 
 export type AddressHistoryOptions = {
-  /** Injectable clock for the window cutoff. */
-  now?: number
-  windowMs?: number
+  /** Safety cap on pages fetched for one address; defaults to HISTORY_MAX_PAGES. */
   maxPages?: number
 }
 
 /**
- * An address's history, paged until the window is covered (or the per-address
- * page cap), so a year of Flows costs a handful of edge-cached calls instead of
- * unbounded pagination on a busy wallet. `failed` is only set when the first
- * page produced nothing at all: a later page failing is a partial read.
+ * An address's full history, paged until the page is empty, has no confirmed
+ * cursor, or the cursor repeats (or the safety page cap is hit). `failed` is
+ * only set when the first page produced nothing at all: a later page failing
+ * is a partial read.
  */
 export async function loadAddressHistory(
   address: string,
@@ -91,9 +83,7 @@ export async function loadAddressHistory(
   fetchPage: PageFetcher,
   options: AddressHistoryOptions = {},
 ): Promise<AddressHistory> {
-  const now = options.now ?? Date.now()
-  const cutoff = now - (options.windowMs ?? ACTIVITY_WINDOW_MS)
-  const maxPages = options.maxPages ?? ACTIVITY_MAX_PAGES
+  const maxPages = options.maxPages ?? HISTORY_MAX_PAGES
   const txs: MempoolTx[] = []
   let failed = false
   let after: string | undefined
@@ -103,8 +93,8 @@ export async function loadAddressHistory(
       if (txs.length === 0) failed = true
       break
     }
+    if (batch.length === 0) break
     txs.push(...batch)
-    if (!needsOlderPage(batch, cutoff, page + 1, maxPages)) break
     const cursor = pageCursor(batch)
     if (!cursor || cursor === after) break
     after = cursor
@@ -129,8 +119,8 @@ export function derivePartialStatus(failures: readonly boolean[], addressCount: 
 export function aggregateSource(
   source: VaultSource,
   stats: Record<string, AddressStats | undefined>,
+  addresses: readonly string[] = addressesOf(source),
 ): AddressStats | undefined {
-  const addresses = addressesOf(source)
   let found = false
   const chain = { tx_count: 0, funded_txo_sum: 0, spent_txo_sum: 0 }
   const mempool = { tx_count: 0, funded_txo_sum: 0, spent_txo_sum: 0 }
@@ -150,17 +140,22 @@ export function aggregateSource(
 
 export type PortfolioSummary = { totals: PortfolioTotals; allocationRows: AllocationRow[] }
 
-/** Sum every enabled source (extkey receipts aggregated) into totals and shares. */
+/** Sum every enabled source's owned addresses (extkey receipts aggregated) into totals and shares. */
 export function computePortfolio(
   vault: VaultState,
   stats: Record<string, AddressStats | undefined>,
 ): PortfolioSummary {
+  const owners = claimSourceAddresses(vault.sources)
   const inputs: SourceInput[] = vault.sources
     .filter((source) => source.enabled)
     .map((source) => ({
       descriptor: source.descriptor,
       label: source.label,
-      stats: aggregateSource(source, stats),
+      stats: aggregateSource(
+        source,
+        stats,
+        addressesOf(source).filter((address) => owners.get(address) === source.id),
+      ),
     }))
   const totals = sumSources(inputs)
   return { totals, allocationRows: allocation(totals) }
@@ -168,23 +163,17 @@ export function computePortfolio(
 
 /**
  * Manual cost basis per address, converted from the currency it was entered in
- * to the display currency at today's spot ratio (an FX approximation). Falls
- * back to the stored amount when rates are missing.
+ * to the display currency at today's spot ratio (an FX approximation) and
+ * prorated across an extkey's addresses by their UTXO values. Falls back to
+ * the stored amount when rates are missing.
  */
 export function costOverrides(
   sources: readonly VaultSource[],
   spot: Spot | null,
   currency: SpotCurrency,
+  utxos: readonly Utxo[],
 ): Record<string, number> {
-  const out: Record<string, number> = {}
-  const display = spot ? spot[currency] : null
-  for (const source of sources) {
-    if (!source.enabled || !source.invested) continue
-    const stored = spot ? spot[source.invested.currency] : null
-    const rate = display && stored ? display / stored : 1
-    for (const address of addressesOf(source)) out[address] = source.invested.fiat * rate
-  }
-  return out
+  return prorateInvestedOverrides(sources, spot, currency, utxos)
 }
 
 export function computeWalletPnl(
@@ -200,13 +189,14 @@ export function computeWalletPnl(
 
 export type CandleSpec = { value: string; granularity: number; limit: number; windowMs: number }
 
-/** Spot periods → Coinbase granularity (s) + candle count. 1Y is capped at 300
-    daily candles by Coinbase, so it reads as ~10 months of real OHLC. */
+/** Spot periods → Coinbase granularity (s) + candle count. ALL asks for the
+    full daily history Coinbase serves (up to 5000 candles). */
 export const SPOT_CANDLE_SPECS: readonly CandleSpec[] = [
   { value: "1D", granularity: 3600, limit: 24, windowMs: DAY_MS },
   { value: "1W", granularity: 21600, limit: 28, windowMs: 7 * DAY_MS },
   { value: "1M", granularity: 86400, limit: 30, windowMs: 30 * DAY_MS },
-  { value: "1Y", granularity: 86400, limit: 300, windowMs: 365 * DAY_MS },
+  { value: "1Y", granularity: 86400, limit: 365, windowMs: 365 * DAY_MS },
+  { value: "ALL", granularity: 86400, limit: 5000, windowMs: 20 * 365 * DAY_MS },
 ]
 
 export type CandlesFetcher = (
@@ -271,7 +261,7 @@ export type RefreshInput = {
   /** Current status before the run starts: ready stays ready while refreshing. */
   currentStatus?: WalletStatus
   timeoutMs?: number
-  now?: () => number
+  feedTimeoutMs?: number
 }
 
 export type RefreshHandle = {
@@ -279,9 +269,29 @@ export type RefreshHandle = {
   cancel: () => void
 }
 
+/** Run workers over items with at most `limit` in flight, preserving result order. */
+async function mapBounded<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length)
+  let next = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++
+      if (index >= items.length) return
+      out[index] = await worker(items[index], index)
+    }
+  })
+  await Promise.all(workers)
+  return out
+}
+
 /**
  * One refresh run: balances first (spot, stats, history) so the tiles can
- * mount ready, then fees, UTXOs and activity in parallel. Every update is
+ * mount ready, then fees, UTXOs and activity in parallel. Core requests share
+ * the short timeout budget; paginated feeds get a longer one. Every update is
  * gated on cancellation, so a late response after cancel never writes state.
  */
 export function startRefresh(input: RefreshInput): RefreshHandle {
@@ -292,11 +302,12 @@ export function startRefresh(input: RefreshInput): RefreshHandle {
     if (!cancelled) onUpdate(update)
   }
   const timeoutMs = input.timeoutMs ?? REFRESH_TIMEOUT_MS
+  const feedTimeoutMs = input.feedTimeoutMs ?? FEED_TIMEOUT_MS
   const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(timeoutMs)])
+  const feedSignal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(feedTimeoutMs)])
   const addresses = watchedAddresses(vault)
   const feedAddresses = selectFeedAddresses(vault)
   const currency = vault.currency
-  const now = input.now ?? (() => Date.now())
 
   const run = async () => {
     emit({
@@ -327,17 +338,13 @@ export function startRefresh(input: RefreshInput): RefreshHandle {
 
       // Feeds and fees may be slow or fail: they never block the balances.
       const [feesNow, utxoLists, txLists] = await Promise.all([
-        fetchers.fetchFees(signal).catch(() => null),
-        Promise.all(
-          feedAddresses.map(async (address) => {
-            const list = await fetchers.fetchAddressUtxos(address, signal).catch(() => null)
-            return { list: list ?? [], failed: list === null }
-          }),
-        ),
-        Promise.all(
-          feedAddresses.map((address) =>
-            loadAddressHistory(address, signal, fetchers.fetchAddressTxs, { now: now() }),
-          ),
+        fetchers.fetchFees(feedSignal).catch(() => null),
+        mapBounded(feedAddresses, FEED_CONCURRENCY, async (address) => {
+          const list = await fetchers.fetchAddressUtxos(address, feedSignal).catch(() => null)
+          return { list: list ?? [], failed: list === null }
+        }),
+        mapBounded(feedAddresses, FEED_CONCURRENCY, (address) =>
+          loadAddressHistory(address, feedSignal, fetchers.fetchAddressTxs),
         ),
       ])
       if (cancelled) return

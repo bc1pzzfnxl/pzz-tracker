@@ -6,9 +6,9 @@ import type { Candle } from "@/lib/candles"
 import type { VaultSource, VaultState } from "@/lib/vault"
 import type { ActiveAddress } from "@/lib/btc/gap-scan"
 import {
-  ACTIVITY_WINDOW_MS,
   DAY_MS,
-  FEED_ADDRESS_CAP,
+  FEED_CONCURRENCY,
+  HISTORY_MAX_PAGES,
   REFRESH_ERROR_MESSAGE,
   SPOT_CANDLE_SPECS,
   aggregateSource,
@@ -75,7 +75,7 @@ function vault(sources: VaultSource[], currency: VaultState["currency"] = "USD")
 }
 
 describe("selectFeedAddresses", () => {
-  test("enabled explicit addresses come first, then recent extkey receipts, de-duplicated", () => {
+  test("enabled explicit addresses and extkey receipts together, in vault order, de-duplicated", () => {
     const state = vault([
       addressSource("a1"),
       addressSource("a2"),
@@ -86,22 +86,19 @@ describe("selectFeedAddresses", () => {
     expect(selectFeedAddresses(state)).toEqual(["a1", "a2", "r1", "r2", "r3"])
   })
 
-  test("caps the feed at 12 addresses, keeping the most recent extkey receipts", () => {
+  test("keeps all extkey receipts with no 12-address cap", () => {
     const receipts = Array.from({ length: 15 }, (_, index) => `r${index}`)
     const state = vault([addressSource("a1"), addressSource("a2"), extkeySource("xpub", receipts)])
-    const feed = selectFeedAddresses(state)
-    expect(feed).toHaveLength(FEED_ADDRESS_CAP)
-    expect(feed.slice(0, 2)).toEqual(["a1", "a2"])
-    expect(feed.slice(2)).toEqual(receipts.slice(-10))
+    expect(selectFeedAddresses(state)).toEqual(["a1", "a2", ...receipts])
   })
 
-  test("caps explicit addresses alone at 12", () => {
+  test("keeps all explicit addresses alone with no 12-address cap", () => {
     const plain = Array.from({ length: 14 }, (_, index) => `a${index}`)
     const state = vault([...plain.map((address) => addressSource(address)), extkeySource("xpub", ["r1"])])
-    expect(selectFeedAddresses(state)).toEqual(plain.slice(0, FEED_ADDRESS_CAP))
+    expect(selectFeedAddresses(state)).toEqual([...plain, "r1"])
   })
 
-  test("de-duplicates before the final cap", () => {
+  test("de-duplicates across explicit addresses and extkey receipts", () => {
     const state = vault([addressSource("a1"), extkeySource("xpub", ["a1", "r1", "r2"])])
     expect(selectFeedAddresses(state)).toEqual(["a1", "r1", "r2"])
   })
@@ -109,7 +106,7 @@ describe("selectFeedAddresses", () => {
   test("coverage counts queried vs all enabled watched addresses", () => {
     const receipts = Array.from({ length: 15 }, (_, index) => `r${index}`)
     const state = vault([addressSource("a1"), extkeySource("xpub", receipts), addressSource("off", false)])
-    expect(feedCoverageFor(state)).toEqual({ used: 12, total: 16 })
+    expect(feedCoverageFor(state)).toEqual({ used: 16, total: 16 })
   })
 })
 
@@ -123,31 +120,56 @@ function tx(txid: string, daysAgo: number, address = "a1"): MempoolTx {
 }
 
 describe("loadAddressHistory", () => {
-  test("activity window stays at 400 days", () => {
-    expect(ACTIVITY_WINDOW_MS).toBe(400 * DAY)
-  })
-
-  test("pages with the oldest confirmed cursor until the cutoff is covered", async () => {
+  test("pages with the oldest confirmed cursor until an empty page", async () => {
     const calls: Array<{ address: string; after: string | undefined }> = []
     const page1 = [tx("new", 10), tx("old", 50)]
     const page2 = [tx("older", 450)]
     const result = await loadAddressHistory("a1", new AbortController().signal, async (address, after) => {
       calls.push({ address, after })
-      return after === undefined ? page1 : page2
-    }, { now: NOW })
+      if (after === undefined) return page1
+      if (after === "old") return page2
+      return []
+    })
     expect(result).toEqual({ txs: [...page1, ...page2], failed: false })
     expect(calls).toEqual([
       { address: "a1", after: undefined },
       { address: "a1", after: "old" },
+      { address: "a1", after: "older" },
     ])
   })
 
-  test("stops at the per-address page cap", async () => {
+  test("pages full history past 400 days with no date cutoff", async () => {
+    const page1 = [tx("recent", 10), tx("old", 500)]
+    const page2 = [tx("ancient", 3000)]
     let calls = 0
-    const result = await loadAddressHistory("a1", new AbortController().signal, async (_address) => {
+    const result = await loadAddressHistory("a1", new AbortController().signal, async (_address, after) => {
       calls++
-      return [tx(`t${calls}`, 5 - calls)]
-    }, { now: NOW })
+      if (after === undefined) return page1
+      if (after === "old") return page2
+      return []
+    })
+    expect(result).toEqual({ txs: [...page1, ...page2], failed: false })
+    expect(calls).toBe(3)
+  })
+
+  test("keeps paging well beyond the old four-page default and stops at the safety cap", async () => {
+    let calls = 0
+    const result = await loadAddressHistory("a1", new AbortController().signal, async (_address, _after) => {
+      calls++
+      return [tx(`t${calls}`, 5 + calls)]
+    })
+    expect(HISTORY_MAX_PAGES).toBe(500)
+    expect(calls).toBe(HISTORY_MAX_PAGES)
+    expect(result.failed).toBe(false)
+    expect(result.txs).toHaveLength(HISTORY_MAX_PAGES)
+  })
+
+  test("honours an injected maxPages cap", async () => {
+    let calls = 0
+    const result = await loadAddressHistory("a1", new AbortController().signal, async (_address, after) => {
+      calls++
+      return [tx(after === undefined ? "p0" : `p${calls}`, 5 - calls)]
+    }, { maxPages: 4 })
     expect(calls).toBe(4)
     expect(result.failed).toBe(false)
     expect(result.txs).toHaveLength(4)
@@ -158,7 +180,7 @@ describe("loadAddressHistory", () => {
     const result = await loadAddressHistory("a1", new AbortController().signal, async (_address, after) => {
       calls++
       return [tx(after ?? "same", 5)]
-    }, { now: NOW })
+    })
     expect(calls).toBe(2)
     expect(result.txs).toHaveLength(2)
   })
@@ -174,7 +196,7 @@ describe("loadAddressHistory", () => {
     const result = await loadAddressHistory("a1", new AbortController().signal, async () => {
       calls++
       return [pending]
-    }, { now: NOW })
+    })
     expect(calls).toBe(1)
     expect(result).toEqual({ txs: [pending], failed: false })
   })
@@ -186,7 +208,7 @@ describe("loadAddressHistory", () => {
       calls++
       if (calls === 1) return first
       throw new Error("network")
-    }, { now: NOW })
+    })
     expect(result).toEqual({ txs: first, failed: false })
     expect(calls).toBe(2)
   })
@@ -196,19 +218,9 @@ describe("loadAddressHistory", () => {
     const result = await loadAddressHistory("a1", new AbortController().signal, async () => {
       calls++
       throw new Error("network")
-    }, { now: NOW })
+    })
     expect(result).toEqual({ txs: [], failed: true })
     expect(calls).toBe(1)
-  })
-
-  test("uses the injected window length", async () => {
-    let calls = 0
-    const result = await loadAddressHistory("a1", new AbortController().signal, async () => {
-      calls++
-      return [tx("only", 10)]
-    }, { now: NOW, windowMs: 5 * DAY })
-    expect(calls).toBe(1)
-    expect(result.failed).toBe(false)
   })
 })
 
@@ -265,7 +277,59 @@ describe("source aggregation and portfolio totals", () => {
     expect(summary.allocationRows.map((row) => row.descriptor)).toEqual(["a1", "xpub"])
     expect(summary.allocationRows.map((row) => row.share)).toEqual([50, 50])
   })
+
+  test("aggregateSource accepts an explicit owned-address subset", () => {
+    const source = extkeySource("xpub", ["r1", "r2"])
+    const aggregated = aggregateSource(source, { r1: stats("r1", 100), r2: stats("r2", 50) }, ["r2"])
+    expect(aggregated).toEqual(stats("xpub", 50))
+  })
+
+  test("computePortfolio counts overlapping xpub and address once, first enabled source winning", () => {
+    const state = vault([
+      extkeySource("xpub", ["r1", "r2"]),
+      addressSource("r1"),
+      addressSource("a1"),
+    ])
+    const summary = computePortfolio(state, {
+      r1: stats("r1", 100_000, 1_000),
+      r2: stats("r2", 50_000),
+      a1: stats("a1", 25_000),
+    })
+    expect(summary.totals.confirmedSats).toBe(175_000)
+    expect(summary.totals.pendingSats).toBe(1_000)
+    expect(summary.totals.bySource.map((row) => [row.descriptor, row.confirmedSats])).toEqual([
+      ["xpub", 150_000],
+      ["r1", 0],
+      ["a1", 25_000],
+    ])
+  })
+
+  test("computePortfolio lets the first enabled source claim an address over a later one", () => {
+    const state = vault([
+      addressSource("r1"),
+      extkeySource("xpub", ["r1", "r2"]),
+    ])
+    const summary = computePortfolio(state, {
+      r1: stats("r1", 100_000),
+      r2: stats("r2", 50_000),
+    })
+    expect(summary.totals.confirmedSats).toBe(150_000)
+    expect(summary.totals.bySource.map((row) => [row.descriptor, row.confirmedSats])).toEqual([
+      ["r1", 100_000],
+      ["xpub", 50_000],
+    ])
+  })
 })
+
+function utxoAt(address: string, value: number, vout = 0): Utxo {
+  return {
+    txid: `u-${address}`,
+    vout,
+    value,
+    status: { confirmed: true, block_time: 10 },
+    address,
+  }
+}
 
 describe("costOverrides", () => {
   test("converts a manual cost basis from its stored currency to the display currency", () => {
@@ -273,7 +337,7 @@ describe("costOverrides", () => {
       ...addressSource("a1"),
       invested: { currency: "EUR", fiat: 800 },
     }
-    const overrides = costOverrides([source], spot, "USD")
+    const overrides = costOverrides([source], spot, "USD", [utxoAt("a1", 50_000)])
     expect(overrides).toEqual({ a1: 1_000 })
   })
 
@@ -282,10 +346,10 @@ describe("costOverrides", () => {
       ...addressSource("a1"),
       invested: { currency: "EUR", fiat: 800 },
     }
-    expect(costOverrides([source], null, "USD")).toEqual({ a1: 800 })
+    expect(costOverrides([source], null, "USD", [utxoAt("a1", 50_000)])).toEqual({ a1: 800 })
   })
 
-  test("applies to every extkey receipt and skips paused sources", () => {
+  test("prorates an extkey's invested amount across its addresses by UTXO value without multiplying it", () => {
     const active: VaultSource = {
       ...extkeySource("xpub", ["r1", "r2"]),
       invested: { currency: "USD", fiat: 500 },
@@ -294,19 +358,27 @@ describe("costOverrides", () => {
       ...addressSource("paused", false),
       invested: { currency: "USD", fiat: 900 },
     }
-    expect(costOverrides([active, paused], spot, "USD")).toEqual({ r1: 500, r2: 500 })
+    const overrides = costOverrides(
+      [active, paused],
+      spot,
+      "USD",
+      [utxoAt("r1", 1_000), utxoAt("r2", 3_000), utxoAt("paused", 50_000)],
+    )
+    expect(overrides).toEqual({ r1: 125, r2: 375 })
+    expect(Object.values(overrides).reduce((sum, value) => sum + value, 0)).toBe(500)
   })
 })
 
 describe("spot candles", () => {
   const candle = (time: number): Candle => ({ time, open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 })
 
-  test("specs cover the four periods with the expected granularity and limits", () => {
+  test("specs cover the five periods with the expected granularity and limits", () => {
     expect(SPOT_CANDLE_SPECS).toEqual([
       { value: "1D", granularity: 3600, limit: 24, windowMs: DAY },
       { value: "1W", granularity: 21600, limit: 28, windowMs: 7 * DAY },
       { value: "1M", granularity: 86400, limit: 30, windowMs: 30 * DAY },
-      { value: "1Y", granularity: 86400, limit: 300, windowMs: 365 * DAY },
+      { value: "1Y", granularity: 86400, limit: 365, windowMs: 365 * DAY },
+      { value: "ALL", granularity: 86400, limit: 5000, windowMs: 20 * 365 * DAY },
     ])
   })
 
@@ -321,11 +393,13 @@ describe("spot candles", () => {
       ["USD", 3600, 24],
       ["USD", 21600, 28],
       ["USD", 86400, 30],
-      ["USD", 86400, 300],
+      ["USD", 86400, 365],
+      ["USD", 86400, 5000],
     ])
     expect(calls.every((call) => call.signal === signal)).toBe(true)
-    expect(Object.keys(result).sort()).toEqual(["1D", "1M", "1W", "1Y"])
+    expect(Object.keys(result).sort()).toEqual(["1D", "1M", "1W", "1Y", "ALL"])
     expect(result["1D"][0].time).toBe(24)
+    expect(result["ALL"][0].time).toBe(5000)
   })
 
   test("drops failed periods and keeps the rest", async () => {
@@ -333,7 +407,7 @@ describe("spot candles", () => {
       if (limit === 28) throw new Error("down")
       return { candles: [candle(limit)] }
     })
-    expect(Object.keys(result).sort()).toEqual(["1D", "1M", "1Y"])
+    expect(Object.keys(result).sort()).toEqual(["1D", "1M", "1Y", "ALL"])
   })
 
   test("an aborted load publishes nothing even when fetches resolve late", async () => {
@@ -519,6 +593,104 @@ describe("startRefresh", () => {
     }).promise
     expect(updates.at(-1)).toEqual({ type: "status", status: "error", error: REFRESH_ERROR_MESSAGE })
     expect(feedCalls).toBe(0)
+  })
+
+  test("queries every watched address past 12 and keeps partial feeds ready with all results ordered", async () => {
+    const receipts = Array.from({ length: 14 }, (_, index) => `r${index}`)
+    const state = vault([addressSource("a1"), extkeySource("xpub", receipts)])
+    const seenUtxos: string[] = []
+    const seenTxs: string[] = []
+    const updates: RefreshUpdate[] = []
+    await startRefresh({
+      vault: state,
+      fetchers: fakeFetchers({
+        fetchAddressUtxos: async (address) => {
+          seenUtxos.push(address)
+          if (address === "a1") throw new Error("down")
+          return [{ txid: `u-${address}`, vout: 0, value: 1_000, status: { confirmed: true, block_time: 10 } }]
+        },
+        fetchAddressTxs: async (address, after) => {
+          if (after) return []
+          seenTxs.push(address)
+          if (address === "a1") throw new Error("down")
+          return [tx(`t-${address}`, 1, address)]
+        },
+      }),
+      onUpdate: (update) => updates.push(update),
+    }).promise
+    expect([...seenUtxos].sort()).toEqual(["a1", ...receipts].sort())
+    expect([...seenTxs].sort()).toEqual(["a1", ...receipts].sort())
+    const byType = new Map(updates.map((update) => [update.type, update]))
+    const utxos = byType.get("utxos")
+    expect(utxos?.type).toBe("utxos")
+    if (utxos?.type === "utxos") {
+      expect(utxos.status).toBe("ready")
+      expect(utxos.utxos.map((entry) => entry.address)).toEqual(receipts)
+    }
+    const activity = byType.get("activity")
+    expect(activity?.type).toBe("activity")
+    if (activity?.type === "activity") {
+      expect(activity.status).toBe("ready")
+      expect(activity.activity).toHaveLength(receipts.length)
+    }
+  })
+
+  test("bounds feed address concurrency while preserving result order", async () => {
+    const addresses = Array.from({ length: 15 }, (_, index) => `a${String(index).padStart(2, "0")}`)
+    let inFlight = 0
+    let peak = 0
+    const updates: RefreshUpdate[] = []
+    await startRefresh({
+      vault: vault(addresses.map((address) => addressSource(address))),
+      fetchers: fakeFetchers({
+        fetchAddressUtxos: async (address) => {
+          inFlight++
+          peak = Math.max(peak, inFlight)
+          await settle()
+          inFlight--
+          return [{ txid: `u-${address}`, vout: 0, value: 1_000, status: { confirmed: true, block_time: 10 } }]
+        },
+        fetchAddressTxs: async () => {
+          await settle()
+          return []
+        },
+      }),
+      onUpdate: (update) => updates.push(update),
+    }).promise
+    expect(peak).toBeLessThanOrEqual(FEED_CONCURRENCY)
+    expect(peak).toBeGreaterThan(1)
+    const utxos = updates.find((update) => update.type === "utxos")
+    expect(utxos?.type).toBe("utxos")
+    if (utxos?.type === "utxos") {
+      expect(utxos.utxos.map((entry) => entry.address)).toEqual(addresses)
+    }
+  })
+
+  test("keeps the feed signal alive past the core timeout budget", async () => {
+    const feedAborts: boolean[] = []
+    let coreSignal: AbortSignal | undefined
+    let feedSignal: AbortSignal | undefined
+    await startRefresh({
+      vault: vault([addressSource("a1")]),
+      timeoutMs: 5,
+      feedTimeoutMs: 5_000,
+      fetchers: fakeFetchers({
+        fetchSpot: async (signal) => {
+          coreSignal = signal
+          return spot
+        },
+        fetchFees: async (signal) => {
+          feedSignal = signal
+          await new Promise((resolve) => setTimeout(resolve, 25))
+          feedAborts.push(signal.aborted)
+          return null
+        },
+      }),
+      onUpdate: () => {},
+    }).promise
+    expect(feedSignal).toBeDefined()
+    expect(coreSignal).not.toBe(feedSignal)
+    expect(feedAborts).toEqual([false])
   })
 })
 

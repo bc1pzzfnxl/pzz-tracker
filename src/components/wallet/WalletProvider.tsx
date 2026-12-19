@@ -43,6 +43,7 @@ import {
   type WalletStatus,
 } from "@/lib/wallet/feeds"
 import { httpCandlesFetcher, httpWalletFetchers } from "@/lib/wallet/fetchers"
+import { findOverlappingSource } from "@/lib/wallet/sources"
 
 export type { Fees, FeedStatus, WalletStatus } from "@/lib/wallet/feeds"
 
@@ -68,7 +69,7 @@ export type WalletApi = {
     history: Array<[number, number]>
     /** Real OHLC per spot period for the current currency; empty while loading or unsupported. */
     spotCandles: Record<string, Candle[]>
-    /** Bounded feeds: how many watched addresses are actually queried (max 12). */
+    /** Feeds: how many watched addresses are actually queried out of all enabled addresses. */
     feedCoverage: { used: number; total: number }
     status: WalletStatus
     error: string | null
@@ -176,7 +177,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const delay = statusRef.current === "error" ? 15_000 : 60_000
       timer = window.setTimeout(() => {
         if (cancelled) return
-        refresh()
+        // A slow refresh still owns the controller: don't cancel it on a poll tick.
+        if (!controller.active) refresh()
         loop()
       }, delay)
     }
@@ -214,6 +216,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const descriptor = validateDescriptor(raw)
       if (descriptor.kind === "error") return { ok: false, error: descriptor.reason }
       if (descriptor.kind === "address") {
+        const overlap = findOverlappingSource(vault.sources, [descriptor.address], descriptor.address)
+        if (overlap) return { ok: false, error: `This address is already tracked by ${overlap.label}.` }
         const source: VaultSource = {
           id: newSourceId(),
           descriptor: descriptor.address,
@@ -255,6 +259,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
               : "No activity found for this extkey. It checked the BIP-84, 44, 49 and 86 account paths.",
           }
         }
+        const overlap = findOverlappingSource(
+          vault.sources,
+          scan.activeAddresses.map((address) => address.address),
+          descriptor.extkey,
+        )
+        if (overlap) {
+          return {
+            ok: false,
+            error: `This wallet overlaps ${overlap.label}. Remove one source or keep them separate.`,
+          }
+        }
         saveHdCache(descriptor.extkey, scan)
         const source: VaultSource = {
           id: newSourceId(),
@@ -277,7 +292,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         setScanning(null)
       }
     },
-    [],
+    [vault],
   )
 
   const forgetSource = React.useCallback((id: string) => setVault((state) => removeSource(state, id)), [])
@@ -290,7 +305,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const portfolio = React.useMemo(() => {
     const summary = computePortfolio(vault, stats)
-    const overrides = costOverrides(vault.sources, spot, currency)
+    const overrides = costOverrides(vault.sources, spot, currency, utxos)
     const pnl = computeWalletPnl(utxos, history, spot, currency, overrides)
     return { totals: summary.totals, allocationRows: summary.allocationRows, pnl }
   }, [vault, stats, spot, currency, utxos, history])
