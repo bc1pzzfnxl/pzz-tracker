@@ -15,7 +15,7 @@
     "deploy:prebuilt": "npx cf deploy --prebuilt",
     "pzz:init": "pzz init",
     "pzz:logo": "pzz logo",
-    "pzz:update": "bun add -d @bc1pzzfnxl/pzz@latest",
+    "pzz:update": "bun add -d @bc1pzzfnxl/pzz@latest && pzz setup",
     "dev:portless": "portless",
     "lat:init": "lat init",
     "lat:check": "lat check"
@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@bc1pzzfnxl/pzz": "^0.6.2",
+    "@bc1pzzfnxl/pzz": "^0.9.0",
     "@cloudflare/workers-types": "^5.20261107.1",
     "@emnapi/runtime": "1.11.3",
     "@types/d3-array": "^3.2.2",
