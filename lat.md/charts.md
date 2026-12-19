@@ -122,6 +122,13 @@ The bench reads four more primitives than the tiles: a range band, a signed line
 | Where the money came from | `Bar` with `baseKey` + `waterfallData` | Own dollars, market, fees |
 | Spread per row | `boxPlotData` + `BarWhisker` + `BarTick` | Is this setting robust or lucky? |
 
+Inactive Wallet and Benchmark panes stay laid out at their measured width
+(`[data-pane][hidden]` in `global.css` overrides `hidden` to an absolute,
+visibility-hidden box). Switching panes is therefore a visibility flip rather
+than a resize from zero: charts keep their measured size and the 200 ms nav
+thumb glide runs on the compositor through WAAPI `transform`, without a
+main-thread chart rerender.
+
 The equity card switches between dollars and sats with one control under the
 legend. Sats is the unit the bench is built around, and the plot makes the
 verdict visible: a strategy that exits to fiat flattens at zero while DCA climbs.

@@ -877,3 +877,16 @@ html[data-boot="empty"] #boot-empty {
 .skeleton-fill [skullet-pane] > * {
     height: 100%;
 }
+
+/* Inactive Wallet/Benchmark panes stay laid out at their real width behind the
+   active one: charts keep their measured size while hidden, so switching panes
+   is a visibility flip instead of a full chart resize during the nav glide. */
+@layer base {
+    [data-pane][hidden] {
+        display: block !important;
+        position: absolute;
+        inset: 0 0 auto;
+        visibility: hidden;
+        pointer-events: none;
+    }
+}

@@ -17,6 +17,9 @@ const TITLES: Record<AppPage, string> = {
   bench: "Benchmark — backtest BTC strategies",
 }
 
+const MemoWalletBody = React.memo(WalletBody)
+const MemoBenchBody = React.memo(BenchBody)
+
 /** Memoised so switching tabs never re-renders the eight wallet tiles. */
 const WalletPane = React.memo(function WalletPane({
   visible,
@@ -33,7 +36,7 @@ const WalletPane = React.memo(function WalletPane({
 }) {
   return (
     <div data-pane="wallet" hidden={!visible}>
-      <WalletBody
+      <MemoWalletBody
         sourcesOpen={sourcesOpen}
         onSources={onSources}
         onCloseSources={onCloseSources}
@@ -46,7 +49,7 @@ const WalletPane = React.memo(function WalletPane({
 const BenchPane = React.memo(function BenchPane({ visible }: { visible: boolean }) {
   return (
     <div data-pane="bench" hidden={!visible}>
-      <BenchBody />
+      <MemoBenchBody />
     </div>
   )
 })
@@ -115,8 +118,8 @@ export function AppShell() {
   }, [page])
 
   // Warm the bench series and mount its (hidden) body while the wallet is
-  // idle. Paying the mount at idle keeps the click itself down to a hidden
-  // attribute flip, so the nav's thumb slides at frame rate.
+  // idle. The inactive pane stays laid out at its real width (global.css), so
+  // showing it never resizes a chart from zero during the nav glide.
   React.useEffect(() => {
     prefetchBenchCandles()
     const mountLater = () => setBenchSeen(true)
@@ -146,14 +149,16 @@ export function AppShell() {
               onNavigate={go}
               action={page === "wallet" ? <WalletActions onSources={openSources} /> : null}
             />
-            <WalletPane
-              visible={page === "wallet"}
-              sourcesOpen={sourcesOpen}
-              onSources={openSources}
-              onCloseSources={closeSources}
-              onNavigate={go}
-            />
-            {benchSeen && <BenchPane visible={page === "bench"} />}
+            <div className="relative">
+              <WalletPane
+                visible={page === "wallet"}
+                sourcesOpen={sourcesOpen}
+                onSources={openSources}
+                onCloseSources={closeSources}
+                onNavigate={go}
+              />
+              {benchSeen && <BenchPane visible={page === "bench"} />}
+            </div>
           </div>
         </div>
         </WalletProvider>

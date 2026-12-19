@@ -131,3 +131,13 @@ these cards plot is already in a heading, a tooltip or the table; a trend line
 adds a fitted opinion to a benchmark whose whole stance is that it does not
 predict. The gap card states its extreme in prose instead, which is information
 no hover can give.
+
+## Update: the segmented control glides on the compositor
+
+`ChartSegmentedControl` no longer uses anime.js. The thumb animates through the
+Web Animations API with `transform` only: `translateX` for equal segments and
+`translateX` + `scaleX` from the old box for the `fit` pills, so no `width`
+layout runs per frame. `animejs` is removed from the dependencies. The inactive
+Wallet/Benchmark pane also stays laid out at its real width behind the active
+one, so showing a pane does not resize and rerender every chart while the nav
+thumb is moving.

@@ -1,10 +1,9 @@
 "use client"
 
-import { animate, utils, type JSAnimation } from "animejs"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import * as React from "react"
 
-import { releaseStyles, useIsomorphicLayoutEffect, useReducedMotion } from "@/hooks/use-chart-motion"
+import { useIsomorphicLayoutEffect, useReducedMotion } from "@/hooks/use-chart-motion"
 import { useControllableState } from "@/hooks/use-controllable-state"
 import { cn } from "@/lib/utils"
 
@@ -33,8 +32,9 @@ type ChartSegmentedControlProps = Omit<React.ComponentProps<"div">, "defaultValu
 }
 
 /**
- * The Keitoto "Segment Control" (Week / Month / Year). One segment is always selected; the white thumb slides to it
- * with anime.js. Arrow keys move between segments (Radix ToggleGroup).
+ * The Keitoto "Segment Control" (Week / Month / Year). One segment is always selected; the white thumb glides to it
+ * with a composited transform animation (WAAPI), so the slide keeps running while a pane switch paints. Arrow keys
+ * move between segments (Radix ToggleGroup).
  */
 function ChartSegmentedControl({
   items,
@@ -54,7 +54,7 @@ function ChartSegmentedControl({
   const root = React.useRef<HTMLDivElement>(null)
   const thumb = React.useRef<HTMLSpanElement>(null)
   const lastIndex = React.useRef(index)
-  const running = React.useRef<JSAnimation | null>(null)
+  const running = React.useRef<Animation | null>(null)
   const reduced = useReducedMotion()
 
   React.useEffect(
@@ -64,13 +64,23 @@ function ChartSegmentedControl({
     [],
   )
 
-  // The thumb is positioned by CSS (so the server render is already right); a change slides it from where it was.
-  // Segments of different widths ("fit") each hold their own thumb: the new one slides and stretches over from the
-  // old segment.
+  // The thumb is positioned by CSS (so the server render is already right); a change glides it from where it was.
+  // Only `transform` animates, through WAAPI, so the slide stays on the compositor while the page paints the next
+  // pane. Segments of different widths ("fit") keep their own thumb: the arriving pill stretches from the old box
+  // (translate + scaleX from its left edge) instead of animating `width`, which would reflow and repaint on the main
+  // thread every frame.
   useIsomorphicLayoutEffect(() => {
     const from = lastIndex.current
     lastIndex.current = index
     if (reduced || from === index || from < 0 || index < 0) return
+    const ease = "cubic-bezier(0.23, 1, 0.32, 1)"
+    const settle = (animation: Animation) => {
+      running.current = animation
+      animation.addEventListener("finish", () => {
+        animation.cancel()
+        if (running.current === animation) running.current = null
+      })
+    }
     if (fit) {
       const segments = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-slot="chart-segmented-control-item"]') ?? [])
       const before = segments[from]
@@ -78,38 +88,39 @@ function ChartSegmentedControl({
       const next = after?.querySelector<HTMLElement>('[data-slot="chart-segmented-control-thumb"]')
       const prev = before?.querySelector<HTMLElement>('[data-slot="chart-segmented-control-thumb"]')
       if (!before || !after || !next || !prev) return
-      // A click mid-slide starts from where the eye is, not from the previous
-      // segment's final box: measure the live thumb, and clear whatever a
-      // cancelled run left behind on this one before reading it.
-      //
-      // The tween animates `width`, which the motion rules normally forbid. It
-      // is deliberate here: the thumb is an absolutely positioned pill inside a
-      // 40 px control, so the width change reflows nothing but itself, and a
-      // scaleX stretch would squash the rounded caps and the 1 px border while
-      // it travels.
       running.current?.cancel()
-      next.style.removeProperty("transform")
-      next.style.removeProperty("width")
       const fromBox = prev.getBoundingClientRect()
       const toBox = next.getBoundingClientRect()
-      running.current = animate(next, {
-        translateX: [fromBox.left - toBox.left, 0],
-        width: [fromBox.width, toBox.width],
-        duration,
-        ease: "outExpo",
-        onComplete: releaseStyles("transform", "width"),
-      })
+      if (toBox.width <= 0) return
+      const dx = fromBox.left - toBox.left
+      const sx = fromBox.width / toBox.width
+      settle(
+        next.animate(
+          [
+            { transform: `translateX(${dx}px) scaleX(${sx})` },
+            { transform: "translateX(0) scaleX(1)" },
+          ],
+          { duration, easing: ease },
+        ),
+      )
       return
     }
     const el = thumb.current
     if (!el) return
-    const inFlight = utils.get(el, "translateX", false)
-    animate(el, {
-      translateX: [(from - index) * el.offsetWidth + inFlight, 0],
-      duration,
-      ease: "outExpo",
-      onComplete: releaseStyles("transform"),
-    })
+    // A click mid-glide continues from where the pill is now: read the live transform before replacing the animation.
+    let inFlight = 0
+    const live = getComputedStyle(el).transform
+    if (live && live !== "none") inFlight = new DOMMatrixReadOnly(live).m41
+    running.current?.cancel()
+    settle(
+      el.animate(
+        [
+          { transform: `translateX(${(from - index) * el.offsetWidth + inFlight}px)` },
+          { transform: "translateX(0)" },
+        ],
+        { duration, easing: ease },
+      ),
+    )
   }, [index, reduced, fit, duration])
 
   const rounded = variant === "rounded"
@@ -163,7 +174,7 @@ function ChartSegmentedControl({
                 aria-hidden
                 data-slot="chart-segmented-control-thumb"
                 className={cn(
-                  "pointer-events-none absolute inset-y-0 left-0 w-full bg-surface-white opacity-0 shadow-[0_1px_2px_var(--thumb-shadow),0_0_0_1px_var(--border-soft)] group-data-[state=on]/segment:opacity-100",
+                  "pointer-events-none absolute inset-y-0 left-0 w-full origin-left bg-surface-white opacity-0 shadow-[0_1px_2px_var(--thumb-shadow),0_0_0_1px_var(--border-soft)] group-data-[state=on]/segment:opacity-100",
                   rounded ? "rounded-full" : "rounded-xl",
                 )}
               />
