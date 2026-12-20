@@ -958,3 +958,25 @@ html[data-boot="empty"] #boot-empty {
         animation-duration: 150ms;
     }
 }
+
+/* Source rows enter with a short rise and fade; reduced motion drops the travel. */
+.sources-row-in {
+    animation: sources-row-in 220ms var(--ease-out) both;
+}
+
+@keyframes sources-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sources-row-in {
+        animation: none;
+    }
+}

@@ -19,6 +19,8 @@ import {
   loadVault,
   newSourceId,
   removeSource,
+  renameSource as renameVaultSource,
+  restoreSource as restoreVaultSource,
   saveVault,
   setCurrency as setVaultCurrency,
   setInvested as setSourceInvested,
@@ -75,8 +77,11 @@ export type WalletApi = {
     error: string | null
   }
   actions: {
-    addSource: (raw: string) => Promise<{ ok: true } | { ok: false; error: string }>
+    /** `label` is the optional name typed in the add form; the generated label wins when it is blank. */
+    addSource: (raw: string, label?: string) => Promise<{ ok: true } | { ok: false; error: string }>
     forgetSource: (id: string) => void
+    restoreSource: (source: VaultSource, index: number) => void
+    renameSource: (id: string, label: string) => void
     flipSource: (id: string) => void
     setInvested: (id: string, invested: Invested | null) => void
     pickCurrency: (currency: SpotCurrency) => void
@@ -212,9 +217,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     spotCandleState && spotCandleState.currency === currency ? spotCandleState.candles : NO_CANDLES
 
   const addSource = React.useCallback(
-    async (raw: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+    async (raw: string, label?: string): Promise<{ ok: true } | { ok: false; error: string }> => {
       const descriptor = validateDescriptor(raw)
       if (descriptor.kind === "error") return { ok: false, error: descriptor.reason }
+      const customLabel = label?.trim().slice(0, 32)
       if (descriptor.kind === "address") {
         const overlap = findOverlappingSource(vault.sources, [descriptor.address], descriptor.address)
         if (overlap) return { ok: false, error: `This address is already tracked by ${overlap.label}.` }
@@ -222,7 +228,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           id: newSourceId(),
           descriptor: descriptor.address,
           kind: "address",
-          label: shortLabel(descriptor.address),
+          label: customLabel || shortLabel(descriptor.address),
           enabled: true,
           addedAt: Date.now(),
           standard: descriptor.script,
@@ -276,7 +282,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           descriptor: descriptor.extkey,
           kind: "extkey",
           keyType: descriptor.key,
-          label: `${isDescriptor ? standard : descriptor.key} ${shortLabel(descriptor.extkey)}`,
+          label: customLabel || `${isDescriptor ? standard : descriptor.key} ${shortLabel(descriptor.extkey)}`,
           enabled: true,
           addedAt: Date.now(),
           receipts: scan.activeAddresses,
@@ -296,6 +302,14 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   )
 
   const forgetSource = React.useCallback((id: string) => setVault((state) => removeSource(state, id)), [])
+  const restoreSource = React.useCallback(
+    (source: VaultSource, index: number) => setVault((state) => restoreVaultSource(state, source, index)),
+    [],
+  )
+  const renameSource = React.useCallback(
+    (id: string, label: string) => setVault((state) => renameVaultSource(state, id, label)),
+    [],
+  )
   const flipSource = React.useCallback((id: string) => setVault((state) => toggleSource(state, id)), [])
   const setInvested = React.useCallback(
     (id: string, invested: Invested | null) => setVault((state) => setSourceInvested(state, id, invested)),
@@ -331,6 +345,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     actions: {
       addSource,
       forgetSource,
+      restoreSource,
+      renameSource,
       flipSource,
       setInvested,
       pickCurrency,

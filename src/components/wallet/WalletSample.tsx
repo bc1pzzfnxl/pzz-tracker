@@ -111,6 +111,8 @@ const SAMPLE_WALLET: WalletApi = {
   actions: {
     addSource: async () => ({ ok: true }),
     forgetSource: NOOP,
+    restoreSource: NOOP,
+    renameSource: NOOP,
     flipSource: NOOP,
     setInvested: NOOP,
     pickCurrency: NOOP,

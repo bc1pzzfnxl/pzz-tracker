@@ -122,6 +122,21 @@ export function removeSource(state: VaultState, id: string): VaultState {
   return { ...state, sources: state.sources.filter((s) => s.id !== id) }
 }
 
+/** Reinsert a removed Source at its old position; a no-op when its id is already back. */
+export function restoreSource(state: VaultState, source: VaultSource, index: number): VaultState {
+  if (state.sources.some((s) => s.id === source.id)) return state
+  const sources = [...state.sources]
+  sources.splice(Math.max(0, Math.min(index, sources.length)), 0, source)
+  return { ...state, sources }
+}
+
+/** Rename a Source; an empty or whitespace-only label keeps the current one. */
+export function renameSource(state: VaultState, id: string, label: string): VaultState {
+  const next = label.trim().slice(0, 32)
+  if (!next) return state
+  return { ...state, sources: state.sources.map((s) => (s.id === id ? { ...s, label: next } : s)) }
+}
+
 export function toggleSource(state: VaultState, id: string): VaultState {
   return { ...state, sources: state.sources.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)) }
 }

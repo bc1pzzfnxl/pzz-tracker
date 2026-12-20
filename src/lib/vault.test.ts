@@ -6,6 +6,8 @@ import {
   bootVaultIsEmpty,
   normalizeVault,
   removeSource,
+  renameSource,
+  restoreSource,
   setCurrency,
   setInvested,
   shortLabel,
@@ -110,6 +112,28 @@ describe("manual cost basis", () => {
     expect(addressesOf(source())).toEqual(["bc1qexample"])
     const extkey = source({ kind: "extkey", receipts: [{ address: "bc1qa", chain: 0, index: 0 }] })
     expect(addressesOf(extkey)).toEqual(["bc1qa"])
+  })
+})
+
+describe("labels and restore", () => {
+  test("renameSource trims and caps at 32 characters, ignoring blanks", () => {
+    const state = upsertSource(DEFAULT_VAULT, source())
+    const long = "A".repeat(40)
+    expect(renameSource(state, "s1", "  Savings  ").sources[0].label).toBe("Savings")
+    expect(renameSource(state, "s1", long).sources[0].label).toBe("A".repeat(32))
+    expect(renameSource(state, "s1", "   ").sources[0].label).toBe("Main")
+    expect(renameSource(state, "missing", "Nope").sources[0].label).toBe("Main")
+  })
+
+  test("restoreSource reinserts at its old index and never duplicates an id", () => {
+    let state = upsertSource(DEFAULT_VAULT, source({ id: "s1", descriptor: "bc1qa" }))
+    state = upsertSource(state, source({ id: "s2", descriptor: "bc1qb", label: "Second" }))
+    state = upsertSource(state, source({ id: "s3", descriptor: "bc1qc", label: "Third" }))
+    const removed = state.sources[1]
+    const afterRemove = removeSource(state, "s2")
+    const restored = restoreSource(afterRemove, removed, 1)
+    expect(restored.sources.map((s) => s.id)).toEqual(["s1", "s2", "s3"])
+    expect(restoreSource(restored, removed, 1)).toBe(restored)
   })
 })
 
