@@ -177,7 +177,7 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
       )}
 
       {plan?.dusty && (
-        <Alert variant="destructive" className="mt-3 rounded-xl px-3 py-2">
+        <Alert variant="destructive" className="feedback-in mt-3 rounded-xl px-3 py-2">
           <AlertDescription>
             The consolidated output would be dust (under 546 sats), which destroys value. Lower the fee rate or wait for
             cheaper blocks before consolidating.

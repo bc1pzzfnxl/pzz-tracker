@@ -101,7 +101,7 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
       </div>
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="feedback-in mb-4">
           <CircleAlert aria-hidden />
           <AlertDescription className="gap-2">
             <p>{error}</p>

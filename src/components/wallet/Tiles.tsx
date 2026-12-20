@@ -290,7 +290,7 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
                 size="inline"
                 onClick={() => onOpenTx(entry.txid)}
                 aria-label={`View transaction ${entry.txid}`}
-                className="flex min-h-[52px] w-full items-center justify-start gap-3 whitespace-normal rounded-xl border-0 px-0 py-2.5 text-left active:scale-100"
+                className="flex min-h-[52px] w-full items-center justify-start gap-3 whitespace-normal rounded-xl border-0 px-0 py-2.5 text-left active:scale-100 active:bg-surface-subdued/70"
               >
                 <span
                   aria-hidden
@@ -393,7 +393,7 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
                 size="inline"
                 onClick={() => onOpenTx(row.utxo.txid)}
                 aria-label={`View transaction ${row.utxo.txid}, output ${row.utxo.vout}`}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border-0 px-0 py-2.5 text-left active:scale-100"
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border-0 px-0 py-2.5 text-left active:scale-100 active:bg-surface-subdued/70"
               >
                 <div className="min-w-0">
                   <p className="typo-label-02-medium tabular-nums text-fg-loud">

@@ -38,7 +38,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsTa
   return (
     <TabsTab
       className={cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 typo-label-02-medium text-fg-normal outline-none transition-colors duration-150 ease-out hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus data-selected:bg-surface-white data-selected:text-fg-loud data-selected:shadow-sm disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 typo-label-02-medium text-fg-normal outline-none transition-colors duration-150 ease-out hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus data-selected:bg-surface-white data-selected:text-fg-loud data-selected:shadow-sm disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}

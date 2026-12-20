@@ -29,7 +29,7 @@ function SelectTrigger({ className, children, ...props }: WithNodeChildren<React
   return (
     <SelectTriggerPrimitive
       className={cn(
-        "flex h-9 w-full shrink-0 items-center justify-between gap-2 rounded-full border border-border-soft bg-surface-white px-3 typo-label-02-medium text-fg-loud outline-none transition-colors duration-150 ease-out data-placeholder:text-fg-soft focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex h-9 w-full shrink-0 items-center justify-between gap-2 rounded-full border border-border-soft bg-surface-white px-3 typo-label-02-medium text-fg-loud outline-none transition-colors duration-150 ease-out data-placeholder:text-fg-soft focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
@@ -51,7 +51,7 @@ function SelectContent({
       sideOffset={4}
       alignItemWithTrigger={position === "item-aligned"}
       className={cn(
-        "z-50 max-h-[min(24rem,var(--available-height))] min-w-[max(8rem,var(--anchor-width))] origin-(--transform-origin) overflow-y-auto rounded-xl border border-border-soft bg-surface-white p-1 text-fg-loud shadow-lg outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+        "z-50 max-h-[min(24rem,var(--available-height))] min-w-[max(8rem,var(--anchor-width))] origin-(--transform-origin) overflow-y-auto rounded-xl border border-border-soft bg-surface-white p-1 text-fg-loud shadow-lg outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-[opacity] motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100",
         className,
       )}
       {...props}

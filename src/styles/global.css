@@ -799,6 +799,62 @@ html[data-boot="empty"] #boot-empty {
     }
 }
 
+/* Measured collapsible panels: UI SDK exposes the panel height as a CSS var and
+   marks the enter/exit frames with data-starting-style / data-ending-style.
+   Height is the measured-height accordion exception; reduced motion keeps the
+   opacity fade and lets the panel change size without animating it. */
+[data-slot="collapsible-panel"] {
+    height: var(--collapsible-panel-height);
+    overflow: hidden;
+    transition:
+        height 200ms var(--ease-out),
+        opacity 150ms var(--ease-out);
+}
+
+[data-slot="collapsible-panel"]:is([data-starting-style], [data-ending-style]) {
+    height: 0;
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-slot="collapsible-panel"] {
+        transition: opacity 150ms var(--ease-out);
+    }
+
+    [data-slot="collapsible-panel"]:is([data-starting-style], [data-ending-style]) {
+        height: auto;
+        opacity: 0;
+    }
+}
+
+/* Inline feedback (form alerts, the Undo banner) enters with a short rise and
+   fade; reduced motion keeps the opacity fade and drops the movement. */
+.feedback-in {
+    transition:
+        opacity 160ms var(--ease-out),
+        translate 160ms var(--ease-out);
+}
+
+@starting-style {
+    .feedback-in {
+        opacity: 0;
+        translate: 0 4px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .feedback-in {
+        transition: opacity 120ms var(--ease-out);
+    }
+
+    @starting-style {
+        .feedback-in {
+            opacity: 0;
+            translate: none;
+        }
+    }
+}
+
 /* One line of bench alert copy entering: the short rise and fade are the only
    motion on an inline error, and reduced motion shows it in place. */
 .bench-alert-in {

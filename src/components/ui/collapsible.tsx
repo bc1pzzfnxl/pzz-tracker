@@ -37,4 +37,22 @@ function CollapsibleTrigger({
 
 const Collapsible = CollapsiblePrimitive
 
-export { Collapsible, CollapsiblePanel as CollapsibleContent, CollapsibleTrigger }
+// The SDK panel is the measured-height box the trigger controls; the call
+// site's visual classes (margin, border, padding, type) sit on an inner div so
+// the outer height can collapse to 0 without being clamped by padding/border.
+function CollapsibleContent({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof CollapsiblePanel>, "children" | "className"> & {
+  children?: React.ReactNode
+  className?: string
+}) {
+  return (
+    <CollapsiblePanel {...props}>
+      <div className={className}>{children}</div>
+    </CollapsiblePanel>
+  )
+}
+
+export { Collapsible, CollapsibleContent, CollapsibleTrigger }

@@ -359,28 +359,28 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
         </div>
 
         {formError && (
-          <Alert id={addErrorId} variant="destructive" className="mt-2.5">
+          <Alert id={addErrorId} variant="destructive" className="mt-2.5 feedback-in">
             <CircleAlert aria-hidden size={15} strokeWidth={2.25} />
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         )}
 
         {notice && !formError && (
-          <Alert role="status" variant="success" className="mt-2.5">
+          <Alert role="status" variant="success" className="mt-2.5 feedback-in">
             <CircleCheck aria-hidden size={15} strokeWidth={2.25} />
             <AlertDescription>{notice}</AlertDescription>
           </Alert>
         )}
 
         {scanning && (
-          <Alert role="status" className="mt-2.5">
+          <Alert role="status" className="mt-2.5 feedback-in">
             <Spinner aria-hidden className="size-[15px]" />
             <AlertDescription>{scanning}</AlertDescription>
           </Alert>
         )}
 
         {error && (
-          <Alert variant="destructive" className="mt-2.5">
+          <Alert variant="destructive" className="mt-2.5 feedback-in">
             <CircleAlert aria-hidden size={15} strokeWidth={2.25} />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -453,7 +453,7 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
       </ul>
 
       {removed && (
-        <Card className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-border-sub bg-surface-soft px-3.5 py-3">
+        <Card className="feedback-in mt-3 flex flex-wrap items-center justify-between gap-2.5 border-border-sub bg-surface-soft px-3.5 py-3">
           <p role="status" className="min-w-0 typo-label-02-regular leading-snug text-fg-normal">
             <span className="font-semibold text-fg-loud">{removed.source.label}</span> removed from this browser.
           </p>
@@ -672,12 +672,12 @@ function SourceCard({
           <Switch
             checked={source.enabled}
             onCheckedChange={() => onToggle(source.id)}
-            className="h-9 w-auto shrink-0 gap-2 rounded-full border border-border-sub bg-surface-base py-0 pl-2 pr-3 typo-label-02-medium text-fg-loud hover:border-border-normal active:scale-[0.97] data-checked:bg-surface-base focus-visible:ring-offset-surface-soft pointer-coarse:h-11 motion-reduce:active:scale-100"
+            className="h-9 w-auto shrink-0 gap-2 rounded-full border border-border-sub bg-surface-base py-0 pl-2 pr-3 typo-label-02-medium text-fg-loud transition-[transform,border-color,background-color] duration-150 ease-out hover:border-border-normal active:scale-[0.97] data-checked:bg-surface-base focus-visible:ring-offset-surface-soft pointer-coarse:h-11 motion-reduce:active:scale-100"
           >
             <span
               aria-hidden="true"
               className={cn(
-                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ease-out motion-reduce:transition-none",
+                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ease-out",
                 source.enabled ? "border-positive bg-positive" : "border-border-normal/60 bg-surface-subdued",
               )}
             >

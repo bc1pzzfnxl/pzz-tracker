@@ -25,7 +25,7 @@ function Input({
       value={value === undefined ? undefined : String(value)}
       defaultValue={defaultValue === undefined ? undefined : String(defaultValue)}
       className={cn(
-        "flex h-9 w-full min-w-0 rounded-xl border border-[color:var(--border-control)] bg-surface-base px-3 py-1 typo-label-02-regular text-fg-loud outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-fg-soft focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus aria-invalid:border-danger aria-invalid:focus-visible:border-danger aria-invalid:focus-visible:ring-danger disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base motion-reduce:transition-none",
+        "flex h-9 w-full min-w-0 rounded-xl border border-[color:var(--border-control)] bg-surface-base px-3 py-1 typo-label-02-regular text-fg-loud outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-fg-soft focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus aria-invalid:border-danger aria-invalid:focus-visible:border-danger aria-invalid:focus-visible:ring-danger disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base",
         className,
       )}
       {...props}
