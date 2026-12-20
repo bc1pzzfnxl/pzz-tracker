@@ -186,7 +186,11 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                         : "bg-surface-soft text-fg-soft hover:text-fg-normal"
                     }`}
                     aria-pressed={source.enabled}
-                    aria-label={`Include ${source.label} in balances and activity`}
+                    aria-label={
+                      source.enabled
+                        ? `Tracked — include ${source.label} in balances and activity`
+                        : `Paused — exclude ${source.label} from balances and activity`
+                    }
                   >
                     {source.enabled ? (
                       <Pause aria-hidden size={12} strokeWidth={2.25} />
@@ -420,7 +424,7 @@ function InvestedField({
             event.currentTarget.blur()
           }
         }}
-        className="typo-label-01-medium h-7 w-28 rounded-lg border border-border-soft bg-surface-soft px-2 text-center tabular-nums text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+        className="typo-label-01-medium h-8 w-28 rounded-lg border border-border-soft bg-surface-soft px-2 text-center tabular-nums text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
       />
       <span className="typo-label-01-regular text-fg-soft">{suffix}</span>
       {stored && (
