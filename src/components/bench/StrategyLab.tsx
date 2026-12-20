@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Button } from "@/components/ui/button"
 
 import { formatSignedPct } from "@/lib/bench/format"
 import type { CurveData } from "@/lib/bench/curve"
@@ -67,9 +68,6 @@ function latestPrimary(data: CurveData): number | null {
   }
   return null
 }
-
-const handleButtonClass =
-  "flex size-6 shrink-0 items-center justify-center rounded-full border border-border-soft bg-surface-white typo-label-02-semibold leading-none text-fg-normal outline-none transition-colors duration-150 ease-out pointer-fine:hover:border-border-sub pointer-fine:hover:bg-surface-soft pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-40"
 
 interface StrategyLabProps {
   /** Null while the parameters cannot build a strategy; controls stay usable. */
@@ -248,28 +246,32 @@ function StrategyLabChart({
                   </span>
                   {spec ? (
                     <span className="flex shrink-0 items-center gap-1">
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon-sm"
                         aria-label={`Lower ${threshold.label}`}
                         disabled={!canLower}
                         onClick={() => {
                           if (spec && lower != null) setParam(spec.name, lower)
                         }}
-                        className={handleButtonClass}
+                        className="size-6 shrink-0 gap-0 p-0 typo-label-02-semibold leading-none hover:border-border-sub hover:bg-surface-soft disabled:opacity-40 pointer-coarse:size-11"
                       >
                         <span aria-hidden="true">-</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon-sm"
                         aria-label={`Raise ${threshold.label}`}
                         disabled={!canRaise}
                         onClick={() => {
                           if (spec && upper != null) setParam(spec.name, upper)
                         }}
-                        className={handleButtonClass}
+                        className="size-6 shrink-0 gap-0 p-0 typo-label-02-semibold leading-none hover:border-border-sub hover:bg-surface-soft disabled:opacity-40 pointer-coarse:size-11"
                       >
                         <span aria-hidden="true">+</span>
-                      </button>
+                      </Button>
                     </span>
                   ) : (
                     <span className="typo-label-01-regular text-fg-normal">fixed</span>

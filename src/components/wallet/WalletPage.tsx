@@ -1,7 +1,10 @@
 "use client"
 
 import * as React from "react"
+import { Button } from "@/components/ui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Loading } from "@/components/ui/loading"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BRAND_NAME, EMPTY_HERO_COPY, SHELL_LABELS } from "@/lib/copy"
 import { SPOT_CURRENCIES } from "@/lib/mempool"
 import { useWallet } from "./WalletProvider"
@@ -27,29 +30,28 @@ export function WalletActions({ onSources }: { onSources: () => void }) {
   } = useWallet()
   return (
     <>
-      <label className="sr-only" htmlFor="currency">
-        Display currency
-      </label>
-      <select
-        id="currency"
+      <Select
+        items={[...SPOT_CURRENCIES]}
         value={currency}
-        onChange={(event) => pickCurrency(event.target.value as (typeof SPOT_CURRENCIES)[number])}
-        className="typo-label-02-medium h-9 rounded-full border border-border-soft bg-surface-white px-3 text-fg-loud outline-none pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+        onValueChange={(next) => {
+          if (next) pickCurrency(next as (typeof SPOT_CURRENCIES)[number])
+        }}
       >
-        {SPOT_CURRENCIES.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger aria-label="Display currency" className="w-auto">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {SPOT_CURRENCIES.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <button
-        type="button"
-        onClick={onSources}
-        className="typo-label-02-medium h-9 select-none rounded-full bg-fg-loud px-4 text-fg-white outline-none transition-[transform,opacity] duration-150 ease-out hover:opacity-85 active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-      >
+      <Button variant="contrast" onClick={onSources}>
         {SHELL_LABELS.sources}
-      </button>
+      </Button>
     </>
   )
 }
@@ -119,17 +121,19 @@ export function WalletScope({
           </div>
         </div>
       ) : status === "error" ? (
-        <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white px-6 text-center">
-          <p className="typo-label-02-medium text-fg-loud">Couldn't load your wallet feeds.</p>
-          <p className="typo-label-02-regular max-w-sm text-fg-soft">Check your connection, then try again. Your tracked sources stay in this browser.</p>
-          <button
-            type="button"
-            onClick={() => refresh()}
-            className="typo-label-02-medium mt-1 h-9 select-none rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            Retry loading
-          </button>
-        </div>
+        <Empty className="mt-3 min-h-[420px]">
+          <EmptyHeader>
+            <EmptyTitle className="typo-label-02-medium">Couldn't load your wallet feeds.</EmptyTitle>
+            <EmptyDescription className="max-w-sm typo-label-02-regular text-fg-soft">
+              Check your connection, then try again. Your tracked sources stay in this browser.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="max-w-none">
+            <Button variant="outline" onClick={() => refresh()}>
+              Retry loading
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12 xl:gap-4">
           <div className="md:col-span-2 xl:col-span-8">
@@ -193,13 +197,15 @@ export function WalletScope({
 
       <p className="typo-label-01-regular mt-4 text-center text-fg-soft">
         Watch-only: addresses go to mempool.space, Blockstream and Coinbase through proxied feeds. Never paste a private key.{" "}
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="inline"
           onClick={() => onNavigate("bench")}
-          className="underline underline-offset-2 outline-none hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+          className="typo-label-01-regular text-fg-soft underline underline-offset-2 hover:text-fg-loud"
         >
           Compare strategies in the benchmark
-        </button>
+        </Button>
       </p>
       <SourcePanel open={sourcesOpen} onClose={onCloseSources} />
       <TxPanel txid={txid} onClose={() => setTxid(null)} />
@@ -240,13 +246,9 @@ function EmptyHero({ onSources }: { onSources: () => void }) {
       <div className="mt-6">
         <h2 className="typo-heading-02-semibold text-fg-loud">{EMPTY_HERO_COPY.title}</h2>
         <p className="typo-description-02-medium mt-2 max-w-md text-fg-soft">{EMPTY_HERO_COPY.description}</p>
-        <button
-          type="button"
-          onClick={onSources}
-          className="typo-label-02-medium mt-4 h-10 select-none rounded-full bg-accent px-5 text-accent-on outline-none transition-[transform,background-color] duration-150 ease-out hover:bg-accent-strong active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-        >
+        <Button onClick={onSources} className="mt-4 h-10 px-5">
           {EMPTY_HERO_COPY.action}
-        </button>
+        </Button>
       </div>
       <div className="mt-6 grid gap-2 sm:grid-cols-3">
         {EMPTY_HERO_COPY.chips.map((label) => (

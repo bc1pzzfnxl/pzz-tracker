@@ -19,8 +19,12 @@ import { XAxis } from "@/components/charts/x-axis"
 import { YAxis } from "@/components/charts/y-axis"
 import { cachedBenchCandles, loadBenchCandles } from "@/lib/bench/cache"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { InfoTip } from "@/components/ui/info-tip"
 import { Loading } from "@/components/ui/loading"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
 import { DateRangeField } from "./DateRangeField"
@@ -660,11 +664,33 @@ export function BenchBody() {
         action={<BackStep onClick={scrollToSetup}>Change the date range</BackStep>}
       />
     ) : (
-      <>
-        <ViewTabs value={tab} onChange={selectTab} />
+      <Tabs
+        value={tab}
+        onValueChange={(next) => {
+          if (next === "ledger" || next === "lab") selectTab(next)
+        }}
+        className="mt-4 gap-0"
+      >
+        <TabsList
+          aria-label="Benchmark view"
+          className="flex h-auto w-full justify-start gap-6 rounded-none border-b border-border-sub bg-transparent p-0"
+        >
+          <TabsTrigger
+            value="ledger"
+            className="h-auto flex-none rounded-sm border-0 border-b-2 border-transparent bg-transparent px-0 py-0 pb-2 typo-label-02-medium text-fg-normal hover:bg-transparent hover:text-fg-loud data-selected:border-accent data-selected:bg-transparent data-selected:font-semibold data-selected:text-accent-strong data-selected:shadow-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Curves &amp; metrics
+          </TabsTrigger>
+          <TabsTrigger
+            value="lab"
+            className="h-auto flex-none rounded-sm border-0 border-b-2 border-transparent bg-transparent px-0 py-0 pb-2 typo-label-02-medium text-fg-normal hover:bg-transparent hover:text-fg-loud data-selected:border-accent data-selected:bg-transparent data-selected:font-semibold data-selected:text-accent-strong data-selected:shadow-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Parameter grid
+          </TabsTrigger>
+        </TabsList>
         {/* The ledger stays mounted behind the grid tab so returning to it
             never remounts (and so never replays) the run scene's charts. */}
-        <div role="tabpanel" id="bench-panel-ledger" aria-labelledby="bench-tab-ledger" hidden={tab !== "ledger"}>
+        <TabsContent value="ledger" keepMounted className="flex-none">
           <Ledger
             baselineName={baseline}
             result={result.value}
@@ -674,8 +700,8 @@ export function BenchBody() {
             step={runStep}
             instant={flat}
           />
-        </div>
-        <div role="tabpanel" id="bench-panel-lab" aria-labelledby="bench-tab-lab" hidden={tab !== "lab"}>
+        </TabsContent>
+        <TabsContent value="lab" keepMounted className="flex-none">
           {tab === "lab" && gridAxes ? (
             <Lab
               result={result.value}
@@ -690,8 +716,8 @@ export function BenchBody() {
               revealMs={labReveal ? RUN_CHART_MS : 0}
             />
           ) : null}
-        </div>
-      </>
+        </TabsContent>
+      </Tabs>
     )
 
   return (
@@ -704,13 +730,9 @@ export function BenchBody() {
         <div className="mt-3 flex min-h-[420px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white px-6 text-center">
           <p className="typo-label-02-medium leading-snug text-balance text-fg-loud">Couldn't load the benchmark price history.</p>
           <p className="typo-body-02-regular max-w-sm text-fg-normal text-pretty">Check your connection, then retry.</p>
-          <button
-            type="button"
-            onClick={() => load()}
-            className="typo-label-02-medium mt-1 h-9 rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out pointer-fine:hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
+          <Button variant="outline" onClick={() => load()} className="mt-1">
             Retry loading
-          </button>
+          </Button>
         </div>
       ) : (
         <Loading loading={status === "loading"} label="Loading benchmark profiles" sample={<BenchSample />}>
@@ -762,16 +784,18 @@ export function BenchBody() {
                     }`
                   : (profile.reason ?? (profile.invalidParams ? "Check parameters" : "Unavailable in this date range"))
                 return (
-                  <button
+                  <Button
                     key={profile.desc.id}
                     ref={(el) => {
                       profileRowRefs.current[profile.desc.id] = el
                     }}
                     type="button"
+                    variant="none"
+                    size="inline"
                     aria-pressed={active}
                     onClick={() => selectProfile(profile.desc.id)}
                     className={cn(
-                      "group relative z-10 flex min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-transparent bg-transparent p-3 text-left outline-none transition-[transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100",
+                      "group relative z-10 flex min-w-0 flex-col items-stretch justify-start gap-2 whitespace-normal rounded-2xl border border-transparent bg-transparent p-3 text-left text-fg-normal transition-[transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100",
                       !active && "pointer-fine:hover:bg-accent-soft",
                       "focus-visible:ring-2 focus-visible:ring-focus",
                     )}
@@ -836,7 +860,7 @@ export function BenchBody() {
                         {meta}
                       </span>
                     </span>
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -1074,14 +1098,15 @@ function StrategyParams({
         ))}
       </div>
       {error ? (
-        <p
+        <Alert
           key={error.params.join("|") || error.message}
           role="status"
-          className="bench-alert-in typo-label-02-medium mt-4 flex items-start gap-2 rounded-2xl border border-danger-border bg-danger-soft px-4 py-3 leading-normal text-danger-strong text-pretty"
+          variant="destructive"
+          className="bench-alert-in mt-4 leading-normal text-pretty"
         >
-          <TriangleAlert aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
-          <span>{error.message}</span>
-        </p>
+          <TriangleAlert aria-hidden size={16} strokeWidth={2} />
+          <AlertDescription className="leading-normal">{error.message}</AlertDescription>
+        </Alert>
       ) : null}
     </div>
   )
@@ -1089,13 +1114,9 @@ function StrategyParams({
 
 function TextLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="typo-label-02-medium rounded-sm text-accent-strong underline underline-offset-4 outline-none transition-colors duration-150 pointer-fine:hover:text-accent focus-visible:ring-2 focus-visible:ring-focus"
-    >
+    <Button type="button" variant="link" size="inline" onClick={onClick} className="typo-label-02-medium">
       {children}
-    </button>
+    </Button>
   )
 }
 
@@ -1109,18 +1130,19 @@ function PrimaryButton({
   disabled?: boolean
 }) {
   return (
-    <button
+    <Button
       type="button"
       aria-disabled={disabled || undefined}
       onClick={onClick}
+      size="lg"
       className={cn(
-        "typo-label-02-semibold flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 text-accent-on shadow-sm outline-none transition-[transform,background-color,color,opacity] duration-150 ease-out pointer-fine:hover:bg-accent-strong active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white",
+        "shadow-sm active:scale-[0.98] focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white",
         disabled &&
-          "bg-surface-subdued text-fg-disable shadow-none pointer-fine:hover:bg-surface-subdued active:scale-100 motion-reduce:active:scale-100",
+          "bg-surface-subdued text-fg-disable shadow-none hover:bg-surface-subdued active:scale-100 motion-reduce:active:scale-100",
       )}
     >
       {children}
-    </button>
+    </Button>
   )
 }
 
@@ -1287,10 +1309,12 @@ function MoneyFields({
  *  and a warning icon, so the amber stays the baseline's colour. */
 function Caveat({ children }: { children: React.ReactNode }) {
   return (
-    <p className="typo-body-02-regular mt-2 flex max-w-prose items-start gap-2 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3 text-fg-normal text-pretty">
-      <TriangleAlert aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-fg-normal" />
-      <span>{children}</span>
-    </p>
+    <Alert role="note" className="mt-2 max-w-prose">
+      <TriangleAlert aria-hidden size={16} strokeWidth={2} />
+      <AlertDescription className="text-fg-normal">
+        <p>{children}</p>
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -1309,99 +1333,38 @@ function Notice({
   muted?: boolean
 }) {
   return (
-    <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-3xl bg-surface-white p-6 text-center">
-      <p
-        className={`typo-heading-02-semibold leading-tight text-balance ${
-          muted ? "animate-pulse text-fg-normal motion-reduce:animate-none" : "text-fg-loud"
-        }`}
-      >
-        {title}
-      </p>
-      {body ? <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">{body}</p> : null}
-      {hint ? <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">{hint}</p> : null}
-      {action}
-    </div>
+    <Empty className="min-h-[220px] gap-2 p-6">
+      <EmptyHeader className="gap-2">
+        <EmptyTitle className={muted ? "animate-pulse text-fg-normal motion-reduce:animate-none" : undefined}>
+          {title}
+        </EmptyTitle>
+        {body ? <EmptyDescription>{body}</EmptyDescription> : null}
+        {hint ? <EmptyDescription>{hint}</EmptyDescription> : null}
+      </EmptyHeader>
+      {action ? <EmptyContent className="max-w-none">{action}</EmptyContent> : null}
+    </Empty>
   )
 }
 
 function BackStep({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="typo-label-02-medium mt-1 h-9 rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out pointer-fine:hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus"
-    >
+    <Button type="button" variant="outline" onClick={onClick} className="mt-1">
       {children}
-    </button>
+    </Button>
   )
 }
 
 function ResetLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="link"
+      size="inline"
       onClick={onClick}
-      className="typo-label-01-medium text-fg-normal underline underline-offset-2 outline-none transition-colors duration-150 pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+      className="typo-label-01-medium text-fg-normal underline underline-offset-2 hover:text-fg-loud"
     >
       {children}
-    </button>
-  )
-}
-
-const VIEW_TABS = [
-  { id: "ledger", label: "Curves & metrics" },
-  { id: "lab", label: "Parameter grid" },
-] as const
-
-/** Two panes of one result: a real tablist, so Arrow keys, Home and End work and
- *  the panel is wired to its tab instead of floating under a row of buttons. */
-function ViewTabs({ value, onChange }: { value: "ledger" | "lab"; onChange: (v: "ledger" | "lab") => void }) {
-  const refs = React.useRef<Record<string, HTMLButtonElement | null>>({})
-  const move = (index: number) => {
-    const next = VIEW_TABS[(index + VIEW_TABS.length) % VIEW_TABS.length]
-    onChange(next.id)
-    refs.current[next.id]?.focus()
-  }
-  return (
-    <div className="mt-4 flex gap-6 border-b border-border-sub" role="tablist" aria-label="Benchmark view">
-      {VIEW_TABS.map((t, index) => (
-        <button
-          key={t.id}
-          type="button"
-          ref={(el) => {
-            refs.current[t.id] = el
-          }}
-          role="tab"
-          id={`bench-tab-${t.id}`}
-          aria-selected={value === t.id}
-          aria-controls={`bench-panel-${t.id}`}
-          tabIndex={value === t.id ? 0 : -1}
-          onClick={() => onChange(t.id)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowRight") {
-              e.preventDefault()
-              move(index + 1)
-            } else if (e.key === "ArrowLeft") {
-              e.preventDefault()
-              move(index - 1)
-            } else if (e.key === "Home") {
-              e.preventDefault()
-              move(0)
-            } else if (e.key === "End") {
-              e.preventDefault()
-              move(VIEW_TABS.length - 1)
-            }
-          }}
-          className={`typo-label-02-medium -mb-px border-b-2 pb-2 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus ${
-            value === t.id
-              ? "border-accent font-semibold text-accent-strong"
-              : "border-transparent text-fg-normal pointer-fine:hover:text-fg-loud"
-          }`}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
+    </Button>
   )
 }
 
@@ -1898,8 +1861,10 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
                   const isBest = best && best.x === axes.xs.indexOf(xv) && best.y === axes.ys.indexOf(yv)
                   return (
                     <td key={xv}>
-                      <button
+                      <Button
                         type="button"
+                        variant="none"
+                        size="inline"
                         onClick={() => {
                           setParam(axes.axName, xv)
                           setParam(axes.ayName, yv)
@@ -1908,7 +1873,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
                           Number.isFinite(v) ? `${formatSignedPct(v, 1)} vs baseline` : "not a valid combination"
                         }`}
                         aria-pressed={active}
-                        className={`typo-label-01-medium h-11 w-12 rounded-xl px-1 tabular-nums outline-none transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus sm:w-16 sm:px-2 ${
+                        className={`typo-label-01-medium h-11 w-12 rounded-xl border-transparent px-1 tabular-nums transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus sm:w-16 sm:px-2 ${
                           active
                             ? "bg-accent text-accent-on"
                             : !Number.isFinite(v)
@@ -1921,7 +1886,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
                         } ${isBest && !active ? "ring-1 ring-focus" : ""}`}
                       >
                         {Number.isFinite(v) ? formatSignedPct(v, 1).replace("%", "") : "—"}
-                      </button>
+                      </Button>
                     </td>
                   )
                 })}

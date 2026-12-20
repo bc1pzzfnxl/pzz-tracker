@@ -3,6 +3,7 @@
 import * as React from "react"
 import { brandPalette, useGlimm } from "glimm/react"
 import { Moon, Sun } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { BRAND_NAME } from "@/lib/copy"
 import { applyTheme, readTheme, type Theme } from "@/lib/theme"
 import { SiteNav } from "./SiteNav"
@@ -76,15 +77,17 @@ export function SiteHeader({
       </div>
 
       <div className="flex items-center gap-3">
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
           onClick={toggle}
           aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-          className="flex size-9 shrink-0 select-none items-center justify-center rounded-full border border-border-soft text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:size-11 focus-visible:ring-2 focus-visible:ring-focus"
+          className="bg-transparent text-fg-normal hover:border-border-soft hover:bg-transparent hover:text-fg-loud"
         >
           {theme === "dark" ? <Sun aria-hidden size={16} strokeWidth={1.75} /> : <Moon aria-hidden size={16} strokeWidth={1.75} />}
-        </button>
+        </Button>
         {action}
       </div>
 

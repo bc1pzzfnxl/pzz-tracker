@@ -1,6 +1,11 @@
 "use client"
 
 import * as React from "react"
+import { CircleAlert } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Loading } from "@/components/ui/loading"
 import { fetchTx, type TxResponse } from "@/lib/api"
 import { summarizeTx, type TxParty } from "@/lib/btc/tx"
@@ -72,44 +77,45 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
       title="Transaction"
       badge={
         summary ? (
-          <span
-            className={
-              summary.pending
-                ? "typo-label-01-medium whitespace-nowrap rounded-full bg-data-tint px-2 py-0.5 text-data-strong"
-                : "typo-label-01-medium whitespace-nowrap rounded-full bg-positive-soft px-2 py-0.5 tabular-nums text-positive-strong"
-            }
-          >
+          <Badge variant={summary.pending ? "data" : "positive"} className="px-2 py-0.5 tabular-nums">
             {summary.pending
               ? "Pending"
               : summary.confirmations != null
                 ? `${formatCount(summary.confirmations)} ${plural(summary.confirmations, "confirmation")}`
                 : "Confirmed"}
-          </span>
+          </Badge>
         ) : null
       }
     >
       <div className="mb-4 flex items-center gap-2 rounded-2xl bg-surface-soft p-3">
         <p className="typo-label-01-regular min-w-0 flex-1 break-all font-mono text-fg-normal">{txid}</p>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="xs"
           onClick={() => void copy()}
-          className="typo-label-01-medium h-8 shrink-0 select-none rounded-full border border-border-soft bg-surface-white px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+          className="h-8 shrink-0 px-3"
         >
           <span aria-live="polite">{copied ? "Copied" : "Copy transaction ID"}</span>
-        </button>
+        </Button>
       </div>
 
       {error && (
-        <div className="mb-4 rounded-2xl bg-danger-soft p-4">
-          <p className="typo-label-02-regular text-danger-strong">{error}</p>
-          <button
-            type="button"
-            onClick={() => setAttempt((n) => n + 1)}
-            className="typo-label-02-medium mt-2 h-8 select-none rounded-full bg-surface-white px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-danger"
-          >
-            Retry loading
-          </button>
-        </div>
+        <Alert variant="destructive" className="mb-4">
+          <CircleAlert aria-hidden />
+          <AlertDescription className="gap-2">
+            <p>{error}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-1 border-border-soft bg-surface-white px-3 text-fg-normal focus-visible:ring-danger"
+            >
+              Retry loading
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
       <Loading loading={!data && !error} label="Loading the transaction" sample={<TxSample />}>
@@ -139,15 +145,16 @@ export function TxPanel({ txid, onClose }: { txid: string | null; onClose: () =>
         )}
       </Loading>
 
-      <a
-        href={`https://mempool.space/tx/${txid}`}
-        target="_blank"
-        rel="noreferrer noopener"
-        aria-label={`View transaction ${txid} on mempool.space (opens in a new tab)`}
-        className="typo-label-02-medium mt-4 inline-flex h-9 select-none items-center rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        Open on mempool.space
-      </a>
+      <Button asChild variant="outline" className="mt-4">
+        <a
+          href={`https://mempool.space/tx/${txid}`}
+          target="_blank"
+          rel="noreferrer noopener"
+          aria-label={`View transaction ${txid} on mempool.space (opens in a new tab)`}
+        >
+          Open on mempool.space
+        </a>
+      </Button>
     </Modal>
   )
 }
@@ -158,11 +165,11 @@ function TxSample() {
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {["Fee", "Size", "Block time", "Net to you"].map((label) => (
-          <div key={label} className="rounded-2xl border border-border-soft p-3">
+          <Card key={label} className="p-3">
             <p className="typo-label-01-medium text-fg-soft">{label}</p>
             <p className="typo-label-02-semibold mt-1 tabular-nums text-fg-loud">0,000,000 sats</p>
             <p className="typo-label-01-regular mt-0.5 tabular-nums text-fg-soft">0.0 sat/vB</p>
-          </div>
+          </Card>
         ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -171,13 +178,15 @@ function TxSample() {
             <h3 className="typo-label-02-semibold mb-2 text-fg-loud">{title}</h3>
             <ul className="flex flex-col gap-2">
               {[0, 1].map((row) => (
-                <li key={row} className="rounded-2xl border border-border-soft p-3">
-                  <p className="typo-label-01-regular break-all font-mono text-fg-normal">
-                    bc1q0000000000000000000000000000000000000000
-                  </p>
-                  <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">
-                    0.00000000 <span className="typo-label-01-regular text-fg-soft">sats</span>
-                  </p>
+                <li key={row}>
+                  <Card className="p-3">
+                    <p className="typo-label-01-regular break-all font-mono text-fg-normal">
+                      bc1q0000000000000000000000000000000000000000
+                    </p>
+                    <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">
+                      0.00000000 <span className="typo-label-01-regular text-fg-soft">sats</span>
+                    </p>
+                  </Card>
                 </li>
               ))}
             </ul>
@@ -190,7 +199,7 @@ function TxSample() {
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "in" | "out" }) {
   return (
-    <div className="rounded-2xl border border-border-soft p-3">
+    <Card className="p-3">
       <p className="typo-label-01-medium text-fg-soft">{label}</p>
       <p
         className={
@@ -204,7 +213,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
         {value}
       </p>
       {hint && <p className="typo-label-01-regular mt-0.5 tabular-nums text-fg-soft">{hint}</p>}
-    </div>
+    </Card>
   )
 }
 
@@ -214,19 +223,23 @@ function PartyList({ title, parties, price, currency }: { title: string; parties
       <h3 className="typo-label-02-semibold mb-2 text-fg-loud">{title}</h3>
       <ul className="flex flex-col gap-2">
         {parties.map((party) => (
-          <li key={party.index} className="rounded-2xl border border-border-soft p-3">
-            <div className="flex items-start gap-2">
-              <p className="typo-label-01-regular min-w-0 flex-1 break-all font-mono text-fg-normal">
-                {party.address ?? "Coinbase (newly minted)"}
+          <li key={party.index}>
+            <Card className="p-3">
+              <div className="flex items-start gap-2">
+                <p className="typo-label-01-regular min-w-0 flex-1 break-all font-mono text-fg-normal">
+                  {party.address ?? "Coinbase (newly minted)"}
+                </p>
+                {party.ours && (
+                  <Badge variant="positive" className="shrink-0 px-2 py-0.5">
+                    Yours
+                  </Badge>
+                )}
+              </div>
+              <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">
+                {formatSats(party.sats)}
+                <span className="typo-label-01-regular ml-2 text-fg-soft">{formatFiat(satsToFiat(party.sats, price), currency)}</span>
               </p>
-              {party.ours && (
-                <span className="typo-label-01-medium shrink-0 whitespace-nowrap rounded-full bg-positive-soft px-2 py-0.5 text-positive-strong">Yours</span>
-              )}
-            </div>
-            <p className="typo-label-02-medium mt-1 tabular-nums text-fg-loud">
-              {formatSats(party.sats)}
-              <span className="typo-label-01-regular ml-2 text-fg-soft">{formatFiat(satsToFiat(party.sats, price), currency)}</span>
-            </p>
+            </Card>
           </li>
         ))}
       </ul>

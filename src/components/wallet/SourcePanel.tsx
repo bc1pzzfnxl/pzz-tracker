@@ -1,22 +1,17 @@
 "use client"
 
 import * as React from "react"
-import {
-  Check,
-  ChevronDown,
-  CircleAlert,
-  CircleCheck,
-  Copy,
-  Eye,
-  EyeOff,
-  Info,
-  LoaderCircle,
-  Pencil,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-  Undo2,
-} from "lucide-react"
+import { Check, ChevronDown, CircleAlert, CircleCheck, Copy, Eye, EyeOff, Info, Pencil, ShieldAlert, ShieldCheck, Trash2, Undo2 } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Spinner } from "@/components/ui/spinner"
+import { Switch, SwitchThumb } from "@/components/ui/switch"
 import type { ScriptStandard } from "@/lib/btc/descriptor"
 import { btcFromSats, formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import { formatCurrencyParts, formatNumber, formatSats } from "@/lib/chart-format"
@@ -151,9 +146,6 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-const ADD_FIELD_BASE =
-  "h-11 w-full min-w-0 rounded-xl border bg-surface-base px-3 typo-label-02-regular text-fg-loud outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-fg-soft focus-visible:ring-2 motion-reduce:transition-none pointer-coarse:h-12 pointer-coarse:text-base"
-
 export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const {
     vault,
@@ -168,7 +160,6 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
   const addDescriptorId = `${uid}-add-descriptor`
   const addErrorId = `${uid}-add-error`
   const securityId = `${uid}-security`
-  const formatsId = `${uid}-formats`
 
   const [value, setValue] = React.useState("")
   const [name, setName] = React.useState("")
@@ -279,41 +270,42 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
       className="max-w-3xl sm:max-w-3xl"
       title="Sources"
       badge={
-        <span className="typo-label-01-medium inline-flex h-6 shrink-0 items-center rounded-full bg-surface-soft px-2.5 tabular-nums text-fg-normal">
+        <Badge variant="secondary" className="h-6 px-2.5 tabular-nums">
           {formatCount(count)} {plural(count, "source")}
-        </span>
+        </Badge>
       }
     >
       <form onSubmit={submit} noValidate aria-label="Add a source">
+        <Collapsible open={formatsOpen} onOpenChange={setFormatsOpen}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <h3 className="typo-label-02-semibold text-fg-loud">Add a source</h3>
-          <button
-            type="button"
-            aria-expanded={formatsOpen}
-            aria-controls={formatsId}
-            onClick={() => setFormatsOpen((current) => !current)}
-            className="inline-flex h-8 shrink-0 select-none items-center gap-1.5 rounded-lg px-1.5 typo-label-02-medium text-fg-normal underline decoration-fg-soft underline-offset-4 outline-none transition-colors duration-150 ease-out hover:text-fg-loud hover:decoration-fg-loud motion-reduce:transition-none pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            <Info aria-hidden size={14} strokeWidth={2} />
-            Supported formats
-            <ChevronDown
-              aria-hidden
-              size={14}
-              strokeWidth={2.25}
-              className={cn(
-                "transition-transform duration-150 ease-out motion-reduce:transition-none",
-                formatsOpen && "rotate-180",
-              )}
-            />
-          </button>
+          <CollapsibleTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 px-1.5 underline decoration-fg-soft underline-offset-4 hover:text-fg-loud hover:decoration-fg-loud"
+            >
+              <Info aria-hidden size={14} strokeWidth={2} />
+              Supported formats
+              <ChevronDown
+                aria-hidden
+                size={14}
+                strokeWidth={2.25}
+                className={cn(
+                  "transition-transform duration-150 ease-out motion-reduce:transition-none",
+                  formatsOpen && "rotate-180",
+                )}
+              />
+            </Button>
+          </CollapsibleTrigger>
         </div>
 
         <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] sm:items-end">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor={addNameId} className="typo-label-02-medium leading-snug text-fg-normal">
+            <Label htmlFor={addNameId}>
               Name <span className="font-normal text-fg-soft">(optional)</span>
-            </label>
-            <input
+            </Label>
+            <Input
               id={addNameId}
               name="source-name"
               type="text"
@@ -322,18 +314,13 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
               maxLength={32}
               autoComplete="off"
               placeholder="e.g. Savings"
-              className={cn(
-                ADD_FIELD_BASE,
-                "border-[color:var(--border-control)] placeholder:font-sans focus-visible:border-focus focus-visible:ring-focus",
-              )}
+              className="h-11 placeholder:font-sans pointer-coarse:h-12"
             />
           </div>
 
           <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor={addDescriptorId} className="typo-label-02-medium leading-snug text-fg-normal">
-              Address, xpub, or descriptor
-            </label>
-            <input
+            <Label htmlFor={addDescriptorId}>Address, xpub, or descriptor</Label>
+            <Input
               ref={inputRef}
               id={addDescriptorId}
               name="descriptor"
@@ -352,81 +339,63 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
               aria-invalid={formError ? true : undefined}
               aria-describedby={formError ? `${addErrorId} ${securityId}` : securityId}
               className={cn(
-                ADD_FIELD_BASE,
-                "font-mono placeholder:font-sans",
-                formError
-                  ? "border-danger focus-visible:border-danger focus-visible:ring-danger"
-                  : "border-[color:var(--border-control)] focus-visible:border-focus focus-visible:ring-focus",
+                "h-11 font-mono placeholder:font-sans pointer-coarse:h-12",
+                formError && "border-danger focus-visible:border-danger focus-visible:ring-danger",
               )}
             />
           </div>
 
-          <button
+          <Button
             type="submit"
             disabled={!canSubmit}
             className={cn(
-              "inline-flex h-11 w-full shrink-0 select-none items-center justify-center rounded-xl border px-4 typo-label-02-semibold outline-none transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-12 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white sm:w-auto",
-              canSubmit
-                ? "border-transparent bg-accent text-accent-on enabled:hover:bg-accent-strong"
-                : "cursor-not-allowed border-border-sub bg-surface-soft text-fg-soft",
+              "h-11 w-full px-4 pointer-coarse:h-12 sm:w-auto",
+              !canSubmit &&
+                "border-border-sub bg-surface-soft text-fg-soft hover:bg-surface-soft disabled:opacity-100",
             )}
           >
             {busy ? "Adding…" : "Add source"}
-          </button>
+          </Button>
         </div>
 
         {formError && (
-          <p
-            id={addErrorId}
-            role="alert"
-            className="mt-2.5 flex items-start gap-2 typo-label-02-regular leading-snug text-danger-strong"
-          >
-            <CircleAlert aria-hidden size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" />
-            <span>{formError}</span>
-          </p>
+          <Alert id={addErrorId} variant="destructive" className="mt-2.5">
+            <CircleAlert aria-hidden size={15} strokeWidth={2.25} />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
         )}
 
         {notice && !formError && (
-          <p role="status" className="mt-2.5 flex items-start gap-2 typo-label-02-regular leading-snug text-positive-strong">
-            <CircleCheck aria-hidden size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" />
-            <span>{notice}</span>
-          </p>
+          <Alert role="status" variant="success" className="mt-2.5">
+            <CircleCheck aria-hidden size={15} strokeWidth={2.25} />
+            <AlertDescription>{notice}</AlertDescription>
+          </Alert>
         )}
 
         {scanning && (
-          <p role="status" className="mt-2.5 flex items-start gap-2 typo-label-02-regular leading-snug text-fg-normal">
-            <LoaderCircle
-              aria-hidden
-              size={15}
-              strokeWidth={2.25}
-              className="mt-0.5 shrink-0 animate-spin motion-reduce:animate-none"
-            />
-            <span>{scanning}</span>
-          </p>
+          <Alert role="status" className="mt-2.5">
+            <Spinner aria-hidden className="size-[15px]" />
+            <AlertDescription>{scanning}</AlertDescription>
+          </Alert>
         )}
 
         {error && (
-          <p role="alert" className="mt-2.5 flex items-start gap-2 typo-label-02-regular leading-snug text-danger-strong">
-            <CircleAlert aria-hidden size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" />
-            <span>{error}</span>
-          </p>
+          <Alert variant="destructive" className="mt-2.5">
+            <CircleAlert aria-hidden size={15} strokeWidth={2.25} />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
-        <p
-          id={securityId}
-          className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-data-border bg-data-soft px-3.5 py-2.5 typo-body-02-regular leading-snug text-data-strong"
-        >
-          <ShieldAlert aria-hidden size={16} strokeWidth={2.25} className="mt-0.5 shrink-0" />
-          <span>
-            <span className="font-semibold">Watch-only.</span> Never paste a seed phrase or private key.
-          </span>
-        </p>
+        <Alert id={securityId} variant="data" className="mt-2.5 px-3.5 py-2.5">
+          <ShieldAlert aria-hidden size={16} strokeWidth={2.25} />
+          <AlertDescription>
+            <p>
+              <span className="font-semibold">Watch-only.</span> Never paste a seed phrase or private key.
+            </p>
+          </AlertDescription>
+        </Alert>
 
-        <div
-          id={formatsId}
-          hidden={!formatsOpen}
-          className="mt-2.5 rounded-xl border border-border-sub bg-surface-soft px-3.5 py-3"
-        >
+        <CollapsibleContent className="mt-2.5 rounded-xl border border-border-sub bg-surface-soft px-3.5 py-3">
           <ul className="flex flex-col gap-1.5 typo-body-02-regular leading-snug text-fg-normal">
             <li>
               <span className="font-medium text-fg-loud">Addresses</span>{" "}
@@ -442,16 +411,21 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
             </li>
           </ul>
           <p className="mt-2 typo-body-02-regular leading-snug text-fg-soft">Multisig descriptors aren&apos;t supported yet.</p>
-        </div>
+        </CollapsibleContent>
+        </Collapsible>
       </form>
 
       <ul aria-label="Tracked sources" className="mt-4 flex flex-col gap-3">
         {vault.sources.length === 0 && (
-          <li className="rounded-2xl border border-dashed border-border-sub px-4 py-6 text-center">
-            <p className="typo-label-03-semibold text-fg-loud">No sources yet</p>
-            <p className="mt-1.5 typo-body-02-regular leading-relaxed text-fg-soft">
-              Add a public address or xpub above to start tracking.
-            </p>
+          <li>
+            <Empty className="border border-dashed border-border-sub bg-transparent px-4 py-6">
+              <EmptyHeader className="gap-1.5">
+                <EmptyTitle>No sources yet</EmptyTitle>
+                <EmptyDescription className="typo-body-02-regular leading-relaxed text-fg-soft">
+                  Add a public address or xpub above to start tracking.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           </li>
         )}
         {vault.sources.map((source) => {
@@ -479,20 +453,22 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
       </ul>
 
       {removed && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border-sub bg-surface-soft px-3.5 py-3">
+        <Card className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-border-sub bg-surface-soft px-3.5 py-3">
           <p role="status" className="min-w-0 typo-label-02-regular leading-snug text-fg-normal">
             <span className="font-semibold text-fg-loud">{removed.source.label}</span> removed from this browser.
           </p>
-          <button
+          <Button
             ref={undoButtonRef}
             type="button"
+            variant="outline"
+            size="sm"
             onClick={undoRemove}
-            className="inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 rounded-full border border-border-sub bg-surface-base px-3 typo-label-02-medium text-fg-loud outline-none transition-[transform,background-color,border-color] duration-150 ease-out hover:border-border-normal hover:bg-surface-subdued active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
+            className="shrink-0 gap-1.5 border-border-sub bg-surface-base px-3 text-fg-loud hover:border-border-normal hover:bg-surface-subdued"
           >
             <Undo2 aria-hidden size={14} strokeWidth={2.25} />
             Undo
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
       <footer className="mt-4 flex items-start gap-2 border-t border-border-soft pt-3">
@@ -534,8 +510,6 @@ function SourceCard({
   onCancelRemove: () => void
   onConfirmRemove: (id: string) => void
 }) {
-  const uid = React.useId()
-  const formatId = `${uid}-format`
   const [nameDraft, setNameDraft] = React.useState(source.label)
   const [formatOpen, setFormatOpen] = React.useState(false)
   const cancelRef = React.useRef<HTMLButtonElement>(null)
@@ -571,12 +545,13 @@ function SourceCard({
         confirming ? "border-danger-border" : "border-border-sub",
       )}
     >
+      <Collapsible open={formatOpen} onOpenChange={(next) => setFormatOpen(next)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="relative min-w-0 basis-[11rem] grow">
-          <label htmlFor={nameId} className="sr-only">
+          <Label htmlFor={nameId} className="sr-only">
             Source name for {source.label}
-          </label>
-          <input
+          </Label>
+          <Input
             id={nameId}
             type="text"
             value={nameDraft}
@@ -593,7 +568,7 @@ function SourceCard({
             spellCheck={false}
             placeholder="Source name"
             title="Rename source"
-            className="typo-heading-01-semibold h-9 w-full min-w-0 truncate rounded-lg border-0 bg-transparent py-1 pr-7 text-fg-loud outline-none transition-[background-color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-fg-soft hover:bg-surface-base focus-visible:bg-surface-base focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:h-11 motion-reduce:transition-none"
+            className="typo-heading-01-semibold h-9 w-full min-w-0 truncate rounded-lg border-0 bg-transparent px-0 py-1 pr-7 text-fg-loud placeholder:font-normal placeholder:text-fg-soft hover:bg-surface-base focus-visible:bg-surface-base focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:h-11"
           />
           <Pencil
             aria-hidden
@@ -603,35 +578,32 @@ function SourceCard({
           />
         </div>
 
-        <button
-          type="button"
-          aria-expanded={formatOpen}
-          aria-controls={formatId}
-          onClick={() => setFormatOpen((open) => !open)}
-          className={cn(
-            "inline-flex h-7 shrink-0 select-none items-center gap-1.5 rounded-full border px-2.5 typo-label-01-medium outline-none transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft",
-            formatOpen
-              ? "border-border-normal bg-surface-subdued text-fg-loud"
-              : "border-border-sub bg-surface-base text-fg-normal hover:border-border-normal hover:text-fg-loud",
-          )}
-        >
-          <span>{format.standardLabel}</span>
-          <span className="font-mono text-fg-soft">{format.standard}</span>
-          <Info aria-hidden size={12} strokeWidth={2} className="text-icon-soft" />
-          <span className="sr-only"> — explain format</span>
-        </button>
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="outline"
+            size="xs"
+            className={cn(
+              "gap-1.5 px-2.5 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft",
+              formatOpen
+                ? "border-border-normal bg-surface-subdued text-fg-loud"
+                : "border-border-sub bg-surface-base text-fg-normal hover:border-border-normal hover:text-fg-loud",
+            )}
+          >
+            <span>{format.standardLabel}</span>
+            <span className="font-mono text-fg-soft">{format.standard}</span>
+            <Info aria-hidden size={12} strokeWidth={2} className="text-icon-soft" />
+            <span className="sr-only"> — explain format</span>
+          </Button>
+        </CollapsibleTrigger>
       </div>
 
-      <p
-        id={formatId}
-        hidden={!formatOpen}
-        className="mt-2.5 rounded-xl border border-border-sub bg-surface-base px-3.5 py-2.5 typo-body-02-regular leading-relaxed text-fg-normal"
-      >
+      <CollapsibleContent className="mt-2.5 rounded-xl border border-border-sub bg-surface-base px-3.5 py-2.5 typo-body-02-regular leading-relaxed text-fg-normal">
         <span className="font-semibold text-fg-loud">
           {format.standardLabel} ({format.standard}).
         </span>{" "}
         {format.help}
-      </p>
+      </CollapsibleContent>
+      </Collapsible>
 
       <div className="mt-3.5">
         <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">Balance</p>
@@ -651,12 +623,7 @@ function SourceCard({
               {failed ? (
                 <CircleAlert aria-hidden size={18} strokeWidth={2.25} className="shrink-0" />
               ) : (
-                <LoaderCircle
-                  aria-hidden
-                  size={18}
-                  strokeWidth={2.25}
-                  className="shrink-0 animate-spin motion-reduce:animate-none"
-                />
+                <Spinner aria-hidden className="size-[18px] shrink-0" />
               )}
               {failed ? "Balance unavailable" : "Syncing…"}
             </p>
@@ -702,12 +669,10 @@ function SourceCard({
         <InvestedField source={source} currency={currency} spot={spot} onSave={(invested) => onInvested(source.id, invested)} />
 
         <div className="flex flex-wrap items-center gap-2 sm:justify-end sm:pt-6">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={source.enabled}
-            onClick={() => onToggle(source.id)}
-            className="inline-flex h-9 shrink-0 select-none items-center gap-2 rounded-full border border-border-sub bg-surface-base pl-2 pr-3 typo-label-02-medium text-fg-loud outline-none transition-[background-color,border-color,transform] duration-150 ease-out hover:border-border-normal active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
+          <Switch
+            checked={source.enabled}
+            onCheckedChange={() => onToggle(source.id)}
+            className="h-9 w-auto shrink-0 gap-2 rounded-full border border-border-sub bg-surface-base py-0 pl-2 pr-3 typo-label-02-medium text-fg-loud hover:border-border-normal active:scale-[0.97] data-checked:bg-surface-base focus-visible:ring-offset-surface-soft pointer-coarse:h-11 motion-reduce:active:scale-100"
           >
             <span
               aria-hidden="true"
@@ -716,12 +681,7 @@ function SourceCard({
                 source.enabled ? "border-positive bg-positive" : "border-border-normal/60 bg-surface-subdued",
               )}
             >
-              <span
-                className={cn(
-                  "h-3.5 w-3.5 rounded-full shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none",
-                  source.enabled ? "translate-x-[1.125rem] bg-fg-loud" : "translate-x-0.5 bg-fg-soft",
-                )}
-              />
+              <SwitchThumb className="h-3.5 w-3.5 data-unchecked:translate-x-0" />
             </span>
             {source.enabled ? (
               <Eye aria-hidden size={14} strokeWidth={2.25} className="shrink-0 text-positive-strong" />
@@ -735,7 +695,7 @@ function SourceCard({
               {" "}
               — {source.enabled ? "include" : "exclude"} {source.label} in totals and activity
             </span>
-          </button>
+          </Switch>
 
           {confirming ? (
             <div
@@ -749,36 +709,39 @@ function SourceCard({
               }}
             >
               <span className="typo-label-02-medium text-danger-strong">Remove source?</span>
-              <button
+              <Button
                 ref={cancelRef}
                 type="button"
+                variant="outline"
                 aria-label={`Cancel removing ${source.label}`}
                 onClick={cancelRemove}
-                className="inline-flex h-9 shrink-0 select-none items-center justify-center rounded-full border border-border-sub bg-surface-base px-3 typo-label-02-medium text-fg-normal outline-none transition-[transform,background-color,border-color,color] duration-150 ease-out hover:border-border-normal hover:text-fg-loud active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
+                className="border-border-sub bg-surface-base px-3 hover:border-border-normal hover:text-fg-loud focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="destructive"
                 aria-label={`Remove ${source.label} from this browser`}
                 onClick={() => onConfirmRemove(source.id)}
-                className="inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 rounded-full bg-danger px-3.5 typo-label-02-semibold text-danger-on outline-none transition-[transform,background-color] duration-150 ease-out hover:bg-danger-strong active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
+                className="gap-1.5 px-3.5 font-semibold focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
               >
                 <Trash2 aria-hidden size={14} strokeWidth={2.25} />
                 Remove
-              </button>
+              </Button>
             </div>
           ) : (
-            <button
+            <Button
               ref={removeRef}
               type="button"
+              variant="ghost"
               aria-label={`Remove ${source.label}`}
               onClick={() => onArmRemove(source.id)}
-              className="inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 rounded-full border border-transparent px-3 typo-label-02-medium text-fg-normal outline-none transition-[transform,background-color,border-color,color] duration-150 ease-out hover:border-danger-border hover:bg-danger-soft hover:text-danger-strong active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
+              className="gap-1.5 px-3 text-fg-normal hover:border-danger-border hover:bg-danger-soft hover:text-danger-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft"
             >
               <Trash2 aria-hidden size={14} strokeWidth={2} />
               Remove
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -805,17 +768,19 @@ function CopyButton({ text, label, name }: { text: string; label: string; name: 
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         onClick={() => void copy()}
         title={`Copy full ${label}`}
         aria-label={`Copy ${label} for ${name}`}
         className={cn(
-          "inline-flex h-8 min-w-[5.5rem] shrink-0 select-none items-center justify-center gap-1.5 rounded-full border px-3 typo-label-01-semibold outline-none transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft",
+          "h-8 min-w-[5.5rem] gap-1.5 px-3 font-semibold focus-visible:ring-offset-2 focus-visible:ring-offset-surface-soft",
           copied
-            ? "border-positive-border bg-positive-soft text-positive-strong"
+            ? "border-positive-border bg-positive-soft text-positive-strong hover:border-positive-border hover:bg-positive-soft hover:text-positive-strong"
             : failed
-              ? "border-danger-border bg-danger-soft text-danger-strong"
+              ? "border-danger-border bg-danger-soft text-danger-strong hover:border-danger-border hover:bg-danger-soft hover:text-danger-strong"
               : "border-border-sub bg-surface-base text-fg-normal hover:border-border-normal hover:text-fg-loud",
         )}
       >
@@ -827,7 +792,7 @@ function CopyButton({ text, label, name }: { text: string; label: string; name: 
           <Copy aria-hidden size={13} strokeWidth={2} />
         )}
         <span>{copied ? "Copied" : failed ? "Failed" : "Copy"}</span>
-      </button>
+      </Button>
       <span role="status" aria-live="polite" className="sr-only">
         {copied
           ? `${label} copied to clipboard`
@@ -916,29 +881,31 @@ function InvestedField({
   return (
     <div className="w-full min-w-0 sm:w-60">
       <div className="flex min-h-5 items-center justify-between gap-3">
-        <label htmlFor={inputId} className="typo-label-02-medium leading-snug text-fg-normal">
+        <Label htmlFor={inputId}>
           Invested <span className="font-normal text-fg-soft">({suffix})</span>
-        </label>
+        </Label>
         {hasValue && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={clear}
             aria-label={`Clear invested amount for ${source.label}`}
-            className="inline-flex h-7 shrink-0 select-none items-center justify-center rounded-md px-1.5 typo-label-02-medium text-fg-soft outline-none transition-colors duration-150 ease-out hover:text-danger-strong motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:min-w-11 focus-visible:ring-2 focus-visible:ring-focus"
+            className="px-1.5 text-fg-soft hover:bg-transparent hover:text-danger-strong focus-visible:ring-offset-0 pointer-coarse:min-w-11"
           >
             Clear
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="relative mt-1.5">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-3 flex items-center typo-label-02-medium text-fg-soft"
+          className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center typo-label-02-medium text-fg-soft"
         >
           {symbol}
         </span>
-        <input
+        <Input
           ref={inputRef}
           id={inputId}
           type="text"
@@ -968,11 +935,9 @@ function InvestedField({
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : hintId}
           className={cn(
-            "h-11 w-full rounded-xl border bg-surface-base pr-3 typo-label-02-medium tabular-nums text-fg-loud outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-fg-soft focus-visible:ring-2 motion-reduce:transition-none pointer-coarse:h-12 pointer-coarse:text-base",
+            "h-11 pr-3 typo-label-02-medium tabular-nums pointer-coarse:h-12",
             symbol.length > 1 ? "pl-12" : "pl-7",
-            invalid
-              ? "border-danger focus-visible:border-danger focus-visible:ring-danger"
-              : "border-[color:var(--border-control)] focus-visible:border-focus focus-visible:ring-focus",
+            invalid && "border-danger focus-visible:border-danger focus-visible:ring-danger",
           )}
         />
       </div>

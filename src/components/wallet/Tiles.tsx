@@ -4,7 +4,12 @@
 // row from its chart tile; list and strip tiles stretch with `h-full`.
 
 import * as React from "react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { ChartCard } from "@/components/ui/chart-card"
+import { Empty, EmptyDescription, EmptyTitle } from "@/components/ui/empty"
 import { bucketUtxos, expensiveCount } from "@/lib/btc/consolidate"
 import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import { formatDate, formatNumber, formatSats } from "@/lib/chart-format"
@@ -121,16 +126,14 @@ export function SpotTile() {
   if (!spot) {
     if (status === "error")
       return (
-        <ChartCard className="h-full items-center justify-center gap-2 text-center">
-          <p className="typo-heading-03-semibold text-fg-loud">Bitcoin</p>
-          <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load the BTC price. Retry to fetch a fresh quote.</p>
-          <button
-            type="button"
-            onClick={() => refresh()}
-            className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            Retry loading
-          </button>
+        <ChartCard className="h-full">
+          <Empty className="bg-transparent p-0">
+            <EmptyTitle>Bitcoin</EmptyTitle>
+            <EmptyDescription className="max-w-56 text-fg-soft">Couldn't load the BTC price. Retry to fetch a fresh quote.</EmptyDescription>
+            <Button variant="outline" size="sm" onClick={() => refresh()}>
+              Retry loading
+            </Button>
+          </Empty>
         </ChartCard>
       )
     return <EmptyTile label="Bitcoin" hint="Loading the BTC price…" />
@@ -216,16 +219,14 @@ export function AllocationTile() {
   if (classes.length === 0) {
     if (status === "error")
       return (
-        <ChartCard className="h-full items-center justify-center gap-2 text-center">
-          <p className="typo-heading-03-semibold text-fg-loud">Allocation</p>
-          <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load balances. Retry to fetch them.</p>
-          <button
-            type="button"
-            onClick={() => refresh()}
-            className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            Retry loading
-          </button>
+        <ChartCard className="h-full">
+          <Empty className="bg-transparent p-0">
+            <EmptyTitle>Allocation</EmptyTitle>
+            <EmptyDescription className="max-w-56 text-fg-soft">Couldn't load balances. Retry to fetch them.</EmptyDescription>
+            <Button variant="outline" size="sm" onClick={() => refresh()}>
+              Retry loading
+            </Button>
+          </Empty>
         </ChartCard>
       )
     return <EmptyTile label="Allocation" hint="No tracked balance yet. Add a source in Sources to see its share here." />
@@ -264,20 +265,16 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
               : ""}
           </p>
         </div>
-        <span className="typo-label-01-medium shrink-0 rounded-full bg-surface-soft px-2.5 py-1 tabular-nums text-fg-normal">
+        <Badge variant="secondary" className="shrink-0 px-2.5 py-1 tabular-nums">
           {formatCount(activity.length)} {plural(activity.length, "tx", "txs")}
-        </span>
+        </Badge>
       </div>
       {activityStatus === "failed" && rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
           <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load activity. Retry to fetch transactions.</p>
-          <button
-            type="button"
-            onClick={() => refresh()}
-            className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
+          <Button variant="outline" size="sm" onClick={() => refresh()}>
             Retry loading
-          </button>
+          </Button>
         </div>
       ) : rows.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
@@ -287,11 +284,13 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
         <ul className="flex min-h-0 flex-1 flex-col">
           {rows.map((entry) => (
             <li key={entry.txid} className="flex flex-1 border-b border-border-soft last:border-b-0">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="inline"
                 onClick={() => onOpenTx(entry.txid)}
                 aria-label={`View transaction ${entry.txid}`}
-                className="flex min-h-[52px] w-full items-center gap-3 rounded-xl py-2.5 text-left outline-none transition-colors hover:bg-surface-soft active:bg-surface-subdued/70 focus-visible:ring-2 focus-visible:ring-focus"
+                className="flex min-h-[52px] w-full items-center justify-start gap-3 whitespace-normal rounded-xl border-0 px-0 py-2.5 text-left active:scale-100"
               >
                 <span
                   aria-hidden
@@ -307,9 +306,9 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
                   <p className="typo-label-02-medium flex items-center gap-2 text-fg-loud">
                     {entry.direction === "in" ? "Received" : "Sent"}
                     {entry.pending && (
-                      <span className="typo-label-01-medium rounded-full bg-data-tint px-2 py-0.5 text-data-strong">
+                      <Badge variant="data" className="px-2 py-0.5">
                         Pending
-                      </span>
+                      </Badge>
                     )}
                   </p>
                   <p className="typo-label-01-regular mt-1 truncate text-fg-soft">
@@ -325,7 +324,7 @@ export function ActivityTile({ onOpenTx }: { onOpenTx: (txid: string) => void })
                     {formatFiat(satsToFiat(Math.abs(entry.netSats), price), currency)}
                   </p>
                 </div>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -369,20 +368,16 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
               : ""}
           </p>
         </div>
-        <span className="typo-label-01-medium shrink-0 rounded-full bg-surface-soft px-2.5 py-1 tabular-nums text-fg-normal">
+        <Badge variant="secondary" className="shrink-0 px-2.5 py-1 tabular-nums">
           {formatCount(pnl.rows.length)} {plural(pnl.rows.length, "coin")}
-        </span>
+        </Badge>
       </div>
       {utxoStatus === "failed" && rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
           <p className="typo-label-02-regular max-w-56 text-fg-soft">Couldn't load coins. Retry to fetch UTXOs.</p>
-          <button
-            type="button"
-            onClick={() => refresh()}
-            className="typo-label-02-medium h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
+          <Button variant="outline" size="sm" onClick={() => refresh()}>
             Retry loading
-          </button>
+          </Button>
         </div>
       ) : rows.length === 0 ? (
         <p className="typo-label-02-regular flex flex-1 items-center justify-center text-center text-fg-soft">
@@ -392,11 +387,13 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
         <ul className="flex min-h-0 flex-1 flex-col">
           {rows.map((row) => (
             <li key={`${row.utxo.txid}:${row.utxo.vout}`} className="flex flex-1 border-b border-border-soft last:border-b-0">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="inline"
                 onClick={() => onOpenTx(row.utxo.txid)}
                 aria-label={`View transaction ${row.utxo.txid}, output ${row.utxo.vout}`}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl py-2.5 text-left outline-none transition-colors hover:bg-surface-soft active:bg-surface-subdued/70 focus-visible:ring-2 focus-visible:ring-focus"
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border-0 px-0 py-2.5 text-left active:scale-100"
               >
                 <div className="min-w-0">
                   <p className="typo-label-02-medium tabular-nums text-fg-loud">
@@ -409,18 +406,22 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
                   </p>
                 </div>
                 <p className="typo-label-02-medium shrink-0 tabular-nums text-fg-loud">{formatFiat(row.currentFiat, currency)}</p>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
       {pending.length > 0 && (
-        <p className="typo-label-01-regular rounded-xl bg-data-soft px-3 py-2 text-data-strong">
-          {formatCount(pending.length)} {plural(pending.length, "pending coin")} ·{" "}
-          {formatSats(pending.reduce((sum, utxo) => sum + utxo.value, 0))} (
-          {formatFiat(satsToFiat(pending.reduce((sum, utxo) => sum + utxo.value, 0), price), currency)}), kept out of
-          the cost basis.
-        </p>
+        <Alert variant="data" className="rounded-xl px-3 py-2">
+          <AlertDescription>
+            <p>
+              {formatCount(pending.length)} {plural(pending.length, "pending coin")} ·{" "}
+              {formatSats(pending.reduce((sum, utxo) => sum + utxo.value, 0))} (
+              {formatFiat(satsToFiat(pending.reduce((sum, utxo) => sum + utxo.value, 0), price), currency)}), kept out
+              of the cost basis.
+            </p>
+          </AlertDescription>
+        </Alert>
       )}
       {pnl.rows.length > rows.length && (
         <p className="typo-label-01-regular text-fg-soft">
@@ -428,7 +429,7 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
         </p>
       )}
       {pnl.rows.length > 0 && (
-        <div className="rounded-2xl bg-surface-soft p-3">
+        <Card className="rounded-2xl border-transparent bg-surface-soft p-3">
           <div className="flex items-baseline justify-between gap-2">
             <p className="typo-label-01-medium text-fg-soft">Coin sizes</p>
             {expensive > 0 && fees?.fastest != null && (
@@ -463,14 +464,10 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
               ),
             )}
           </span>
-          <button
-            type="button"
-            onClick={() => setSimulating(true)}
-            className="typo-label-02-medium mt-3 inline-flex h-9 select-none items-center rounded-full border border-border-soft bg-surface-white px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-          >
+          <Button variant="outline" onClick={() => setSimulating(true)} className="mt-3">
             Simulate a consolidation
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
       <ConsolidatePanel open={simulating} onClose={() => setSimulating(false)} />
     </ChartCard>
@@ -549,13 +546,9 @@ export function FeesTile() {
               : `Live mempool fee rate in sat/vB${fees?.mempoolCount != null ? ` · ${formatNumber(fees.mempoolCount)} queued` : ""}`}
           </p>
           {feesStatus === "failed" && fees == null && (
-            <button
-              type="button"
-              onClick={() => refresh()}
-              className="typo-label-01-medium mt-2 h-8 select-none rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-            >
+            <Button variant="outline" size="sm" onClick={() => refresh()} className="mt-2">
               Retry loading
-            </button>
+            </Button>
           )}
         </div>
         {tiers.map((tier) => (
@@ -580,9 +573,11 @@ export function FeesTile() {
 
 export function EmptyTile({ label, hint = "Add a source in Sources to fill this tile." }: { label: string; hint?: string }) {
   return (
-    <ChartCard className="h-full min-h-56 items-center justify-center gap-2 text-center">
-      <p className="typo-heading-03-semibold text-fg-loud">{label}</p>
-      <p className="typo-label-02-regular max-w-52 text-fg-soft">{hint}</p>
+    <ChartCard className="h-full min-h-56">
+      <Empty className="bg-transparent p-0">
+        <EmptyTitle>{label}</EmptyTitle>
+        <EmptyDescription className="max-w-52 text-fg-soft">{hint}</EmptyDescription>
+      </Empty>
     </ChartCard>
   )
 }

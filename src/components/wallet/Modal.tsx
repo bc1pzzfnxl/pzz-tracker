@@ -1,5 +1,6 @@
 "use client"
 
+import { buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
@@ -64,7 +65,7 @@ export function Modal({
           </div>
           <DialogClose
             aria-label={typeof title === "string" ? `Close ${title.toLowerCase()}` : "Close dialog"}
-            className="typo-label-02-medium h-8 shrink-0 rounded-full border border-border-soft px-3 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
           >
             Close
           </DialogClose>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Button } from "@/components/ui/button"
 import { formatCount } from "@/lib/locale"
 import { formatDate } from "@/lib/chart-format"
 import { formatSignedUsd, formatUsd } from "@/lib/bench/format"
@@ -617,29 +618,28 @@ export function DuelStage({
           <p className="typo-label-01-regular text-fg-normal">Curves in dollars · {strategyName}</p>
           {atFinish ? (
             onReplay ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="inline"
                 onClick={onReplay}
                 disabled={busy || replayDisabled}
                 aria-label="Replay the duel"
-                className={cn(
-                  "typo-label-02-medium rounded-sm px-1 py-0.5 underline underline-offset-4 outline-none transition-[color,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-focus",
-                  busy || replayDisabled
-                    ? "cursor-default text-fg-normal opacity-40"
-                    : "text-fg-normal pointer-fine:hover:text-fg-loud",
-                )}
+                className="typo-label-02-medium rounded-sm px-1 py-0.5 text-fg-normal underline underline-offset-4 hover:text-fg-loud disabled:opacity-40"
               >
                 Replay
-              </button>
+              </Button>
             ) : null
           ) : (
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="inline"
               onClick={onSkip}
-              className="typo-label-02-medium rounded-sm px-1 py-0.5 text-fg-normal underline underline-offset-4 outline-none transition-colors duration-150 pointer-fine:hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+              className="typo-label-02-medium rounded-sm px-1 py-0.5 text-fg-normal underline underline-offset-4 hover:text-fg-loud"
             >
               Skip
-            </button>
+            </Button>
           )}
         </div>
       </div>

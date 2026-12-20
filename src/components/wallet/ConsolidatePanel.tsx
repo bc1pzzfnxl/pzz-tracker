@@ -1,11 +1,18 @@
 "use client"
 
 import * as React from "react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { consolidationPlan } from "@/lib/btc/consolidate"
 import type { ScriptStandard } from "@/lib/btc/descriptor"
 import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import { formatNumber, formatSats } from "@/lib/chart-format"
 import { formatCount, plural } from "@/lib/locale"
+import { cn } from "@/lib/utils"
 import { addressesOf } from "@/lib/vault"
 import { Modal } from "./Modal"
 import { usePrice } from "./Tiles"
@@ -79,24 +86,22 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
       title="Consolidation simulator"
       description={`${formatCount(confirmed.length)} confirmed ${plural(confirmed.length, "coin")} · simulation only, nothing is broadcast`}
     >
-      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Fee rate">
-        {tiers.map((option) => (
-          <button
-            key={option.key}
-            type="button"
-            onClick={() => setTier(option.key)}
-            aria-pressed={tier === option.key}
-            disabled={option.value == null}
-            className={
-              tier === option.key
-                ? "typo-label-02-medium h-9 rounded-full bg-fg-loud px-4 text-fg-white outline-none transition-[transform,opacity] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40"
-                : "typo-label-02-medium h-9 rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40"
-            }
-          >
-            {option.label} · {option.value ?? "—"}
-          </button>
-        ))}
-        <input
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <ToggleGroup
+          type="single"
+          aria-label="Fee rate"
+          value={tier === "custom" ? "" : tier}
+          onValueChange={(next) => {
+            if (next === "fastest" || next === "halfHour" || next === "hour") setTier(next)
+          }}
+        >
+          {tiers.map((option) => (
+            <ToggleGroupItem key={option.key} value={option.key} variant="outline" disabled={option.value == null}>
+              {option.label} · {option.value ?? "—"}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <Input
           type="text"
           inputMode="decimal"
           value={custom}
@@ -106,22 +111,22 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
             setCustom(event.target.value)
             setTier("custom")
           }}
-          className="typo-label-02-medium h-9 w-36 rounded-full border border-border-soft bg-surface-soft px-4 text-right tabular-nums text-fg-loud outline-none placeholder:text-fg-disable pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+          className="w-36 rounded-full bg-surface-soft px-4 text-right tabular-nums placeholder:font-normal placeholder:text-fg-disable"
         />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label htmlFor="consolidate-outputs" className="typo-label-02-medium min-w-0 text-fg-normal">
+        <Label htmlFor="consolidate-outputs" className="min-w-0">
           Outputs
-        </label>
-        <input
+        </Label>
+        <Input
           id="consolidate-outputs"
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
           value={outputs}
           onChange={(event) => setOutputs(Math.min(10, Math.max(1, Math.floor(Number(event.target.value) || 1))))}
-          className="typo-label-02-medium h-9 w-20 shrink-0 rounded-xl border border-border-soft bg-surface-soft px-3 text-center tabular-nums text-fg-loud outline-none pointer-coarse:h-11 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-focus"
+          className="w-20 shrink-0 rounded-full bg-surface-soft px-3 text-center tabular-nums"
         />
         <p className="typo-label-01-regular min-w-0 max-w-full break-words text-fg-soft [overflow-wrap:anywhere]">
           Fewer outputs make the consolidation cheaper.
@@ -172,10 +177,12 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
       )}
 
       {plan?.dusty && (
-        <p className="typo-label-01-regular mt-3 rounded-xl bg-danger-soft px-3 py-2 text-danger-strong">
-          The consolidated output would be dust (under 546 sats), which destroys value. Lower the fee rate or wait for
-          cheaper blocks before consolidating.
-        </p>
+        <Alert variant="destructive" className="mt-3 rounded-xl px-3 py-2">
+          <AlertDescription>
+            The consolidated output would be dust (under 546 sats), which destroys value. Lower the fee rate or wait for
+            cheaper blocks before consolidating.
+          </AlertDescription>
+        </Alert>
       )}
       <p className="typo-description-01-medium mt-3 text-fg-soft">
         Consolidating links these coins on-chain: anyone watching will know one wallet controls them all. Only
@@ -183,13 +190,9 @@ export function ConsolidatePanel({ open, onClose }: { open: boolean; onClose: ()
       </p>
 
       {plan && (
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="typo-label-02-medium mt-4 inline-flex h-9 select-none items-center rounded-full border border-border-soft px-4 text-fg-normal outline-none transition-[transform,color] duration-150 ease-out hover:text-fg-loud active:scale-[0.97] motion-reduce:active:scale-100 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-focus"
-        >
+        <Button type="button" variant="outline" onClick={() => void copy()} className="mt-4">
           <span aria-live="polite">{copied ? "Copied" : "Copy consolidation plan"}</span>
-        </button>
+        </Button>
       )}
     </Modal>
   )
@@ -209,7 +212,7 @@ function PlanStat({
   className?: string
 }) {
   return (
-    <div className={`min-w-0 rounded-2xl border border-border-soft p-3${className ? ` ${className}` : ""}`}>
+    <Card className={cn("min-w-0 p-3", className)}>
       <p className="typo-label-01-medium break-words text-fg-soft [overflow-wrap:anywhere]">{label}</p>
       <p
         className={
@@ -227,6 +230,6 @@ function PlanStat({
           {hint}
         </p>
       )}
-    </div>
+    </Card>
   )
 }

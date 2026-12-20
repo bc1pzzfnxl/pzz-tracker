@@ -24,6 +24,14 @@ Every date, day and time helper pins UTC, so daily candles, chart axes, tooltips
 
 Type runs on the `typo-*` roles in [[src/styles/global.css]], their sizes in `rem`: bench body copy uses `typo-body-02-regular` (14 px, unitless 1.5) capped at a readable measure, wrapping headings balance, and numeric tables and counters carry `tabular-nums`. Section titles across the bench share the `typo-heading-01-semibold` step under the page `h1`, and font smoothing is set once on `body`, never per component.
 
+## UI primitives
+
+Shared controls in [[src/components/ui]] are `@ui-sdk/react` primitives styled with Panelo UI source and this project's semantic tokens, so screens compose controls instead of restyling native ones.
+
+[[src/components/ui/button.tsx#Button]] wraps `@ui-sdk/react/button` with the project variants (`default`, `outline`, `secondary`, `ghost`, `destructive`, `contrast`, `link`, `none`) and sizes; `asChild` maps to the primitive's `render`, and pending/success and native `disabled` semantics stay the primitive's. Bench `PrimaryButton` keeps the primitive enabled and reports `aria-disabled`, so an invalid run still focuses the offending control. [[src/components/ui/input.tsx#Input]], [[src/components/ui/label.tsx#Label]] and [[src/components/ui/field.tsx#Field]] wrap the matching UI SDK parts and let Field wire label ids and descriptions. [[src/components/ui/select.tsx#Select]] drives the header currency picker on the UI SDK Select top-layer listbox. [[src/components/ui/switch.tsx#Switch]] composes its thumb into the Tracked/Paused pill. [[src/components/ui/collapsible.tsx#Collapsible]] drives the Supported formats and format explanation disclosures, [[src/components/ui/toggle-group.tsx#ToggleGroup]] the consolidation fee tiers, and [[src/components/ui/tabs.tsx#Tabs]] the bench result views; both result panels pass `keepMounted` so the ledger stays mounted behind the Parameter grid tab and never replays its charts.
+
+[[src/components/ui/alert.tsx#Alert]] carries the neutral, destructive, success and data callouts; only live errors and notices use alert/status roles, while the data variant stays a plain note. [[src/components/ui/badge.tsx#Badge]], [[src/components/ui/card.tsx#Card]], [[src/components/ui/empty.tsx#Empty]] and [[src/components/ui/spinner.tsx#Spinner]] are adapted from Panelo UI and shadcn/ui onto the same tokens. [[src/styles/global.css]] imports `@ui-sdk/core/layer.css` first so the SDK's hidden-part rule and layers apply before Tailwind; `@ui-sdk/core` and `class-variance-authority` are direct dependencies. The bench's visible DOM contract stays locked by `bun bench/fluid-bench/measure.ts`.
+
 ## Deployment
 
 The Worker is built and deployed with the Cloudflare CLI (`cf`), configured by [[cloudflare.config.ts]].
