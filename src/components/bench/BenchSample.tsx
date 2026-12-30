@@ -133,22 +133,38 @@ export function BenchSample() {
             <span {...BLOCK} className="mt-2 block h-9 w-full rounded-full" />
           </div>
 
-          <div className="typo-label-02-medium mt-4 flex items-start gap-2 rounded-2xl bg-accent-soft px-4 py-3 leading-relaxed text-accent-strong text-pretty">
+          <div className="typo-label-02-medium mt-4 flex items-start gap-2 rounded-2xl bg-accent-soft px-4 py-3 leading-relaxed text-accent-strong">
             <Wallet aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
-            <span>$50 a week for 104 weeks: $5,200 in total.</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex h-[22.75px] items-center">
+                <span {...BLOCK} className="block h-3.5 w-full rounded-full" />
+              </span>
+              <span className="hidden h-[22.75px] items-center max-[418px]:flex">
+                <span {...BLOCK} className="block h-3.5 w-3/5 rounded-full" />
+              </span>
+            </span>
           </div>
 
           <div className="mt-4">
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className="typo-label-02-regular flex min-w-0 items-start gap-1.5 text-fg-normal text-pretty">
+              <p className="typo-label-02-regular flex min-w-0 items-start gap-1.5 text-fg-normal">
                 <Database aria-hidden size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
-                <span>
-                  Source: Binance · daily OHLC candles · closed through Dec 29, 2026 · 2,920 candles · fetched Dec 30,
-                  2026, 22:10 UTC (edge cache)
+                <span className="flex min-w-0 flex-col">
+                  {[
+                    "flex w-[870px] max-w-full",
+                    "hidden w-[840px] max-w-full max-[985px]:flex",
+                    "hidden w-[780px] max-w-full max-[529px]:flex",
+                    "hidden w-[700px] max-w-full max-[391px]:flex",
+                    "hidden w-[620px] max-w-full max-[313px]:flex",
+                  ].map((className, line) => (
+                    <span key={line} className={`h-3.5 items-center ${className}`}>
+                      <span {...BLOCK} className="block h-2.5 w-full rounded-full" />
+                    </span>
+                  ))}
                 </span>
               </p>
               <span className="flex flex-wrap items-center gap-2">
-                <span {...BLOCK} className="block h-7 w-[104px] rounded-full" />
+                <span {...BLOCK} className="block h-7 w-[113px] rounded-full" />
                 <span className="inline-flex items-center gap-2">
                   <span {...BLOCK} className="block h-5 w-9 rounded-full" />
                   <span className="typo-label-02-regular text-fg-normal">Auto-refresh</span>
@@ -252,10 +268,10 @@ export function BenchSample() {
           </div>
           <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border-soft pt-3">
             {[
-              { label: "Fast EMA", blocks: ["w-[72px]"] },
-              { label: "Executions", blocks: ["w-4", "w-20"] },
-              { label: "Signals", blocks: ["w-4"] },
-              { label: "Equity alpha", blocks: ["w-16"] },
+              { label: "Fast EMA", blocks: ["w-[72.2px]"] },
+              { label: "Executions", blocks: ["w-[18.3px]", "w-[82.3px]"] },
+              { label: "Signals", blocks: ["w-[18.3px]"] },
+              { label: "Equity alpha", blocks: ["w-[63.3px]"] },
             ].map((item) => (
               <span
                 key={item.label}
@@ -268,6 +284,18 @@ export function BenchSample() {
               </span>
             ))}
           </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 typo-label-02-regular text-fg-normal">
+          <span className="flex min-w-0 w-[398px] max-w-full flex-col">
+            <span className="flex h-3.5 items-center">
+              <span {...BLOCK} className="block h-2.5 w-full rounded-full" />
+            </span>
+            <span className="hidden h-3.5 items-center max-[462px]:flex">
+              <span {...BLOCK} className="block h-2.5 w-3/5 rounded-full" />
+            </span>
+          </span>
+          <span {...BLOCK} className="block size-5 shrink-0 rounded-full" />
         </div>
 
         <div className="mt-6 border-t border-border-sub pt-5">

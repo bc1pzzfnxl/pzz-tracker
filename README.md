@@ -275,6 +275,9 @@ rebuilding it. Pushes to `main` run the `deploy` job in
   from an earlier UTC day is treated as stale and rebuilt), on returning to the
   tab, and retries failures with backoff; an `Auto-refresh` switch beside
   `Refresh data` pauses it and the choice persists in `localStorage`.
+- Result summaries show the selected period, the actually simulated period and
+  warmup days skipped, with `Starts …` on profile cards when warmup delays a
+  profile; `Max drawdown` explains its deposit-adjusted NAV basis.
 - Benchmark candles are closed UTC days only (today's forming candle is
   excluded) and must pass OHLC coherence and daily continuity checks; a corrupt
   or gapped feed fails loudly instead of being patched or shifted.

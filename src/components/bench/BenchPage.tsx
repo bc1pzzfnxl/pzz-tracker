@@ -56,7 +56,9 @@ import {
 import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
 import {
   candleDayRange,
+  dayKey,
   defaultDateRange,
+  skippedWarmupDays,
   windowBounds,
   windowStartIndex,
   type DateRange,
@@ -78,7 +80,7 @@ import {
   type RunInputs,
 } from "@/lib/bench/run"
 import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/bench/format"
-import { formatDate } from "@/lib/chart-format"
+import { formatDate, formatDay } from "@/lib/chart-format"
 import { formatCount, plural } from "@/lib/locale"
 import { Slider } from "./Slider"
 import { cn } from "@/lib/utils"
@@ -106,6 +108,53 @@ const EMPTY_RANGE: DateRange = { start: "", end: "" }
 const NO_CANDLES: Ohlc[] = []
 
 const shortDay = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
+const DAY_OPTIONS: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }
+const selectedDay = (day: string) => formatDay(day, DAY_OPTIONS)
+
+/** Requested vs actually simulated window, shown above the results. The
+ *  strategy's indicator warmup can push the first simulated day later. */
+function WindowSummary({ result, selectedRange }: { result: BenchResult; selectedRange: DateRange }) {
+  const first = result.points[0]?.t
+  const last = result.points.at(-1)?.t
+  if (first === undefined || last === undefined) return null
+  const skipped = skippedWarmupDays(selectedRange.start, first)
+  return (
+    <div className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-2 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3">
+      <div>
+        <p className="flex items-center gap-1 typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">
+          Selected
+          <InfoTip label="Selected period">The UTC date range chosen in Set up.</InfoTip>
+        </p>
+        <p className="mt-1 typo-label-02-medium tabular-nums text-fg-loud">
+          {selectedDay(selectedRange.start)} → {selectedDay(selectedRange.end)}
+        </p>
+      </div>
+      <div>
+        <p className="flex items-center gap-1 typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">
+          Simulated
+          <InfoTip label="Simulated period">
+            The days actually evaluated: the run starts after the strategy's indicator warmup and ends on the selected
+            end date.
+          </InfoTip>
+        </p>
+        <p className="mt-1 typo-label-02-medium tabular-nums text-fg-loud">
+          {shortDay(first)} → {shortDay(last)} <span className="text-fg-normal">· {formatCount(result.stats.days)} days</span>
+        </p>
+      </div>
+      <div>
+        <p className="flex items-center gap-1 typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">
+          Warmup skipped
+          <InfoTip label="Warmup skipped">
+            Calendar days between the selected start and the first simulated day, used only to warm up the indicators.
+          </InfoTip>
+        </p>
+        <p className="mt-1 typo-label-02-medium tabular-nums text-fg-loud">
+          {formatCount(skipped)} {plural(skipped, "day")}
+        </p>
+      </div>
+    </div>
+  )
+}
 
 const usd = formatUsd
 const sats = formatSats
@@ -916,8 +965,13 @@ export function BenchBody() {
                 const alpha = profile.endsInCash ? profile.equityAlpha : profile.satsAlpha
                 const hasAlpha = profile.available && alpha !== null && Number.isFinite(alpha)
                 const negative = hasAlpha && (alpha as number) < 0
+                const startTime = profile.available ? profile.startTime : null
+                const delayedStart =
+                  startTime !== null && dayKey(startTime) !== activeRange.start ? startTime : null
                 const meta = profile.available
-                  ? `${profile.endsInCash ? "Ends in cash · " : ""}${
+                  ? `${delayedStart !== null ? `Starts ${shortDay(delayedStart)} · ` : ""}${
+                      profile.endsInCash ? "Ends in cash · " : ""
+                    }${
                       profile.trades !== null
                         ? `${formatCount(profile.trades)} ${plural(profile.trades, "trade")}`
                         : "-"
@@ -996,7 +1050,14 @@ export function BenchBody() {
                       <span className="typo-label-02-semibold block text-balance leading-snug text-fg-loud">
                         {profile.desc.name}
                       </span>
-                      <span className="typo-label-01-regular mt-0.5 block leading-snug text-pretty text-fg-normal">
+                      <span
+                        className="typo-label-01-regular mt-0.5 block leading-snug text-pretty text-fg-normal"
+                        title={
+                          delayedStart !== null
+                            ? `Simulated from ${shortDay(delayedStart)} because the indicator warmup starts after ${selectedDay(activeRange.start)}.`
+                            : undefined
+                        }
+                      >
                         {meta}
                       </span>
                     </span>
@@ -1101,6 +1162,36 @@ export function BenchBody() {
               </p>
             </header>
             <MemoStrategyLab data={curveData} setParam={setParam} />
+            {result?.ok ? (
+              (() => {
+                const first = result.value.points[0]?.t
+                const last = result.value.points.at(-1)?.t
+                if (first === undefined || last === undefined) return null
+                const skipped = skippedWarmupDays(activeRange.start, first)
+                const selectedStart = selectedDay(activeRange.start)
+                return (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 typo-label-02-regular text-fg-normal">
+                    <span>
+                      Rule curve window: {shortDay(first)} → {shortDay(last)} ·{" "}
+                      {formatCount(result.value.stats.days)} days
+                    </span>
+                    {skipped > 0 ? (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span>
+                          {formatCount(skipped)} {plural(skipped, "day")} skipped for indicator warmup
+                        </span>
+                      </>
+                    ) : null}
+                    <InfoTip label="Rule curve window">
+                      {skipped > 0
+                        ? `Simulated from ${shortDay(first)} after indicator warmup; the selected range starts ${selectedStart}.`
+                        : `Simulated over the full selected range; the strategy's warmup fits before ${selectedStart}.`}
+                    </InfoTip>
+                  </div>
+                )
+              })()
+            ) : null}
             <div className="mt-6 border-t border-border-sub pt-5">
               {pane === "results" ? (
                 <div ref={resultsRef} className="scroll-mt-4" onClick={busy ? skipRun : undefined}>
@@ -1114,6 +1205,7 @@ export function BenchBody() {
                       {desc.name} vs {baseline}
                     </h3>
                   </header>
+                  {result?.ok ? <WindowSummary result={result.value} selectedRange={activeRange} /> : null}
                   {result?.ok ? (
                     <div className="mt-5">
                       <DuelStage
@@ -1720,7 +1812,19 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
           <tbody>
             {rows.map(([k, a, b]) => (
               <tr key={k} className="border-t border-border-soft">
-                <td className="typo-label-02-medium px-2 py-3 leading-snug text-fg-normal text-pretty sm:px-4">{k}</td>
+                <td className="typo-label-02-medium px-2 py-3 leading-snug text-fg-normal text-pretty sm:px-4">
+                  {k === "Max drawdown" ? (
+                    <span className="inline-flex items-center gap-1">
+                      {k}
+                      <InfoTip label="Max drawdown">
+                        Largest peak-to-trough decline of the deposit-adjusted NAV: each deposit is removed before
+                        measuring the return, so it measures performance, not raw equity swings.
+                      </InfoTip>
+                    </span>
+                  ) : (
+                    k
+                  )}
+                </td>
                 <td className="typo-label-02-semibold px-2 py-3 leading-snug text-fg-loud sm:px-4">{a}</td>
                 <td className="typo-label-02-medium px-2 py-3 leading-snug text-data-strong text-pretty sm:px-4">{b}</td>
               </tr>
@@ -1734,6 +1838,10 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
           </p>
           <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">
             Total fees {usd(s.strategyFees + s.baselineFees)} — already deducted from both final equities.
+          </p>
+          <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">
+            Max drawdown is measured on the deposit-adjusted NAV: returns are chained after removing each deposit, so
+            deposits do not read as gains or losses.
           </p>
           {provenance ? (
             <p className="typo-label-02-regular max-w-prose text-fg-normal text-pretty">{provenance}</p>

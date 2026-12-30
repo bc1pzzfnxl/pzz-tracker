@@ -4,6 +4,7 @@ import {
   dayKey,
   defaultDateRange,
   fitsWindow,
+  skippedWarmupDays,
   windowBounds,
   windowStartIndex,
 } from "./windows"
@@ -54,6 +55,14 @@ describe("bench date ranges", () => {
     expect(windowStartIndex(bounds, 55)).toBe(770)
     expect(windowStartIndex(bounds, 1399)).toBe(1399)
     expect(windowStartIndex({ start: 40, end: 1499 }, 20)).toBe(40)
+  })
+
+  test("skippedWarmupDays reports the days between the selected start and the first simulated candle", () => {
+    const list = candles(1500)
+    expect(skippedWarmupDays("2024-01-01", list[55]!.time)).toBe(55)
+    expect(skippedWarmupDays("2024-01-01", list[0]!.time)).toBe(0)
+    expect(skippedWarmupDays("not-a-date", list[3]!.time)).toBe(0)
+    expect(skippedWarmupDays("2024-01-10", list[3]!.time)).toBe(0)
   })
 
   test("needs at least 30 simulated days after the later of the window start and warmup", () => {

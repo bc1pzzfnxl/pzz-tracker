@@ -34,9 +34,12 @@ Samples are fixed-data renders of the real tiles, not hand-drawn copies:
   and trade meta, money values, Rule lab stats) while keeping the real layout
   classes and structural copy: the Profiles caveat, the rule guide, money
   controls, contribution band, provenance and refresh/auto-refresh row,
-  parameter grid, Reset/Run row, full Rule lab shell and the pre-run results
-  placeholder. Skullet therefore reserves the loaded height at every breakpoint
-  without showing any sample figure, alpha or trade count. On the first load the
+  parameter grid, Reset/Run row, full Rule lab shell, the Rule curve window
+  line and the pre-run results placeholder. The contribution band, provenance
+  text and Rule curve window are neutral line blocks with responsive line
+  counts matched to the loaded layout; no sample figure, contribution amount,
+  source, date or trade count appears. Skullet therefore reserves the loaded
+  height at every breakpoint. On the first load the
   Rule lab also uses the fresh run instead of the empty deferred snapshot, so it
   mounts at its full height with the rest of the content instead of growing a
   beat later.
