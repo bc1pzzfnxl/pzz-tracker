@@ -4,6 +4,7 @@
 // §4; parsers take data in so tests need no network.
 
 import { MEMPOOL_ORIGIN, type Spot, type SpotCurrency } from "../mempool"
+import { assertValidSeries, DAY_MS } from "../bench/validate"
 
 export { MEMPOOL_ORIGIN }
 export const ESPLORA_ORIGIN = "https://blockstream.info"
@@ -27,8 +28,6 @@ export const COINBASE_PAIRS: Partial<Record<SpotCurrency, string>> = {
   EUR: "BTC-EUR",
   GBP: "BTC-GBP",
 }
-
-const DAY_MS = 86_400_000
 
 /** Today's ticker rate for a non-pair currency, quoted against BTC's USD price. */
 export function tickerRatio(ticker: Ticker, currency: SpotCurrency): number {
@@ -69,18 +68,28 @@ export function extractHistoricalPrices(payload: unknown): PricePoint[] {
 }
 
 /** Mempool's tail is HOURLY points, not daily candles: bucket by UTC day and
-    keep each day's last close, then emit flat OHLC (never invented wicks). */
-export function mempoolDailyCandles(prices: Array<{ time: number; USD?: number }>, days: number): FlatCandle[] {
+    keep each day's last close, then emit flat OHLC (never invented wicks).
+    Only closed UTC days are returned (today's forming day is dropped) and the
+    resulting daily series must be contiguous: a missing day throws instead of
+    silently shifting the DCA calendar. */
+export function mempoolDailyCandles(
+  prices: Array<{ time: number; USD?: number }>,
+  days: number,
+  now = Date.now(),
+): FlatCandle[] {
   const byDay = new Map<number, number>()
   for (const p of [...prices].sort((a, b) => a.time - b.time)) {
     if (typeof p.USD !== "number" || !Number.isFinite(p.USD) || p.USD <= 0) continue
     byDay.set(Math.floor((p.time * 1000) / DAY_MS), p.USD)
   }
   const rows = [...byDay.entries()]
+    .filter(([day]) => (day + 1) * DAY_MS <= now)
     .sort((a, b) => a[0] - b[0])
     .slice(-days)
   if (rows.length < 30) throw new Error("too few mempool points")
-  return rows.map(([day, usd]) => ({ time: day * DAY_MS, open: usd, high: usd, low: usd, close: usd }))
+  const candles = rows.map(([day, usd]) => ({ time: day * DAY_MS, open: usd, high: usd, low: usd, close: usd }))
+  assertValidSeries(candles)
+  return candles
 }
 
 /** blockchain.info ticker mapped onto the seven currencies `/prices` serves. */
@@ -240,13 +249,23 @@ type BinanceKline = [number, string, string, string, string, string, number, str
 // needs ~2,860 candles before the window itself is honest.
 const BINANCE_BATCH = 1000
 
-/** Daily BTC klines from Binance's vision mirror (real wicks), oldest-first. */
-export async function binanceDailyCandles(days: number, fetchImpl: FetchLike = fetch): Promise<FlatCandle[]> {
-  const end = Date.now()
+/** Daily BTC klines from Binance's vision mirror (real wicks), oldest-first.
+    Only closed UTC days are returned: Binance includes today's forming candle
+    up to `endTime`, so it is dropped. Every candle is validated (finite
+    positive fields, coherent OHLC, unique strictly increasing daily steps);
+    a corrupt or gapped response throws instead of being silently filtered. */
+export async function binanceDailyCandles(
+  days: number,
+  fetchImpl: FetchLike = fetch,
+  now = Date.now(),
+): Promise<FlatCandle[]> {
+  const end = now
   const out: BinanceKline[] = []
   let endTime = end
-  while (out.length < days) {
-    const limit = Math.min(BINANCE_BATCH, days - out.length)
+  // Ask for one extra day so dropping the forming day still returns `days`.
+  const target = days + 1
+  while (out.length < target) {
+    const limit = Math.min(BINANCE_BATCH, target - out.length)
     const url = `${BINANCE_ORIGIN}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=${limit}&endTime=${endTime}`
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(10000) })
     if (!res.ok) throw new Error(`binance klines ${res.status}`)
@@ -256,25 +275,15 @@ export async function binanceDailyCandles(days: number, fetchImpl: FetchLike = f
     endTime = batch[0][0] - 1
     if (batch.length < limit) break
   }
-  const candles = out
-    .slice(-days)
-    .map(([time, open, high, low, close]) => ({
-      time,
-      open: Number(open),
-      high: Number(high),
-      low: Number(low),
-      close: Number(close),
-    }))
-    .filter(
-      (c) =>
-        Number.isFinite(c.time) &&
-        Number.isFinite(c.open) &&
-        Number.isFinite(c.high) &&
-        Number.isFinite(c.low) &&
-        Number.isFinite(c.close) &&
-        c.open > 0 &&
-        c.close > 0,
-    )
+  const mapped = out.map(([time, open, high, low, close]) => ({
+    time,
+    open: Number(open),
+    high: Number(high),
+    low: Number(low),
+    close: Number(close),
+  }))
+  assertValidSeries(mapped)
+  const candles = mapped.filter((c) => c.time + DAY_MS <= end).slice(-days)
   if (candles.length < 30) throw new Error("too few binance candles")
   return candles
 }

@@ -44,7 +44,7 @@ live strategy backtest workbench — without ever sharing a key.
   Go engine run on daily market data over the same warmup-adjusted date range,
   with
   a live Rule lab, a dollar equity duel, equity curves, a parameter grid and
-  in-sample caveats.
+  in-sample caveats beside the profile cards, the results and the grid.
 - **Tokens all the way down.** Light and dark share one semantic palette with
   three accents; Bklit charts follow the same tokens, and the only colour sweep
   plays on the theme flip.
@@ -100,7 +100,7 @@ model, [ADR 0004](docs/adr/0004-bklit-ui-for-plots.md) for charts and
 | **Wallet** | Paste an address, extended pubkey or single-sig descriptor; bounded gap scan (100 addresses per chain, gap 20); a Sources panel with per-source `Invested` cost basis (prorated by sats across that source's coins; empty sources use the first-seen price estimate); multiple sources add up while overlapping addresses are rejected; local vault for sources and currency; no keys, seeds or signing. |
 | **The grid** | Eight tiles answering value, activity, unrealized PnL, coins, spot, allocation, net flow and network fees; responsive 12-column grid with breakpoints below. |
 | **Charts** | Bklit UI primitives (d3 + Motion) under the app's own chrome: range-switchable value bars, full-history PnL lines, a year-long flows area, real Coinbase OHLC with volume and every wallet transaction ticked under the timeline, and an allocation bar with ledger. |
-| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on daily Binance candles with mempool fallback; profile cards with alpha pills, the rule guide, money plan, explicit UTC date-range pickers, parameter controls and a live two-lane Rule lab. In-sample, never a prediction. |
+| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on closed daily Binance candles with mempool fallback, checked for OHLC coherence and daily continuity; profile cards with alpha pills, the rule guide, money plan, explicit UTC date-range pickers, parameter controls and a live two-lane Rule lab. Results report fees on both sides, show the candle source, coverage and UTC fetch time with a manual refresh, and state the fixed 5 bps slippage. In-sample, never a prediction. |
 | **Rule lab** | Daily candles with real execution dots beside the profile's indicator lane: MACD line/signal/histogram and zero filter, RSI zones and thresholds, fast/slow MAs, 200W ratio; editable threshold handles stay in sync with the sliders. |
 | **Duel & results** | `Run the backtest` races Strategy against DCA/buy-and-hold in dollars — live heads, leader pill, crossing rings, trade dots, tug-of-war bar — then settles on the verdict, final values, date and `Replay` while the ledger reveals in steps. A click, Escape or Skip cuts the scene; reduced motion lands static. |
 | **Curves & grid** | Curves & metrics holds equity curves with the other three strategies shaded as a range, gap to baseline, equity waterfall and metrics table; Parameter grid holds 36 neighbouring backtests with the best cell highlighted and box plots per row. |
@@ -268,8 +268,16 @@ rebuilding it. Pushes to `main` run the `deploy` job in
 - Manual "Invested" amounts are stored in the currency they were entered in and
   converted to the display currency at today's spot ratio (an FX approximation,
   not the historical rate).
-- Benchmark results are in-sample; the 36-cell grid explores neighbouring
-  settings and is never a prediction.
+- Benchmark results are in-sample; the 36-cell grid ranks neighbouring settings
+  on the same period and is never a prediction. The caveat sits beside the
+  profile cards, the results and the grid, not only in the footer.
+- Benchmark auto-refresh revalidates at UTC rollover (an edge-cache payload
+  from an earlier UTC day is treated as stale and rebuilt), on returning to the
+  tab, and retries failures with backoff; an `Auto-refresh` switch beside
+  `Refresh data` pauses it and the choice persists in `localStorage`.
+- Benchmark candles are closed UTC days only (today's forming candle is
+  excluded) and must pass OHLC coherence and daily continuity checks; a corrupt
+  or gapped feed fails loudly instead of being patched or shifted.
 - If the transaction feed fails, Activity says so and offers Retry; Flows labels
   the failure instead of showing a $0 that looks like real data. The same
   failed-with-Retry pattern covers Coins, Allocation, Spot and the Network strip.

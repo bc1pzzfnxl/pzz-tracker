@@ -29,10 +29,17 @@ Samples are fixed-data renders of the real tiles, not hand-drawn copies:
   wrappers mark their plot area with `skullet-block` when
   [[src/components/ui/loading.tsx#useSampleMode]] is true; skullet draws the
   plot as one block instead of leaving a hole.
-- Benchmark: [[src/components/bench/BenchSample.tsx#BenchSample]] renders the
-  Workbench first paint while candles load: profile tags and names come from
-  [[src/lib/bench/strategies.ts#STRATEGIES]] and the fixed sample figures sit
-  beside the `Pick a profile` prompt.
+- Benchmark: [[src/components/bench/BenchSample.tsx#BenchSample]] mirrors the
+  loaded workbench with neutral blocks where results would be (profile pills
+  and trade meta, money values, Rule lab stats) while keeping the real layout
+  classes and structural copy: the Profiles caveat, the rule guide, money
+  controls, contribution band, provenance and refresh/auto-refresh row,
+  parameter grid, Reset/Run row, full Rule lab shell and the pre-run results
+  placeholder. Skullet therefore reserves the loaded height at every breakpoint
+  without showing any sample figure, alpha or trade count. On the first load the
+  Rule lab also uses the fresh run instead of the empty deferred snapshot, so it
+  mounts at its full height with the rest of the content instead of growing a
+  beat later.
 - Transaction drawer: `TxSample` inside
   [[src/components/wallet/TxPanel.tsx#TxPanel]] shapes the summary and party
   lists while the tx is in flight.

@@ -161,10 +161,12 @@ strategy exits to fiat, so a whole grid can read one number — the section then
 names the number and points at the other metric instead of drawing six flat
 lines.
 
-The waterfall splits the final equity into paid-in capital, gross market result
-and fees. Cash is the engine's own value and fees are already deducted from it,
-so the market part is the residual: the three bars reconcile to the cent. A fee
-bar is a hairline when fees are 1 % of the equity, which is the true shape of it.
+The waterfall splits the strategy's final equity into paid-in capital, gross
+market result and strategy fees. Cash is the engine's own value and fees are
+already deducted from it, so the market part is the residual: the three bars
+reconcile to the cent. A fee bar is a hairline when fees are 1 % of the equity,
+which is the true shape of it. Baseline fees are reported separately in the
+metrics table, not in this strategy waterfall.
 
 ## Tooltip surface
 

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import {
   BLOCKCHAIN_ORIGIN,
+  BINANCE_ORIGIN,
+  binanceDailyCandles,
   blockchainSpot,
   COINBASE_ORIGIN,
   coinbaseCandles,
@@ -117,6 +119,81 @@ describe("mempoolDailyCandles", () => {
 
   test("throws when fewer than 30 daily closes exist", () => {
     expect(() => mempoolDailyCandles(buildPoints(29), 2920)).toThrow("too few mempool points")
+  })
+
+  test("drops today's forming UTC day and rejects a missing day", () => {
+    const DAY = 86_400_000
+    const now = Date.UTC(2026, 11, 30, 12, 0)
+    const todayStart = Math.floor(now / DAY) * DAY
+    const points: Array<{ time: number; USD?: number }> = []
+    for (let i = 0; i < 40; i++) {
+      points.push({ time: (todayStart - i * DAY) / 1000 + 3600, USD: 100 + i })
+    }
+    const candles = mempoolDailyCandles(points, 35, now)
+    expect(candles).toHaveLength(35)
+    expect(candles.at(-1)!.time).toBe(todayStart - DAY)
+
+    const gapDay = Math.floor((todayStart - 10 * DAY) / 1000 / 86400)
+    const gapPoints = points.filter((p) => Math.floor(p.time / 86400) !== gapDay)
+    expect(() => mempoolDailyCandles(gapPoints, 35, now)).toThrow(/missing daily candle/)
+  })
+})
+
+describe("binanceDailyCandles", () => {
+  const DAY = 86_400_000
+  const NOW = Date.UTC(2026, 11, 30, 12, 0)
+  const todayStart = Math.floor(NOW / DAY) * DAY
+
+  function row(time: number, close: number, patch: { open?: number; high?: number; low?: number } = {}) {
+    const open = patch.open ?? close
+    const high = patch.high ?? Math.max(open, close)
+    const low = patch.low ?? Math.min(open, close)
+    return [time, String(open), String(high), String(low), String(close), "1", time + DAY - 1, "1", 1, "1", "1", "0"]
+  }
+
+  function binanceFetch(
+    mode: { corrupt?: boolean; gap?: boolean } = {},
+  ): { fetchImpl: FetchLike; calls: string[] } {
+    const calls: string[] = []
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url)
+      const u = new URL(url)
+      if (!u.href.startsWith(BINANCE_ORIGIN)) throw new Error(`unexpected url ${url}`)
+      const limit = Number(u.searchParams.get("limit"))
+      const endDay = Math.floor(Number(u.searchParams.get("endTime")) / DAY) * DAY
+      const rows: unknown[] = []
+      for (let i = 0; i < limit; i++) {
+        // A gap skips one day while still returning `limit` rows.
+        const offset = mode.gap && i >= 10 ? i + 1 : i
+        const time = endDay - offset * DAY
+        if (mode.corrupt && i === 5) rows.push(row(time, 115, { high: 110, low: 110 }))
+        else rows.push(row(time, 100))
+      }
+      return Response.json(rows.reverse())
+    }
+    return { fetchImpl, calls }
+  }
+
+  test("drops today's forming candle, asks for one extra day and keeps closed days oldest-first", async () => {
+    const { fetchImpl, calls } = binanceFetch()
+    const candles = await binanceDailyCandles(40, fetchImpl, NOW)
+    expect(candles).toHaveLength(40)
+    expect(candles.at(-1)!.time).toBe(todayStart - DAY)
+    expect(candles[0]!.time).toBe(todayStart - 40 * DAY)
+    for (let i = 1; i < candles.length; i++) {
+      expect(candles[i]!.time - candles[i - 1]!.time).toBe(DAY)
+    }
+    expect(Number(new URL(calls[0]!).searchParams.get("limit"))).toBe(41)
+  })
+
+  test("rejects a corrupt wick instead of silently dropping the row", async () => {
+    const { fetchImpl } = binanceFetch({ corrupt: true })
+    await expect(binanceDailyCandles(40, fetchImpl, NOW)).rejects.toThrow(/bad candle/)
+  })
+
+  test("rejects a missing daily candle", async () => {
+    const { fetchImpl } = binanceFetch({ gap: true })
+    await expect(binanceDailyCandles(40, fetchImpl, NOW)).rejects.toThrow(/missing daily candle/)
   })
 })
 

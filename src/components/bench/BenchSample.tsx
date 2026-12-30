@@ -1,100 +1,289 @@
 "use client"
 
-// The workbench's first paint as fixed sample markup: the strategy switcher in
-// the header, the full-width setup card and the curves/data card. Skullet
-// measures it while the candle feed loads, so the real page reveals into the
-// same one-column boxes.
+// The workbench's loading skeleton shape: a neutral, unlabelled mirror of the
+// loaded page (Dual MA Crossover, weekly plan) using the same layout classes
+// and structural copy, with every data-dependent value replaced by a block.
+// Skullet measures these boxes while the candle feed loads and draws animated
+// bars in their place, so the skeleton reserves the loaded height at every
+// breakpoint without showing any figure that could be mistaken for a result.
 
-import * as React from "react"
-import { describeStrategy } from "@/lib/bench/strategies"
+import { Database, TriangleAlert, Wallet } from "lucide-react"
+import { STRATEGIES, describeStrategy } from "@/lib/bench/strategies"
 
-/** skullet draws an element carrying this attribute as one block. */
+/** skullet draws an element carrying this attribute as one solid block. */
 const BLOCK = { "skullet-block": "" } as const
 
-/** Fixed Sample figures (not live results) shown while the candle feed loads.
- *  The tag and name come from the strategy registry so a rename stays in sync. */
-const SAMPLE_FIGURES = [
-  { id: "MA_CROSS", meta: "Ends in cash · 10 trades", alpha: "+81.4%" },
-  { id: "RSI_DCA", meta: "104 trades", alpha: "+18.6%" },
-  { id: "MACD_TREND", meta: "33 trades", alpha: "+49.9%" },
-  { id: "MACRO_200W", meta: "104 trades", alpha: "+11.2%" },
-] as const
-
-const PROFILES = SAMPLE_FIGURES.map(({ id, meta, alpha }) => {
-  const { name, profile } = describeStrategy(id)
-  return { id, tag: profile.tag, name, meta, alpha }
-})
+const desc = describeStrategy("MA_CROSS")
+const cards = STRATEGIES.map((strategy) => describeStrategy(strategy.id))
 
 export function BenchSample() {
   return (
     <>
       <section className="mt-4 rounded-3xl bg-surface-white p-4 sm:p-5" aria-hidden>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Profiles</h2>
-          <p className="max-w-prose typo-label-02-regular text-fg-normal text-pretty">
-            Select a profile to compare against the baseline. Every figure below reflects this choice.
-          </p>
+        <header>
+          <span className="typo-label-01-semibold block uppercase tracking-[0.08em] text-accent-strong">Profiles</span>
+          <span className="mt-1 block max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+            Select a profile to compare against the baseline. Every figure below reflects this choice. The pill is each
+            profile's sats alpha against the baseline, or its equity alpha in dollars when the run ends in cash.
+          </span>
+        </header>
+        <div className="mt-2 max-w-prose">
+          <div className="relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-2xl border border-border-soft bg-surface-soft px-4 py-3 typo-body-02-regular has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:translate-y-0.5">
+            <TriangleAlert aria-hidden size={16} strokeWidth={2} />
+            <div className="col-start-2 grid justify-items-start gap-1 typo-body-02-regular">
+              <span className="leading-relaxed">
+                Historical in-sample results. The best setting is selected on this same period, so it can be overfit and
+                is not a prediction.
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {PROFILES.map((profile) => (
-            <div key={profile.id} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-transparent p-3">
+        <div className="relative mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((card) => (
+            <div key={card.id} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-transparent p-3">
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
                   <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
-                  <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">{profile.tag}</span>
+                  <span className="min-w-0 truncate typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">
+                    {card.profile.tag}
+                  </span>
                 </span>
-                <span className="typo-label-01-semibold inline-flex shrink-0 items-center rounded-full px-2 py-1 tabular-nums">
-                  {profile.alpha}
+                <span {...BLOCK} className="block h-5 w-16 shrink-0 rounded-full" />
+              </div>
+              <span className="min-w-0">
+                <span className="typo-label-02-semibold block text-balance leading-snug text-fg-loud">{card.name}</span>
+                <span {...BLOCK} className="mt-0.5 block h-[16.5px] w-24 rounded-full" />
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-4 min-w-0 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8" aria-hidden>
+        <header className="mb-6">
+          <span className="typo-label-01-semibold block uppercase tracking-[0.08em] text-accent-strong">Set up</span>
+          <span className="typo-heading-01-semibold mt-1 block text-balance leading-tight text-fg-loud">{desc.name}</span>
+          <span className="mt-2 block max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+            Set what this profile trades with. Both sides receive the same money; only the timing differs.
+          </span>
+          <div className="mt-4 rounded-2xl border border-border-soft bg-surface-soft px-4 py-4 sm:px-5">
+            <span className="typo-label-02-semibold block text-accent-strong">How this profile works</span>
+            <span className="mt-1.5 block max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+              {desc.profile.rule}
+            </span>
+            <div className="mt-4">
+              <div className="relative flex items-center gap-1 rounded-full bg-surface-base p-px">
+                {desc.profile.how.map((row) => (
+                  <span
+                    key={row.label}
+                    className="relative z-10 min-w-0 flex-1 rounded-full px-3 py-2 typo-label-02-semibold text-fg-normal"
+                  >
+                    {row.label}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-3 rounded-xl border border-border-soft bg-surface-white px-4 py-3">
+                <span className="block max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+                  {desc.profile.how[0]?.text}
                 </span>
               </div>
-              <span className="typo-label-02-semibold block text-balance leading-snug text-fg-loud">{profile.name}</span>
-              <span className="typo-label-01-regular block leading-snug text-fg-normal">{profile.meta}</span>
             </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-4 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8" aria-hidden>
-        <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Set up</p>
-        <span {...BLOCK} className="mt-2 block h-6 w-64 rounded-full" />
-        <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
-          Set what this profile trades with. Both sides receive the same money; only the timing differs.
-        </p>
-        <div className="mt-4 rounded-2xl border border-border-soft bg-surface-soft px-4 py-4 sm:px-5">
-          <span {...BLOCK} className="block h-3 w-40 rounded-full" />
-          <span {...BLOCK} className="mt-3 block h-3 w-full rounded-full sm:w-4/5" />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <span {...BLOCK} className="h-8 w-28 rounded-full" />
-            <span {...BLOCK} className="h-8 w-28 rounded-full" />
-            <span {...BLOCK} className="h-8 w-28 rounded-full" />
           </div>
-          <span {...BLOCK} className="mt-3 block h-16 w-full rounded-xl" />
-        </div>
-        <div className="mt-6 grid gap-x-6 gap-y-4 border-t border-border-sub pt-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-          {PROFILES.slice(0, 4).map((profile) => (
-            <div key={profile.id} className="min-w-0">
-              <span {...BLOCK} className="block h-3 w-24 rounded-full" />
-              <span {...BLOCK} className="mt-2 block h-7 w-full rounded-full" />
+        </header>
+
+        <div>
+          <div className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
+            {["Weekly buy", "Fee"].map((label) => (
+              <div key={label}>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span className="typo-label-02-medium text-fg-normal">{label}</span>
+                    <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
+                  </span>
+                  <span {...BLOCK} className="block h-3.5 w-14 rounded-full" />
+                </div>
+                <span {...BLOCK} className="mt-2 block h-7 w-full rounded-full" />
+              </div>
+            ))}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <span className="typo-label-02-medium text-fg-normal">Date range</span>
+                <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
+              </div>
+              <div className="mt-2 grid min-w-0 grid-cols-2 gap-2">
+                {["From", "To"].map((label) => (
+                  <div key={label} className="flex min-w-0 flex-col gap-1">
+                    <span className="block select-none typo-label-02-medium leading-snug text-fg-normal">{label}</span>
+                    <span {...BLOCK} className="block h-9 w-full rounded-xl" />
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
+          </div>
+
+          <span className="typo-label-02-regular mt-3 block text-fg-normal text-pretty">
+            Slippage simulated: fixed 5 bps per buy and sell execution (not editable).
+          </span>
+
+          <div className="mt-4">
+            <div className="flex items-center gap-1">
+              <span className="typo-label-02-medium text-fg-normal">How the money goes in</span>
+              <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
+            </div>
+            <span {...BLOCK} className="mt-2 block h-9 w-full rounded-full" />
+          </div>
+
+          <div className="typo-label-02-medium mt-4 flex items-start gap-2 rounded-2xl bg-accent-soft px-4 py-3 leading-relaxed text-accent-strong text-pretty">
+            <Wallet aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
+            <span>$50 a week for 104 weeks: $5,200 in total.</span>
+          </div>
+
+          <div className="mt-4">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="typo-label-02-regular flex min-w-0 items-start gap-1.5 text-fg-normal text-pretty">
+                <Database aria-hidden size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
+                <span>
+                  Source: Binance · daily OHLC candles · closed through Dec 29, 2026 · 2,920 candles · fetched Dec 30,
+                  2026, 22:10 UTC (edge cache)
+                </span>
+              </p>
+              <span className="flex flex-wrap items-center gap-2">
+                <span {...BLOCK} className="block h-7 w-[104px] rounded-full" />
+                <span className="inline-flex items-center gap-2">
+                  <span {...BLOCK} className="block h-5 w-9 rounded-full" />
+                  <span className="typo-label-02-regular text-fg-normal">Auto-refresh</span>
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-border-sub pt-5">
+          <span className="typo-label-02-semibold block text-accent-strong">Profile parameters</span>
+          <div className="mt-4">
+            <div className="grid gap-x-6 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
+              {desc.specs.map((spec) => {
+                const numeric = spec.kind === "int" || spec.kind === "float"
+                return (
+                  <div key={spec.name}>
+                    <div
+                      className={
+                        numeric
+                          ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5"
+                          : "flex items-center gap-1"
+                      }
+                    >
+                      <span className="flex min-w-0 items-center gap-1">
+                        <span className="typo-label-02-medium text-fg-normal">{spec.display}</span>
+                        <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
+                      </span>
+                      {numeric ? <span {...BLOCK} className="block h-3.5 w-12 rounded-full" /> : null}
+                    </div>
+                    {numeric ? (
+                      <span {...BLOCK} className="mt-2 block h-7 w-full rounded-full" />
+                    ) : (
+                      <span {...BLOCK} className="mt-2 block h-9 w-full rounded-full" />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="typo-label-02-medium text-fg-normal">Reset money</span>
+          </div>
+          <span {...BLOCK} className="block h-11 w-36 rounded-full" />
         </div>
       </section>
 
-      <section className="mt-4 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8" aria-hidden>
-        <p className="typo-label-01-semibold uppercase tracking-[0.08em] text-accent-strong">Curves &amp; data</p>
-        <span {...BLOCK} className="mt-2 block h-5 w-52 rounded-full" />
-        <div className="mt-4 rounded-2xl border border-border-soft bg-surface-white p-4">
-          <div className="grid gap-4 xl:grid-cols-2">
-            <span {...BLOCK} className="block h-48 w-full rounded-xl sm:h-56 xl:h-64" />
-            <span {...BLOCK} className="block h-48 w-full rounded-xl sm:h-56 xl:h-64" />
+      <section className="mt-4 min-w-0 rounded-3xl bg-surface-white p-5 sm:p-6 lg:p-8" aria-hidden>
+        <header className="mb-4">
+          <span className="typo-label-01-semibold block uppercase tracking-[0.08em] text-accent-strong">
+            Curves &amp; data
+          </span>
+          <span className="typo-heading-01-semibold mt-1 block text-balance leading-tight text-fg-loud">
+            Rule lab &amp; results
+          </span>
+          <span className="mt-1 block max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+            Watch the selected strategy's rule curve respond live, then run the backtest for the full equity curves,
+            metrics and parameter grid.
+          </span>
+        </header>
+
+        <div className="min-w-0 rounded-2xl border border-border-soft bg-surface-white p-4">
+          <ul className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 typo-label-01-regular text-fg-normal">
+            <li className="flex items-center gap-1.5">
+              <span className="h-0.5 w-3 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              Fast EMA
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-0.5 w-3 shrink-0 rounded-full bg-data" aria-hidden="true" />
+              Slow EMA
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
+              Buy
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
+              Sell
+            </li>
+          </ul>
+          <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+            <div className="min-w-0">
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">
+                  Price · daily candles
+                </span>
+                <span className="typo-label-01-regular text-fg-normal">executions on open</span>
+              </div>
+              <span {...BLOCK} className="mt-1 block h-48 w-full rounded-xl sm:h-56 xl:h-64" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <span className="typo-label-01-semibold uppercase tracking-[0.08em] text-fg-normal">EMA 21 / 55</span>
+                <span className="typo-label-01-regular text-fg-normal">thresholds &amp; strategy signals</span>
+              </div>
+              <span {...BLOCK} className="mt-1 block h-48 w-full rounded-xl sm:h-56 xl:h-64" />
+            </div>
+          </div>
+          <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border-soft pt-3">
+            {[
+              { label: "Fast EMA", blocks: ["w-[72px]"] },
+              { label: "Executions", blocks: ["w-4", "w-20"] },
+              { label: "Signals", blocks: ["w-4"] },
+              { label: "Equity alpha", blocks: ["w-16"] },
+            ].map((item) => (
+              <span
+                key={item.label}
+                className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 typo-label-01-regular text-fg-normal"
+              >
+                <span>{item.label}</span>
+                {item.blocks.map((width) => (
+                  <span key={width} {...BLOCK} className={`block h-3.5 ${width} rounded-full`} />
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-border-sub pt-5">
+          <div className="flex flex-col items-start gap-1 rounded-2xl border border-dashed border-border-sub bg-surface-soft px-4 py-4">
+            <span className="typo-label-02-semibold block text-fg-loud">Backtest results</span>
+            <span className="block max-w-prose typo-body-02-regular text-fg-normal text-pretty">
+              Run the backtest above to fill the equity curves, metrics table, gap, waterfall and parameter grid here.
+            </span>
           </div>
         </div>
       </section>
 
-      <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-normal text-pretty">
-        Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and the
-        optimizer is in-sample.
-      </p>
+      <span className="mx-auto mt-8 block max-w-prose text-center typo-body-02-regular text-fg-normal text-pretty">
+        Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included. Results
+        are in-sample; ranking settings on the same period can overfit.
+      </span>
     </>
   )
 }

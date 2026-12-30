@@ -166,6 +166,36 @@ describe("baseline", () => {
     const dca = runBench(flat(70, 100, monday), { ...cfg, weeklyDCA: 50 }, s())
     expect(dca.stats.satsBase).toBeGreaterThan(noDCA.stats.satsBase)
   })
+
+  test("weekly DCA pays fees on the baseline side, counted separately from the strategy", () => {
+    const monday = Date.UTC(2024, 0, 1)
+    const candles = flat(70, 100, monday)
+    const plan = { ...cfg, initialCapital: 500, weeklyDCA: 100 }
+    const res = runBench(candles, plan, new MaCross("EMA", 2, 3, true))
+    const weekly = weeklyDeposits(candles, res.startIndex, plan.weeklyDCA)
+    // Every baseline buy pays feeRate on the cash it invests: the lump sum at
+    // the window open, then each weekly top-up.
+    expect(res.stats.baselineBuys).toBe(1 + weekly.deposits)
+    expect(res.stats.baselineFees).toBeCloseTo((plan.initialCapital + weekly.total) * plan.feeRate, 6)
+    expect(res.stats.baselineFees).toBeGreaterThan(0)
+    expect(res.stats.strategyFees).toBeGreaterThanOrEqual(0)
+    // Final equity is net of those fees and the slippage premium.
+    expect(res.stats.finalBase).toBeCloseTo(
+      ((plan.initialCapital + weekly.total) * (1 - plan.feeRate)) / (1 + plan.slippageRate),
+      4,
+    )
+  })
+
+  test("a weekly-only plan counts only the weekly buys, not a zero-cash initial fill", () => {
+    const monday = Date.UTC(2024, 0, 1)
+    const candles = flat(70, 100, monday)
+    const plan = { ...cfg, initialCapital: 0, weeklyDCA: 100 }
+    const res = runBench(candles, plan, new MaCross("EMA", 2, 3, true))
+    const weekly = weeklyDeposits(candles, res.startIndex, plan.weeklyDCA)
+    expect(res.stats.baselineBuys).toBe(weekly.deposits)
+    expect(res.stats.baselineFees).toBeCloseTo(weekly.total * plan.feeRate, 6)
+    expect(res.stats.baselineBuys).toBeGreaterThan(1)
+  })
 })
 
 describe("zero look-ahead (mirror TestZeroLookaheadFill)", () => {
@@ -253,7 +283,10 @@ describe("MACRO_200W (small window)", () => {
 
 describe("determinism", () => {
   test("same candles twice give the same curves", () => {
-    const candles = flat(60, 50).map((c, i) => ({ ...c, close: 50 + (i % 7) }))
+    const candles = flat(60, 50).map((c, i) => {
+      const close = 50 + (i % 7)
+      return { ...c, close, high: Math.max(c.open, close), low: Math.min(c.open, close) }
+    })
     const a = runBench(candles, cfg, new MaCross("EMA", 2, 3, true))
     const b = runBench(candles, cfg, new MaCross("EMA", 2, 3, true))
     expect(a.stats).toEqual(b.stats)
@@ -351,10 +384,13 @@ describe("audit regressions (execution)", () => {
     expect(a.stats.days).toBe(b.stats.days)
     expect(a.stats.invested).toBe(b.stats.invested)
     expect(a.stats.satsBase).toBe(b.stats.satsBase)
-    // Missing Mondays still inject (week-boundary crossing, not weekday match).
-    const noMondays = candles.filter((c) => new Date(c.time).getUTCDay() !== 1)
-    const c = runBench(noMondays, cfgW, new MaCross("EMA", 10, 25, true))
+    // Week-boundary crossing follows the calendar, not the weekday of the first candle.
+    const fromWednesday = flat(365, 100, Date.UTC(2024, 0, 3))
+    const c = runBench(fromWednesday, cfgW, new MaCross("EMA", 10, 25, true))
     expect(c.stats.invested).toBeGreaterThan(1000)
+    // A feed missing Mondays is now refused instead of silently shifting the calendar.
+    const noMondays = candles.filter((c) => new Date(c.time).getUTCDay() !== 1)
+    expect(() => runBench(noMondays, cfgW, new MaCross("EMA", 10, 25, true))).toThrow(/missing daily candle/)
   })
 })
 
@@ -366,6 +402,32 @@ describe("metrics guards (audit MET-01/10/16/17)", () => {
     const zero = flat(60, 100)
     zero[10] = { ...zero[10]!, close: 0 }
     expect(() => runBench(zero, cfg, new MaCross("EMA", 2, 3, true))).toThrow(/bad candle/)
+  })
+
+  test("incoherent wicks, duplicates, out-of-order rows and missing days fail loudly", () => {
+    const candle = () => new MaCross("EMA", 2, 3, true)
+
+    const badHigh = flat(60, 100)
+    badHigh[10] = { ...badHigh[10]!, high: 99 }
+    expect(() => runBench(badHigh, cfg, candle())).toThrow(/bad candle at index 10/)
+
+    const badLow = flat(60, 100)
+    badLow[10] = { ...badLow[10]!, low: 101 }
+    expect(() => runBench(badLow, cfg, candle())).toThrow(/bad candle at index 10/)
+
+    const duplicate = flat(60, 100)
+    duplicate[20] = { ...duplicate[20]!, time: duplicate[19]!.time }
+    expect(() => runBench(duplicate, cfg, candle())).toThrow(/duplicate candle timestamp at index 20/)
+
+    const unordered = flat(60, 100)
+    unordered[20] = { ...unordered[20]!, time: unordered[18]!.time }
+    expect(() => runBench(unordered, cfg, candle())).toThrow(/out-of-order candle at index 20/)
+
+    const gap = flat(60, 100)
+    for (let i = 20; i < gap.length; i++) {
+      gap[i] = { ...gap[i]!, time: gap[i]!.time + 86_400_000 }
+    }
+    expect(() => runBench(gap, cfg, candle())).toThrow(/missing daily candle before index 20/)
   })
 
   test("a non-integer or negative startIndex is rejected", () => {
@@ -394,7 +456,7 @@ describe("metrics guards (audit MET-01/10/16/17)", () => {
     const res = runBench(candles, { ...cfg, startIndex: 3 }, new MaCross("EMA", 2, 3, true))
     expect(res.stats.warmup).toBe(3)
     expect(res.stats.indicatorWarmup).toBe(3)
-    expect(res.stats.fees).toBeGreaterThan(0)
+    expect(res.stats.strategyFees).toBeGreaterThan(0)
     expect(res.stats.finalBase).toBeCloseTo(((1000 - 1000 * cfg.feeRate) / (100 * (1 + cfg.slippageRate))) * 200, 6)
     expect(res.stats.trades).toBe(res.trades.length)
   })

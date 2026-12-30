@@ -382,7 +382,7 @@ export function buildCurveData({ candles, source, desc, params, result }: CurveI
     satsAlpha: result.stats.satsAlpha,
     finalStrat: result.stats.finalStrat,
     finalBase: result.stats.finalBase,
-    fees: result.stats.fees,
+    fees: result.stats.strategyFees,
     invested: result.stats.invested,
     mddStrat: result.stats.mddStrat,
   }

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
+import { Check, Database, RefreshCw, TriangleAlert, TrendingDown, TrendingUp, Wallet } from "lucide-react"
 import { Band } from "@/components/charts/band"
 import { Bar } from "@/components/charts/bar"
 import { BarChart } from "@/components/charts/bar-chart"
@@ -17,13 +17,17 @@ import { ChartTooltip } from "@/components/charts/tooltip"
 import { waterfallData } from "@/components/charts/waterfall"
 import { XAxis } from "@/components/charts/x-axis"
 import { YAxis } from "@/components/charts/y-axis"
-import { cachedBenchCandles, loadBenchCandles } from "@/lib/bench/cache"
+import { cachedBenchCandles, loadBenchCandles, type BenchCacheEntry } from "@/lib/bench/cache"
+import { SLIPPAGE_BPS, SLIPPAGE_RATE } from "@/lib/bench/assumptions"
+import { describeProvenance, needsDayRevalidate } from "@/lib/bench/provenance"
+import { loadAutoRefresh, saveAutoRefresh } from "@/lib/bench/preferences"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { InfoTip } from "@/components/ui/info-tip"
 import { Loading } from "@/components/ui/loading"
+import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
@@ -81,8 +85,25 @@ import { cn } from "@/lib/utils"
 
 type Status = "loading" | "ready" | "error"
 type Pane = "money" | "results"
+type LoadMode = "initial" | "revalidate" | "refresh"
+
+/** Same series, field for field: an automatic revalidation that returned the
+ *  same candles keeps the previous array so derived runs do not recompute. */
+function sameCandles(a: readonly Ohlc[], b: readonly Ohlc[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!
+    const y = b[i]!
+    if (x.time !== y.time || x.open !== y.open || x.high !== y.high || x.low !== y.low || x.close !== y.close) {
+      return false
+    }
+  }
+  return true
+}
 
 const EMPTY_RANGE: DateRange = { start: "", end: "" }
+const NO_CANDLES: Ohlc[] = []
 
 const shortDay = (t: number) => formatDate(t, { month: "short", day: "numeric", year: "numeric" })
 
@@ -148,8 +169,15 @@ const MemoStrategyLab = React.memo(StrategyLab)
  *  first activation. */
 export function BenchBody() {
   const [status, setStatus] = React.useState<Status>("loading")
-  const [source, setSource] = React.useState<"binance" | "mempool" | null>(null)
-  const [candles, setCandles] = React.useState<Ohlc[]>([])
+  const [dataInfo, setDataInfo] = React.useState<BenchCacheEntry | null>(null)
+  const [refreshing, setRefreshing] = React.useState(false)
+  const [refreshError, setRefreshError] = React.useState<string | null>(null)
+  const [autoRefresh, setAutoRefreshState] = React.useState(true)
+  const [retry, setRetry] = React.useState<{ delay: number } | null>(null)
+  const [dataNotice, setDataNotice] = React.useState("")
+  const dataInfoRef = React.useRef<BenchCacheEntry | null>(null)
+  const candles = dataInfo?.candles ?? NO_CANDLES
+  const source = dataInfo?.source ?? null
   const [strategyId, setStrategyId] = React.useState("MA_CROSS")
   const [params, setParams] = React.useState<ParamValues>(() => defaultParams(describeStrategy("MA_CROSS")))
   const [mode, setMode] = React.useState<ContributionMode>("weekly")
@@ -255,30 +283,85 @@ export function BenchBody() {
 
   const desc = describeStrategy(strategyId)
 
-  const load = React.useCallback(async (signal?: AbortSignal) => {
-    const hit = cachedBenchCandles()
-    if (hit) {
-      setCandles(hit.candles)
-      setSource(hit.source)
-      setStatus("ready")
-      return
-    }
-    setStatus("loading")
-    try {
-      const res = await loadBenchCandles(signal)
-      if (signal?.aborted) return
-      if (!res) {
-        setStatus("error")
-        return
-      }
-      setCandles(res.candles)
-      setSource(res.source)
-      setStatus("ready")
-    } catch {
-      if (signal?.aborted) return
-      setStatus("error")
+  // Restore the persisted auto-refresh preference after mount so SSR and the
+  // first client paint agree; storage is optional and falls back to on.
+  React.useEffect(() => {
+    setAutoRefreshState(loadAutoRefresh())
+  }, [])
+
+  const setAutoRefresh = React.useCallback((next: boolean) => {
+    setAutoRefreshState(next)
+    saveAutoRefresh(next)
+    setRetry(null)
+  }, [])
+
+  const refreshingRef = React.useRef(false)
+  const applyEntry = React.useCallback((next: BenchCacheEntry, announce = false) => {
+    const prev = dataInfoRef.current
+    const same = prev !== null && prev.source === next.source && sameCandles(prev.candles, next.candles)
+    const applied = same && prev ? { ...next, candles: prev.candles } : next
+    dataInfoRef.current = applied
+    setDataInfo(applied)
+    if (announce && !same) {
+      setDataNotice(`Price data updated · ${describeProvenance(applied).detail}`)
     }
   }, [])
+
+  const load = React.useCallback(async (signal?: AbortSignal, mode: LoadMode = "initial") => {
+    if (mode === "initial") {
+      const hit = cachedBenchCandles()
+      if (hit) {
+        applyEntry(hit)
+        setStatus("ready")
+        return
+      }
+      setStatus("loading")
+    } else {
+      if (refreshingRef.current) return
+      refreshingRef.current = true
+      setRefreshing(true)
+      if (mode === "refresh") setRefreshError(null)
+    }
+    const retryAfterFailure = () => {
+      setRetry((current) => ({ delay: Math.min(300_000, current ? current.delay * 2 : 60_000) }))
+    }
+    try {
+      const res = await loadBenchCandles(
+        signal,
+        mode === "refresh" ? { refresh: true } : mode === "revalidate" ? { revalidate: true } : undefined,
+      )
+      if (signal?.aborted) return
+      if (!res) {
+        if (mode === "initial") setStatus("error")
+        else if (mode === "refresh") {
+          setRefreshError("Couldn't refresh the price history. Showing the last loaded data.")
+        } else {
+          retryAfterFailure()
+        }
+        return
+      }
+      applyEntry(res, mode !== "initial")
+      if (mode === "initial") setStatus("ready")
+      else setRetry(null)
+    } catch {
+      if (signal?.aborted) return
+      if (mode === "initial") setStatus("error")
+      else if (mode === "refresh") {
+        setRefreshError("Couldn't refresh the price history. Showing the last loaded data.")
+      } else {
+        retryAfterFailure()
+      }
+    } finally {
+      if (mode !== "initial") {
+        refreshingRef.current = false
+        setRefreshing(false)
+      }
+    }
+  }, [applyEntry])
+
+  const refreshData = React.useCallback(() => {
+    void load(undefined, "refresh")
+  }, [load])
 
   const started = React.useRef(false)
   React.useEffect(() => {
@@ -288,6 +371,50 @@ export function BenchBody() {
     void load(ctrl.signal)
     return () => ctrl.abort()
   }, [load])
+
+  // Event-driven revalidation: never on a short timer. Once the workbench is
+  // showing data, re-check when it returns to the foreground after the memory
+  // cache (30 min) expired or after the payload crossed a UTC day, and at the
+  // UTC midnight that closes the next daily candle. Results and controls stay
+  // in place; only the data and its provenance line swap. Pausing auto-refresh
+  // disables both triggers; the manual Refresh data button always works.
+  React.useEffect(() => {
+    if (!autoRefresh || status !== "ready" || !dataInfo) return
+    const check = () => {
+      if (document.visibilityState !== "visible") return
+      if (!cachedBenchCandles() || needsDayRevalidate(dataInfo)) void load(undefined, "revalidate")
+    }
+    check()
+    document.addEventListener("visibilitychange", check)
+    return () => document.removeEventListener("visibilitychange", check)
+  }, [autoRefresh, status, dataInfo, load])
+
+  React.useEffect(() => {
+    if (!autoRefresh || status !== "ready" || !dataInfo) return
+    let timer = 0
+    const schedule = () => {
+      const now = new Date()
+      const nextMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+      timer = window.setTimeout(() => {
+        if (document.visibilityState === "visible") void load(undefined, "revalidate")
+        schedule()
+      }, Math.max(1000, nextMidnight - Date.now()))
+    }
+    schedule()
+    return () => window.clearTimeout(timer)
+  }, [autoRefresh, status, dataInfo, load])
+
+  // Bounded retry after a failed automatic revalidation: 1 min, then doubling
+  // up to 5 min. Never loops faster, stops while auto-refresh is paused, and
+  // clears as soon as a revalidation succeeds.
+  React.useEffect(() => {
+    if (!autoRefresh || status !== "ready" || !retry) return
+    const id = window.setTimeout(() => {
+      if (document.visibilityState === "visible") void load(undefined, "revalidate")
+      else setRetry(null)
+    }, retry.delay)
+    return () => window.clearTimeout(id)
+  }, [autoRefresh, status, retry, load])
 
   // The shell hides this pane with `hidden` instead of unmounting it.
   const rootRef = React.useRef<HTMLDivElement | null>(null)
@@ -412,7 +539,7 @@ export function BenchBody() {
       initialCapital: plan.initialCapital,
       weeklyDCA: plan.weeklyDCA,
       feeRate: feeBps / 10_000,
-      slippageRate: 0.0005,
+      slippageRate: SLIPPAGE_RATE,
       baseline: plan.baseline,
     }),
     [plan, feeBps],
@@ -452,7 +579,11 @@ export function BenchBody() {
   )
   const deferredChartInput = React.useDeferredValue(chartInput)
   const curveData = React.useMemo(() => {
-    const chart = deferredChartInput
+    // The deferred snapshot keeps slider drags smooth, but on the first load it
+    // still carries the empty pre-data result; use the fresh input then so the
+    // Rule lab mounts with the content instead of a shorter fallback that grows
+    // a beat later and shifts the page.
+    const chart = deferredChartInput.result ? deferredChartInput : chartInput
     if (!chart.built || !chart.result || !chart.result.ok || candles.length === 0 || source === null) return null
     try {
       return buildCurveData({
@@ -465,7 +596,7 @@ export function BenchBody() {
     } catch {
       return null
     }
-  }, [deferredChartInput, candles, source, desc])
+  }, [deferredChartInput, chartInput, candles, source, desc])
 
   /** What the plan really puts in over the simulated date range, from the same
    *  weekly boundaries the engine injects on - so the promise and the run agree. */
@@ -525,7 +656,7 @@ export function BenchBody() {
         initialCapital: currentPlan.initialCapital,
         weeklyDCA: currentPlan.weeklyDCA,
         feeRate: money.feeBps / 10_000,
-        slippageRate: 0.0005,
+        slippageRate: SLIPPAGE_RATE,
         baseline: currentPlan.baseline,
       },
     }
@@ -699,6 +830,8 @@ export function BenchBody() {
             onUnitChange={setCurveUnit}
             step={runStep}
             instant={flat}
+            feeBps={feeBps}
+            provenance={dataInfo ? describeProvenance(dataInfo).text : null}
           />
         </TabsContent>
         <TabsContent value="lab" keepMounted className="flex-none">
@@ -722,6 +855,9 @@ export function BenchBody() {
 
   return (
     <div ref={rootRef} className="mt-8 pb-8">
+      <p role="status" aria-live="polite" className="sr-only">
+        {dataNotice}
+      </p>
       <div className="mb-4">
         <h1 className="typo-heading-02-semibold leading-tight text-fg-loud">Benchmark</h1>
       </div>
@@ -753,6 +889,10 @@ export function BenchBody() {
                 cash.
               </p>
             </header>
+            <Caveat>
+              Historical in-sample results. The best setting is selected on this same period, so it can be overfit and is
+              not a prediction.
+            </Caveat>
             <div ref={profileListRef} className="relative mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {pill && (
                 <span
@@ -902,6 +1042,16 @@ export function BenchBody() {
               weeklyCount={contributed?.deposits ?? 0}
               noisy={noisy}
             />
+            {dataInfo ? (
+              <ProvenanceNote
+                info={dataInfo}
+                refreshing={refreshing}
+                error={refreshError}
+                onRefresh={refreshData}
+                autoRefresh={autoRefresh}
+                onAutoRefreshChange={setAutoRefresh}
+              />
+            ) : null}
             <div className="mt-6 border-t border-border-sub pt-5">
               <p className="typo-label-02-semibold text-accent-strong">Profile parameters</p>
               <div className="mt-4">
@@ -979,6 +1129,11 @@ export function BenchBody() {
                         replayDisabled={reduce}
                         instant={instant}
                       />
+                      <Caveat>
+                        Historical in-sample results for the selected period. Editing parameters or picking a
+                        neighbouring setting re-runs these same days, so the best result can be overfit and is not a
+                        prediction.
+                      </Caveat>
                       {result.value.stats.days < 180 && (
                         <Caveat>
                           Short date range: this strategy needs {formatCount(result.value.stats.indicatorWarmup)} days of
@@ -1007,8 +1162,8 @@ export function BenchBody() {
           </section>
 
           <p className="typo-body-02-regular mx-auto mt-8 max-w-prose text-center text-fg-normal text-pretty">
-            Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included, and
-            the optimizer is in-sample.
+            Backtest, not advice. Signals fill at the next open (zero look-ahead), fees and slippage are included.
+            Results are in-sample; ranking settings on the same period can overfit.
           </p>
         </>
         </Loading>
@@ -1256,13 +1411,17 @@ function MoneyFields({
         />
         <DateRangeField
           label="Date range"
-          hint="Start and end dates for the backtest. Every profile is compared over this same range; candles before the start only warm up indicators."
+          hint="Start and end dates for the backtest over closed UTC days; today's forming candle is excluded. Every profile is compared over this same range; candles before the start only warm up indicators."
           value={range}
           min={minDate}
           max={maxDate}
           onChange={onRangeChange}
         />
       </div>
+
+      <p className="typo-label-02-regular mt-3 text-fg-normal text-pretty">
+        Slippage simulated: fixed {SLIPPAGE_BPS} bps per buy and sell execution (not editable).
+      </p>
 
       <div className="mt-4">
         <Choice
@@ -1318,6 +1477,69 @@ function Caveat({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** The candle feed's source, coverage, fetch time and cache state, with a
+ *  manual refresh. The mempool fallback is called out as a warning because its
+ *  flat OHLC candles carry no real wicks. */
+function ProvenanceNote({
+  info,
+  refreshing,
+  error,
+  onRefresh,
+  autoRefresh,
+  onAutoRefreshChange,
+}: {
+  info: BenchCacheEntry
+  refreshing: boolean
+  error: string | null
+  onRefresh: () => void
+  autoRefresh: boolean
+  onAutoRefreshChange: (enabled: boolean) => void
+}) {
+  const copy = describeProvenance(info)
+  return (
+    <div className="mt-4">
+      {copy.notes ? <Caveat>{copy.notes}</Caveat> : null}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="typo-label-02-regular flex min-w-0 items-start gap-1.5 text-fg-normal text-pretty">
+          <Database aria-hidden size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
+          <span>
+            {copy.source} · {copy.detail}
+          </span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="xs" onClick={onRefresh} disabled={refreshing}>
+            <RefreshCw
+              aria-hidden
+              size={12}
+              strokeWidth={2}
+              className={cn(refreshing && "animate-spin motion-reduce:animate-none")}
+            />
+            {refreshing ? "Refreshing…" : "Refresh data"}
+          </Button>
+          <label className="inline-flex items-center gap-2 typo-label-02-regular text-fg-normal">
+            <Switch
+              checked={autoRefresh}
+              onCheckedChange={(checked) => onAutoRefreshChange(checked)}
+              aria-label="Auto-refresh"
+            />
+            Auto-refresh
+          </label>
+        </div>
+      </div>
+      {!autoRefresh ? (
+        <p className="mt-1 typo-label-02-regular text-fg-normal">
+          Auto-refresh paused — use Refresh data to update.
+        </p>
+      ) : null}
+      {error ? (
+        <p role="status" className="mt-1 typo-label-02-regular text-danger-strong">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /** A step's dead end: what is wrong, and the step that fixes it. */
 function Notice({
   title,
@@ -1368,7 +1590,7 @@ function ResetLink({ onClick, children }: { onClick: () => void; children: React
   )
 }
 
-function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, instant }: {
+function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, instant, feeBps, provenance }: {
   baselineName: string
   result: BenchResult
   peloton: AlignedRun[] | null
@@ -1378,6 +1600,9 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
   step: number
   /** The scene was cut short: show revealed blocks plain, charts without reveal. */
   instant: boolean
+  feeBps: number
+  /** Candle source/freshness line shared with Set up. */
+  provenance: string | null
 }) {
   const pts = result.points
   const s = result.stats
@@ -1405,7 +1630,8 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
     ["Final equity", usd(s.finalStrat), usd(s.finalBase)],
     ["Sats stacked", sats(s.satsStrat), sats(s.satsBase)],
     ["Max drawdown", formatMdd(s.mddStrat), formatMdd(s.mddBase)],
-    ["Trades / fees", `${formatCount(s.trades)} · ${usd(s.fees)}`, baselineName],
+    ["Trades", `${formatCount(s.trades)} ${plural(s.trades, "trade")}`, `${formatCount(s.baselineBuys)} ${plural(s.baselineBuys, "buy")}`],
+    ["Fees paid", usd(s.strategyFees), usd(s.baselineFees)],
   ]
   return (
     <div className="mt-3 grid gap-3">
@@ -1501,9 +1727,18 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
             ))}
           </tbody>
         </table>
-        <p className="typo-body-02-regular max-w-prose px-2 py-3 text-fg-normal text-pretty sm:px-4">
-          Zero look-ahead: signals at close fill at next open, fees + slippage included.
-        </p>
+        <div className="grid gap-1.5 px-2 py-3 sm:px-4">
+          <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">
+            Zero look-ahead: signals at close fill at next open. Both sides pay the same {feeBps} bps fee plus a fixed{" "}
+            {SLIPPAGE_BPS} bps slippage per execution.
+          </p>
+          <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">
+            Total fees {usd(s.strategyFees + s.baselineFees)} — already deducted from both final equities.
+          </p>
+          {provenance ? (
+            <p className="typo-label-02-regular max-w-prose text-fg-normal text-pretty">{provenance}</p>
+          ) : null}
+        </div>
       </div>
 
       <div className={cn("rounded-3xl bg-surface-white p-5", revealClass(gapShown, instant, "bench-reveal-rise"))}>
@@ -1542,7 +1777,8 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
           <div className="mt-3 h-48 sm:h-56" aria-hidden />
         )}
         <p className="typo-body-02-regular mt-1.5 max-w-prose text-fg-normal text-pretty">
-          Your own dollars, the market's share, and what trading cost ({usd(s.fees)} here, already inside the final bar).
+          Your own dollars, the market's share, and what trading cost the strategy ({usd(s.strategyFees)} here, already
+          inside the final bar).
         </p>
       </div>
     </div>
@@ -1812,7 +2048,8 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
         <div>
           <h2 className="typo-label-03-semibold leading-snug text-balance text-fg-loud">Try neighbouring settings</h2>
           <p className="typo-body-02-regular mt-1 max-w-prose text-fg-normal text-pretty">
-            Each cell re-runs the whole backtest on the same date range. Click or tap a cell to load its settings.
+            Each cell re-runs the whole backtest on the same date range, which is also the period that ranks them.
+            Click or tap a cell to load its settings.
           </p>
         </div>
         <Choice
@@ -1828,7 +2065,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
 
       {best && best.v > 0.05 ? (
         <p className="typo-label-02-medium mt-3 max-w-prose leading-normal text-fg-normal text-pretty">
-          Best here: {axes.axDisplay} {axes.xs[best.x]} · {axes.ayDisplay} {axes.ys[best.y]},{" "}
+          Best here, in-sample: {axes.axDisplay} {axes.xs[best.x]} · {axes.ayDisplay} {axes.ys[best.y]},{" "}
           <span className="text-positive-strong">{formatSignedPct(best.v, 1)}</span>
         </p>
       ) : best ? (
@@ -1836,6 +2073,11 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
           No setting beats the baseline in this date range. Try a longer date range or other periods.
         </p>
       ) : null}
+
+      <Caveat>
+        All 36 cells are ranked on the same selected period, so the best cell is selected in-sample and can be overfit.
+        Treat it as a hypothesis to test out-of-sample, not a prediction.
+      </Caveat>
 
       <div className="mt-3 overflow-x-auto">
         <table className="border-separate border-spacing-1">
@@ -1897,7 +2139,7 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
       </div>
       <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
         Green means the strategy beat {baselineName} over {formatCount(s.days)} days, measured in{" "}
-        {metric === "sats" ? "Sats alpha" : "Equity alpha"}. In-sample result, not a prediction.
+        {metric === "sats" ? "Sats alpha" : "Equity alpha"}.
       </p>
 
       <Spread rows={spread} axDisplay={axes.axDisplay} ayDisplay={axes.ayDisplay} metric={metric} revealMs={revealMs} />
