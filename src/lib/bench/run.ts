@@ -24,6 +24,8 @@ export interface ProfileRun {
   /** True when the run ends holding no BTC (sold out, or never bought). */
   endsInCash: boolean
   trades: number | null
+  /** Timestamp of the first simulated candle, or null when the run is unavailable. */
+  startTime: number | null
   /** False when the parameters cannot build a strategy, or the warmup cannot fit
    *  the window: the row then explains itself and its Choose button is dead. */
   available: boolean
@@ -97,6 +99,7 @@ export function profileFromResult(desc: StrategyDesc, values: ParamValues, resul
     equityAlpha: result.stats.equityAlpha,
     endsInCash: resultEndsInCash(result),
     trades: result.stats.trades,
+    startTime: result.points[0]?.t ?? null,
     available: true,
     error: null,
     reason: null,
@@ -116,6 +119,7 @@ function unavailableProfile(
     equityAlpha: null,
     endsInCash: false,
     trades: null,
+    startTime: null,
     available: false,
     error: fields.error ?? null,
     ...(fields.invalidParams ? { invalidParams: true } : {}),

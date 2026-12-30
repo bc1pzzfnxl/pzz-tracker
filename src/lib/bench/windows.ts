@@ -98,3 +98,11 @@ export function windowStartIndex(bounds: WindowBounds, warmup: number): number {
 export function fitsWindow(bounds: WindowBounds, warmup: number): boolean {
   return bounds.end + 1 - windowStartIndex(bounds, warmup) >= MIN_WINDOW_DAYS
 }
+
+/** Calendar days between the selected start day and the first simulated
+ *  candle, i.e. how much of the requested range was consumed by warmup. */
+export function skippedWarmupDays(selectedStart: string, firstSimulatedTime: number): number {
+  const startMs = dayTime(selectedStart)
+  if (startMs === null || !Number.isFinite(firstSimulatedTime)) return 0
+  return Math.max(0, Math.round((firstSimulatedTime - startMs) / 86_400_000))
+}

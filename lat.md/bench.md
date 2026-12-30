@@ -52,8 +52,12 @@ can be overfit.
 
 The grid is `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`; each card shows tag,
 name, a meta line (`Ends in cash · N trades`) and a signed alpha pill with icon
-and unit (`USD` or `sats`). Cards without a value show the reason (`Check
-parameters`, `Unavailable in this date range`) and a neutral dash pill.
+and unit (`USD` or `sats`). When a profile's indicator warmup pushes its first
+simulated day past the selected start, the meta line prefixes
+`Starts <date>` and carries a hover title explaining why; profile runs expose
+that first timestamp as `ProfileRun.startTime`. Cards without a value show the
+reason (`Check parameters`, `Unavailable in this date range`) and a neutral
+dash pill.
 
 One shared accent tint (`bg-accent-tint` with `border-accent-border`) glides
 behind the cards: the box sits at the measured `left/top/width/height` while
@@ -346,12 +350,23 @@ so every plot and its stats line up vertically. The metrics table starts with a
 `Paid in` row (`result.stats.invested`, the starting capital plus weekly
 contributions, shown for both sides) before `Final equity`, `Sats stacked`,
 `Max drawdown`, `Trades` (strategy trades vs baseline buys) and `Fees paid`
-(strategy vs baseline, from `strategyFees` and `baselineFees`). The footer
-states the active fee rate and fixed `5 bps` slippage on both sides, the total
-fees already deducted from both final equities, and the candle provenance line.
-The engine counts baseline buys in `baselineBuys` (initial lump sum if any,
-plus weekly top-ups) and fees on every baseline buy; the money-split waterfall
-still shows strategy fees only.
+(strategy vs baseline, from `strategyFees` and `baselineFees`). `Max drawdown`
+carries an `InfoTip` and a footer note explaining it is the largest
+peak-to-trough decline of the deposit-adjusted NAV (returns chained after
+removing each deposit), not raw equity. The footer also states the active fee
+rate and fixed `5 bps` slippage on both sides, the total fees already deducted
+from both final equities, and the candle provenance line. The engine counts
+baseline buys in `baselineBuys` (initial lump sum if any, plus weekly top-ups)
+and fees on every baseline buy; the money-split waterfall still shows strategy
+fees only.
+
+Above the duel, `WindowSummary` shows the requested period (`Selected`), the
+actually simulated dates and days (`Simulated`) and the calendar days consumed
+by indicator warmup (`Warmup skipped`, from
+[[src/lib/bench/windows.ts#skippedWarmupDays]]), each label with its own
+`InfoTip`. The same effective window is repeated under the Rule lab card as
+`Rule curve window: …` with a tooltip explaining the selected start when warmup
+skipped days.
 
 The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
 
