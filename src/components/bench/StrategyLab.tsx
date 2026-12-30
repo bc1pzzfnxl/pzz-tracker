@@ -1,9 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { TriangleAlert } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import { formatSignedPct } from "@/lib/bench/format"
+import { MEMPOOL_NOTE } from "@/lib/bench/provenance"
 import type { CurveData } from "@/lib/bench/curve"
 import type { ParamSpec, ParamValues } from "@/lib/bench/strategies"
 import { cn } from "@/lib/utils"
@@ -126,6 +129,14 @@ function StrategyLabChart({
 
   return (
     <div className="min-w-0 rounded-2xl border border-border-soft bg-surface-white p-4">
+      {data.source === "mempool" ? (
+        <Alert role="note" className="mb-3 max-w-prose">
+          <TriangleAlert aria-hidden size={16} strokeWidth={2} />
+          <AlertDescription className="text-fg-normal">
+            <p>{MEMPOOL_NOTE}</p>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <ul className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 typo-label-01-regular text-fg-normal">
         <li className="flex items-center gap-1.5">
           <span className="h-0.5 w-3 shrink-0 rounded-full bg-accent" aria-hidden="true" />

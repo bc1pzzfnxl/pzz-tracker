@@ -7,17 +7,38 @@ import { TTL } from "@/lib/mempool"
 
 const EDGE = () => (globalThis as unknown as { caches?: { default: Cache } }).caches?.default
 
+export interface EdgeCacheOptions {
+  /** Skip reading the cache and overwrite the canonical entry with a fresh response. */
+  bypass?: boolean
+  /** Decide whether a cached hit is still fresh; a stale hit re-runs upstream and overwrites the entry. */
+  isFresh?: (response: Response) => boolean
+}
+
+/** The cache key for a request: GET, with the refresh escape hatch removed so a
+ *  refreshed payload replaces the canonical entry instead of living beside it. */
+export function cacheKey(request: Request): Request {
+  const url = new URL(request.url)
+  if (!url.searchParams.has("refresh")) {
+    return request.method === "GET" ? request : new Request(request.url, { method: "GET" })
+  }
+  url.searchParams.delete("refresh")
+  return new Request(url.toString(), { method: "GET" })
+}
+
 async function cacheable(
   request: Request,
   run: () => Promise<Response>,
   cacheSeconds: number,
+  options: EdgeCacheOptions = {},
 ): Promise<Response> {
   const cache = EDGE()
   if (!cache) return run()
 
-  const key = request.method === "GET" ? request : new Request(request.url, { method: "GET" })
-  const hit = await cache.match(key)
-  if (hit) return stamp(hit, "hit")
+  const key = cacheKey(request)
+  if (!options.bypass) {
+    const hit = await cache.match(key)
+    if (hit && (!options.isFresh || options.isFresh(hit))) return stamp(hit, "hit")
+  }
 
   const fresh = await run()
   if (fresh.status === 200) {
@@ -31,7 +52,7 @@ async function cacheable(
       return new Response(bytes.slice().buffer, { status: fresh.status, headers })
     }
     await cache.put(key, shape("miss"))
-    return shape("miss")
+    return shape(options.bypass ? "bypass" : "miss")
   }
   return stamp(fresh, "bypass")
 }
@@ -43,6 +64,11 @@ function stamp(source: Response, cacheTag: string): Response {
   return new Response(source.body, { status: source.status, headers })
 }
 
-export async function withEdgeCache(request: Request, run: () => Promise<Response>, seconds: number = TTL.spot) {
-  return cacheable(request, run, seconds)
+export async function withEdgeCache(
+  request: Request,
+  run: () => Promise<Response>,
+  seconds: number = TTL.spot,
+  options: EdgeCacheOptions = {},
+) {
+  return cacheable(request, run, seconds, options)
 }

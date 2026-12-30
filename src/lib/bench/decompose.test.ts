@@ -13,7 +13,9 @@ function bench(patch: Partial<BenchStats>): BenchResult {
     mddStrat: -0.342,
     mddBase: -0.654,
     trades: 24,
-    fees: 218,
+    strategyFees: 218,
+    baselineFees: 0,
+    baselineBuys: 1,
     invested: 11_400,
     days: 1460,
     warmup: 55,
@@ -36,23 +38,23 @@ describe("splitOutcome", () => {
     expect(split.market).toBeCloseTo(15_966 - 11_400 + 218, 9)
   })
   test("fees are the difference between the gross and net market result", () => {
-    const split = splitOutcome(bench({ fees: 0 }))!
+    const split = splitOutcome(bench({ strategyFees: 0 }))!
     expect(split.market).toBeCloseTo(15_966 - 11_400, 9)
     expect(split.paidIn + split.market - split.fees).toBeCloseTo(split.final, 9)
   })
   test("a strategy that never left cash has no market part", () => {
-    const split = splitOutcome(bench({ finalStrat: 11_182, fees: 218, invested: 11_400 }))!
+    const split = splitOutcome(bench({ finalStrat: 11_182, strategyFees: 218, invested: 11_400 }))!
     expect(split.market).toBeCloseTo(0, 9)
     expect(split.paidIn + split.market - split.fees).toBeCloseTo(split.final, 9)
   })
   test("a losing market result stays negative", () => {
-    const split = splitOutcome(bench({ finalStrat: 9_000, fees: 200, invested: 11_400 }))!
+    const split = splitOutcome(bench({ finalStrat: 9_000, strategyFees: 200, invested: 11_400 }))!
     expect(split.market).toBeCloseTo(-2_200, 9)
     expect(split.paidIn + split.market - split.fees).toBeCloseTo(split.final, 9)
   })
   test("refuses an unusable result", () => {
     expect(splitOutcome(bench({ finalStrat: Number.NaN }))).toBeNull()
     expect(splitOutcome(bench({ invested: Number.NaN }))).toBeNull()
-    expect(splitOutcome(bench({ fees: Number.POSITIVE_INFINITY }))).toBeNull()
+    expect(splitOutcome(bench({ strategyFees: Number.POSITIVE_INFINITY }))).toBeNull()
   })
 })

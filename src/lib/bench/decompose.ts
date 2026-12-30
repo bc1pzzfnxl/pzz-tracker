@@ -17,9 +17,9 @@ export interface OutcomeSplit {
 }
 
 export function splitOutcome(result: BenchResult): OutcomeSplit | null {
-  const { invested, fees, finalStrat } = result.stats
-  if (!Number.isFinite(invested) || !Number.isFinite(fees) || !Number.isFinite(finalStrat)) return null
+  const { invested, strategyFees, finalStrat } = result.stats
+  if (!Number.isFinite(invested) || !Number.isFinite(strategyFees) || !Number.isFinite(finalStrat)) return null
   // The market part is the residual: the three bars then reconcile to the cent
   // whatever the engine changes upstream.
-  return { paidIn: invested, market: finalStrat - invested + fees, fees, final: finalStrat }
+  return { paidIn: invested, market: finalStrat - invested + strategyFees, fees: strategyFees, final: finalStrat }
 }

@@ -4,6 +4,7 @@
 import { maxDrawdown } from "./indicators"
 import type { Ohlc } from "./engine-types"
 import type { Strategy } from "./strategies"
+import { assertValidSeries } from "./validate"
 
 export type { Ohlc } from "./engine-types"
 export { maxDrawdown } from "./indicators"
@@ -51,8 +52,14 @@ export interface BenchStats {
   equityAlpha: number
   mddStrat: number
   mddBase: number
+  /** Strategy executions (buys + sells). */
   trades: number
-  fees: number
+  /** Fees paid by the strategy, already deducted from `finalStrat`. */
+  strategyFees: number
+  /** Fees paid by the DCA baseline on every buy, already deducted from `finalBase`. */
+  baselineFees: number
+  /** Non-empty baseline buys executed (initial lump sum if any, plus weekly top-ups). */
+  baselineBuys: number
   /** Total capital contributed to the strategy over the simulated window. */
   invested: number
   /** Simulated days (excludes the indicator warmup). */
@@ -117,14 +124,9 @@ export function validateConfig(cfg: BenchConfig): void {
 export function runBench(candles: Ohlc[], cfg: BenchConfig, strategy: Strategy): BenchResult {
   if (candles.length < 3) throw new Error("need at least 3 candles")
   validateConfig(cfg)
-  // A single corrupt candle must fail loudly: silently absorbing it turned
-  // "unknown" into plausible zeros (-100% alpha, 0.0% drawdown) downstream.
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i]
-    if (!Number.isFinite(c.time) || !Number.isFinite(c.open) || !Number.isFinite(c.close) || c.open <= 0 || c.close <= 0) {
-      throw new Error(`bad candle at index ${i}`)
-    }
-  }
+  // A corrupt, gapped or out-of-order series must fail loudly: silently
+  // absorbing it turned "unknown" into plausible zeros and shifted deposits.
+  assertValidSeries(candles)
   strategy.compute(candles)
 
   // Both portfolios are simulated over the SAME explicit window. By default it
@@ -150,6 +152,8 @@ export function runBench(candles: Ohlc[], cfg: BenchConfig, strategy: Strategy):
   let bCash = cfg.initialCapital
   let bBTC = 0
   let bInj = cfg.initialCapital
+  let bFees = 0
+  let bBuys = 0
   let pending: { action: "BUY" | "SELL" | "HOLD"; weight: number; tag: string } = { action: "HOLD", weight: 0, tag: "" }
   const trades: BenchTrade[] = []
   const points: BenchPoint[] = []
@@ -166,9 +170,14 @@ export function runBench(candles: Ohlc[], cfg: BenchConfig, strategy: Strategy):
   for (let i = start; i < candles.length; i++) {
     const c = candles[i]
     if (i === start) {
-      const r = fillBuy(bCash, c.open)
-      bBTC += r.got
-      bCash = 0
+      // A weekly-only plan starts with no lump sum: zero cash is not a buy.
+      if (bCash > 0) {
+        const r = fillBuy(bCash, c.open)
+        bBTC += r.got
+        bFees += r.fee
+        bBuys += 1
+        bCash = 0
+      }
       sInjections.push(cfg.initialCapital)
       bInjections.push(cfg.initialCapital)
     } else if (
@@ -185,6 +194,8 @@ export function runBench(candles: Ohlc[], cfg: BenchConfig, strategy: Strategy):
       bInjections.push(cfg.weeklyDCA)
       const r = fillBuy(bCash, c.open)
       bBTC += r.got
+      bFees += r.fee
+      bBuys += 1
       bCash = 0
     } else {
       sInjections.push(0)
@@ -269,7 +280,9 @@ export function runBench(candles: Ohlc[], cfg: BenchConfig, strategy: Strategy):
       warmup: start,
       indicatorWarmup: strategy.warmup,
       trades: trades.length,
-      fees: sFees,
+      strategyFees: sFees,
+      baselineFees: bFees,
+      baselineBuys: bBuys,
     },
   }
 }

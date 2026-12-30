@@ -46,6 +46,10 @@ strategy cards (responsive grid): the `Profiles` heading sits above its intro
 paragraph, both left-aligned, then the cards carry tag, name, meta line and
 signed alpha pill.
 
+A `Caveat` under the intro states that the card figures are historical
+in-sample results and that the best setting is selected on the same period and
+can be overfit.
+
 The grid is `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`; each card shows tag,
 name, a meta line (`Ends in cash · N trades`) and a signed alpha pill with icon
 and unit (`USD` or `sats`). Cards without a value show the reason (`Check
@@ -209,10 +213,76 @@ The date range is explicit UTC calendar days over the series actually loaded
 years of candles (or all available), the `From` / `To` inputs are bounded by the
 loaded calendar, and an out-of-range selection falls back to that default. The
 candle route serves up to 2,920 days, so any range inside the loaded history can
-be simulated; the mempool fallback is resampled to one close per day.
+be simulated; the mempool fallback is resampled to one close per day. Only
+closed UTC days are served: today's forming candle is dropped, so the latest
+selectable date is the latest closed day.
 `windowBounds` maps inclusive dates to candle indices, and `resolveWindow` slices
 the series at the selected end date while keeping earlier candles for indicator
 warmup, so results, charts and weekly deposits all stop on the chosen day.
+
+The `Fee` slider sets the fee rate applied to both sides; slippage is a fixed
+`5 bps` per execution ([[src/lib/bench/assumptions.ts#SLIPPAGE_RATE]]) shown
+under the money fields and repeated in the results footer with the active fee
+rate.
+
+### Data provenance and freshness
+
+The workbench shows which candles produced each result and how fresh they are; the mempool fallback is called out as a warning.
+
+The candle route returns `source` (`binance` or `mempool`), `fetchedAt` (server
+build time, preserved while the edge cache serves the payload) and the
+`x-pzz-cache` header (`hit`, `miss` or `bypass`); the browser keeps them in a
+[[src/lib/bench/cache.ts#BenchCacheEntry]] with its own load time.
+`?refresh=1` skips the edge-cache read and overwrites the canonical entry
+([[src/lib/net/edge-cache.ts#withEdgeCache]]).
+[[src/lib/bench/provenance.ts#describeProvenance]] turns that into the `Set up`
+line and the results footer: source, candle quality, coverage, UTC fetch time
+and cache state. The mempool fallback is named as flat OHLC candles with no real
+wicks in Set up and in the Rule lab.
+
+`Refresh data` bypasses both caches. Besides that, the page revalidates event
+driven — at UTC midnight, when returning to the foreground after the 30-minute
+memory cache expired or when the payload crossed a UTC day — never on a short
+timer. Revalidation keeps controls and results in place; an identical candle
+series keeps the previous array so derived runs do not recompute. When a
+revalidation actually changes the series, a polite live region announces
+`Price data updated · …`; a failed automatic revalidation retries after 1
+minute, doubling up to 5 minutes, never faster, and stops while the tab is
+hidden.
+
+At the UTC midnight rollover, the route's payload carries an
+`x-pzz-fetched-at` header and [[src/lib/net/edge-cache.ts#withEdgeCache]] runs
+the route's `isFresh` predicate on every cache hit: a payload built on an
+earlier UTC day is stale, so the request runs upstream again and overwrites the
+canonical edge entry instead of serving yesterday's series for another hour.
+Only the first request after midnight pays for the rebuild; later requests hit
+the fresh entry.
+
+An accessible `Auto-refresh` switch sits beside `Refresh data`, on by default
+and persisted through [[src/lib/bench/preferences.ts#loadAutoRefresh]] /
+[[src/lib/bench/preferences.ts#saveAutoRefresh]] in `localStorage`. Paused, it
+disables the midnight timer, the visibility revalidation and the retry timer,
+shows `Auto-refresh paused — use Refresh data to update.`, and leaves the manual
+refresh available.
+
+### Candle quality
+
+Only closed, coherent daily series may reach a backtest; corrupt or gapped feeds fail loudly and a stale tail warns.
+
+[[src/lib/bench/validate.ts#assertValidSeries]] is the single series-invariant
+check shared by the upstream parsers and [[src/lib/bench/engine.ts#runBench]]:
+finite positive OHLC, coherent wicks (`low <= min(open, close)` and
+`max(open, close) <= high`), strictly increasing unique timestamps and
+contiguous one-day steps with no missing day.
+[[src/lib/upstream/market.ts#binanceDailyCandles]] and
+[[src/lib/upstream/market.ts#mempoolDailyCandles]] drop the forming UTC day and
+validate the series before returning it; a corrupt or gapped Binance response
+throws instead of being silently filtered and the route falls back to mempool,
+which also throws if its daily series has holes. The engine refuses an invalid
+series too, so a missing day can never shift the weekly DCA calendar or turn
+unknown data into plausible metrics. [[src/lib/bench/provenance.ts#isStaleSeries]]
+flags a latest closed candle older than one day plus two hours of grace;
+`describeProvenance` turns that into a warning beside the mempool note.
 
 ### Run policy
 
@@ -250,7 +320,11 @@ warmup so no cell starts before its indicators are valid; invalid combinations
 become `NaN`, never a plausible zero. [[src/lib/bench/run.ts#gridAxes]] and
 [[src/lib/bench/run.ts#axisValues]] own the axis values and display labels. The
 contribution promise uses the same effective start and end date through
-[[src/lib/bench/run.ts#contributionFor]].
+[[src/lib/bench/run.ts#contributionFor]]. The Parameter grid qualifies its
+ranking: the intro says the same range both runs and ranks the cells, the best
+line reads `Best here, in-sample`, and a `Caveat` above the table states that
+the 36 cells are ranked in-sample and can be overfit, to be tested
+out-of-sample rather than read as a prediction.
 
 ## Results
 
@@ -261,14 +335,23 @@ The Results block below `Rule lab` in `Curves & data`, revealed once
 The duel itself is the results hero: the equity race in dollars, its header
 legend and verdict pill, the tug-of-war bar, the chart and its footer
 (`Final · date`, `Replay`) stay on screen; there is no separate verdict card,
-sat counter pair or timeline scrubber.
+sat counter pair or timeline scrubber. A `Caveat` right under the duel states
+that the results are in-sample for the selected period, that editing parameters
+or picking a neighbour re-runs those same days, and that the best result can be
+overfit.
 
 All of it stacks in one full-width column: the duel, the curves, the metrics
 table, the gap chart and the money split share the same left and right edges,
 so every plot and its stats line up vertically. The metrics table starts with a
 `Paid in` row (`result.stats.invested`, the starting capital plus weekly
 contributions, shown for both sides) before `Final equity`, `Sats stacked`,
-`Max drawdown` and `Trades / fees`.
+`Max drawdown`, `Trades` (strategy trades vs baseline buys) and `Fees paid`
+(strategy vs baseline, from `strategyFees` and `baselineFees`). The footer
+states the active fee rate and fixed `5 bps` slippage on both sides, the total
+fees already deducted from both final equities, and the candle provenance line.
+The engine counts baseline buys in `baselineBuys` (initial lump sum if any,
+plus weekly top-ups) and fees on every baseline buy; the money-split waterfall
+still shows strategy fees only.
 
 The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
 
@@ -374,10 +457,13 @@ The palette is global: the wallet and the benchmark share the same vivid ramps
 ([[docs/adr/0011-vivid-bench-palette.md]]).
 
 Amber is reserved for the baseline (the DCA or buy-and-hold series, its card and
-its controls). Caveats about trust - the short-range notice under the settled duel and
-the noisy-plan note in Set up — use a neutral `Caveat` box with a warning icon, so
-a warning can never read as a data series. See
-[[src/components/bench/BenchPage.tsx#Caveat]].
+its controls). Caveats about trust — the in-sample notices under the Profiles
+intro, under the settled duel and in the Parameter grid, the short-range notice
+under the settled duel, the mempool fallback warning and the noisy-plan note in
+Set up — use a neutral `Caveat` box with a warning icon, so a warning can never
+read as a data series. See [[src/components/bench/BenchPage.tsx#Caveat]]. The
+page footer repeats that results are in-sample and ranking settings on the same
+period can overfit.
 
 The retired prototype surface (`StrategyRow`, `Wizard`, the step flow and the
 vendored collapsible) has been removed; the Workbench in
