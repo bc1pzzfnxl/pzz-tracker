@@ -36,6 +36,18 @@ const vaultScript = `(() => {
   } catch {}
   if (bootVaultIsEmpty(raw)) document.documentElement.dataset.boot = "empty"
 })()`
+
+async function cspHash(source: string): Promise<`sha256-${string}`> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source))
+  let binary = ""
+  for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte)
+  return `sha256-${btoa(binary)}`
+}
+
+if (Astro.csp) {
+  Astro.csp.insertScriptHash(await cspHash(themeScript))
+  Astro.csp.insertScriptHash(await cspHash(vaultScript))
+}
 ---
 
 <html lang="en">

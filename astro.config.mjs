@@ -18,6 +18,23 @@ export default defineConfig({
   redirects: { "/bench": "/" },
   adapter: cloudflare(),
   integrations: [react(), sitemap()],
+  security: {
+    csp: {
+      directives: [
+        "default-src 'self'",
+        "connect-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+      ],
+      // Runtime UI libraries (UI SDK / skullet) inject styles and React sets
+      // style props after hydration; scripts stay hash-locked with no eval.
+      styleDirective: { resources: ["'self'", "'unsafe-inline'"] },
+    },
+  },
   vite: {
     plugins: [tailwindcss(), envStyle()],
   },
