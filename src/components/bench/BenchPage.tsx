@@ -1742,7 +1742,7 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
             className="mb-0 gap-x-4"
             items={[
               { label: "Strategy", swatch: "size-2 rounded-full bg-accent" },
-              { label: "Baseline", swatch: "size-2 rounded-full bg-data" },
+              { label: "DCA", swatch: "size-2 rounded-full bg-data" },
               ...(peloton ? [{ label: "Other strategies", swatch: "h-2 w-3 rounded-[3px] bg-fg-soft/25" }] : []),
               ...(result.trades.some((trade) => trade.side === "BUY")
                 ? [{ label: "Buy", swatch: "size-2 rounded-full bg-positive" }]
@@ -1774,18 +1774,27 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
         ) : null}
       </div>
       <div className={cn("overflow-hidden rounded-3xl bg-surface-white", revealClass(tableShown, instant, "bench-reveal-rise"))}>
-        <Table>
+        <Table aria-label="Strategy versus DCA metrics" className="table-fixed md:table-auto">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="typo-label-01-medium text-fg-normal">Metric</TableHead>
-              <TableHead className="typo-label-01-medium text-accent-strong">Strategy</TableHead>
-              <TableHead className="typo-label-01-medium text-data-strong">Baseline</TableHead>
+              <TableHead scope="col" className="h-auto w-[44%] px-1 py-3 typo-label-01-medium whitespace-normal text-fg-normal sm:px-4 md:w-auto">
+                Metric
+              </TableHead>
+              <TableHead scope="col" className="h-auto w-[25%] px-1 py-3 typo-label-01-medium whitespace-normal text-accent-strong sm:px-4 md:w-auto">
+                Strategy
+              </TableHead>
+              <TableHead scope="col" className="h-auto w-[31%] px-1 py-3 typo-label-01-medium whitespace-normal text-data-strong sm:px-4 md:w-auto">
+                DCA
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map(([k, a, b]) => (
               <TableRow key={k}>
-                <TableCell className="typo-label-02-medium leading-snug whitespace-normal text-fg-normal text-pretty">
+                <TableHead
+                  scope="row"
+                  className="h-auto px-1 py-3 typo-label-02-medium leading-snug whitespace-normal text-fg-normal text-pretty sm:px-4"
+                >
                   {k === "Max drawdown" ? (
                     <span className="inline-flex items-center gap-1">
                       {k}
@@ -1797,9 +1806,11 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
                   ) : (
                     k
                   )}
+                </TableHead>
+                <TableCell className="px-1 py-3 typo-label-02-semibold leading-snug whitespace-normal text-fg-loud text-pretty sm:px-4">
+                  {a}
                 </TableCell>
-                <TableCell className="typo-label-02-semibold leading-snug text-fg-loud">{a}</TableCell>
-                <TableCell className="typo-label-02-medium leading-snug whitespace-normal text-data-strong text-pretty">
+                <TableCell className="px-1 py-3 typo-label-02-medium leading-snug whitespace-normal text-data-strong text-pretty sm:px-4">
                   {b}
                 </TableCell>
               </TableRow>
@@ -1982,7 +1993,7 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
       return (
         <TipBox title={title}>
           <TipRow label="Strategy" value={value(Number(point.strategy))} color="var(--accent)" />
-          <TipRow label="Baseline" value={value(Number(point.baseline))} color="var(--data)" />
+          <TipRow label="DCA" value={value(Number(point.baseline))} color="var(--data)" />
           {buy ? (
             <div className="mt-0.5 flex flex-col gap-1 border-t border-border-soft pt-1.5">
               <div className="flex items-center gap-1.5 typo-label-01-semibold text-fg-loud">

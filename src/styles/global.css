@@ -8,6 +8,15 @@ html {
     scrollbar-gutter: stable;
 }
 
+/* Shared shell width: AppShell and the static boot skeleton in index.astro
+   both use this frame, so hydration never shifts the column. Prose inside
+   keeps its own max-w-prose measure. */
+.shell-frame {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1920px;
+}
+
 @layer base {
     body {
         font-family: "Allo", "SF Pro Rounded", ui-rounded, system-ui, sans-serif;
