@@ -524,7 +524,11 @@ export async function takeSnapshot(cdp: Cdp): Promise<Snapshot> {
     cdp,
     `(() => {
       const pane = document.querySelector('[data-pane="bench"]');
-      const norm = (value) => value.replace(/\\s+/g, " ").trim();
+      const norm = (value) =>
+        value
+          .replace(/\\s+/g, " ")
+          .trim()
+          .replace(/\\b(fetched|loaded) [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \\d{2}:\\d{2} UTC/g, "$1 <timestamp> UTC");
       return {
         text: norm(pane.innerText),
         sliders: Array.from(pane.querySelectorAll('[role="slider"]')).map((el) => ({
