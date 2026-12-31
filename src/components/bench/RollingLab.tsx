@@ -109,7 +109,7 @@ function SummaryTable({ horizon }: { horizon: RollingHorizon }) {
           />
           <SummaryRow
             label="Strategy return"
-            hint="Per-window final strategy equity against total paid-in capital (start capital + weekly deposits), before annualising."
+            hint="Per-window final strategy equity against total weekly contributions, before annualising."
             summary={s.stratReturn}
             kind="return"
           />

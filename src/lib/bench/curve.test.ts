@@ -52,6 +52,46 @@ describe("strategy curve trace", () => {
     }
   })
 
+  test("marks and executed events carry engine fills; signal-only events have no quantity", () => {
+    const list = candles(1600, wave)
+    const { curve, result } = runCurve("MA_CROSS", list)
+    expect(result.trades.length).toBeGreaterThan(0)
+    expect(curve.marks).toHaveLength(result.trades.length)
+    result.trades.forEach((trade, index) => {
+      const mark = curve.marks[index]!
+      expect(mark.time).toBe(trade.time)
+      expect(mark.price).toBe(trade.price)
+      expect(mark.btc).toBe(trade.btc)
+      expect(mark.grossUsd).toBe(trade.grossUsd)
+      expect(mark.feeUsd).toBe(trade.feeUsd)
+      expect(mark.netUsd).toBe(trade.netUsd)
+      const match = curve.events.find(
+        (event) => event.executed && event.time === trade.time && event.side === trade.side,
+      )
+      expect(match?.fill).toEqual({
+        price: trade.price,
+        btc: trade.btc,
+        grossUsd: trade.grossUsd,
+        feeUsd: trade.feeUsd,
+        netUsd: trade.netUsd,
+      })
+    })
+    const signals = curve.events.filter((event) => !event.executed)
+    expect(signals.length).toBeGreaterThan(0)
+    for (const signal of signals) {
+      expect(signal.fill).toBeUndefined()
+      expect("btc" in signal).toBe(false)
+    }
+
+    const mark = curve.marks[0]!
+    const row = curve.rows.find((candidate) => candidate.time === mark.time)!
+    const prefix = mark.side === "BUY" ? "buy" : "sell"
+    expect(row[`${prefix}Btc`]).toBe(mark.btc)
+    expect(row[`${prefix}GrossUsd`]).toBe(mark.grossUsd)
+    expect(row[`${prefix}FeeUsd`]).toBe(mark.feeUsd)
+    expect(row[`${prefix}NetUsd`]).toBe(mark.netUsd)
+  })
+
   test("curve rows stop at the selected end date when the loaded series continues", () => {
     const list = candles(1600, wave)
     const desc = describeStrategy("MA_CROSS")

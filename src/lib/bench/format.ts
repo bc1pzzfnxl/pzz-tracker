@@ -32,6 +32,12 @@ export function formatCompactSats(v: number): string {
   return formatNumber(v, { notation: "compact", maximumFractionDigits: 1 })
 }
 
+/** BTC quantity at sat precision (up to 8 decimals), trailing zeros trimmed. */
+export function formatBtc(v: number): string {
+  if (!Number.isFinite(v)) return "—"
+  return `${formatNumber(v, { maximumFractionDigits: 8 })} BTC`
+}
+
 /** Drawdown is a negative fraction; float noise near zero must read 0.0%. */
 export function formatMdd(v: number): string {
   if (!Number.isFinite(v)) return "—"

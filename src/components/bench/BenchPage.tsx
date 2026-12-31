@@ -36,6 +36,7 @@ import { ManifestActions } from "./ManifestActions"
 import { RollingLab } from "./RollingLab"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
+import { TipBox, TipRow, TradeTipRows } from "./StrategyRuleChart"
 import { DateRangeField } from "./DateRangeField"
 import { buildCurveData } from "@/lib/bench/curve"
 import { useIsomorphicLayoutEffect, useReducedMotion } from "@/hooks/use-chart-motion"
@@ -47,6 +48,7 @@ import {
   type BenchResult,
   type BenchTrade,
   type Ohlc,
+  type TradeFill,
 } from "@/lib/bench/engine"
 import {
   buildStrategy,
@@ -58,7 +60,7 @@ import {
   type Strategy,
   type StrategyDesc,
 } from "@/lib/bench/strategies"
-import { isNoisyPlan, moneyPlan, type ContributionMode } from "@/lib/bench/money"
+import { moneyPlan } from "@/lib/bench/money"
 import {
   candleDayRange,
   dayKey,
@@ -234,10 +236,8 @@ export function BenchBody() {
   const source = dataInfo?.source ?? null
   const [strategyId, setStrategyId] = React.useState("MA_CROSS")
   const [params, setParams] = React.useState<ParamValues>(() => defaultParams(describeStrategy("MA_CROSS")))
-  const [mode, setMode] = React.useState<ContributionMode>("weekly")
   const [feeBps, setFeeBpsState] = React.useState(10)
   const [dca, setDcaState] = React.useState(50)
-  const [capital, setCapitalState] = React.useState(1000)
   const [dateRange, setDateRange] = React.useState<DateRange | null>(null)
   const [tab, setTab] = React.useState<"ledger" | "lab" | "rolling">("ledger")
   const [metricState, setMetricState] = React.useState<"sats" | "equity">("sats")
@@ -477,7 +477,7 @@ export function BenchBody() {
   const paramEpoch = React.useRef(0)
   const [moneyReset, setMoneyReset] = React.useState(0)
   const [paramReset, setParamReset] = React.useState(0)
-  const latestMoney = React.useRef({ feeBps: 10, dca: 50, capital: 1000 })
+  const latestMoney = React.useRef({ feeBps: 10, dca: 50 })
   const latestParams = React.useRef(params)
 
   const transitionNumber = React.useCallback(
@@ -497,13 +497,6 @@ export function BenchBody() {
     },
     [transitionNumber],
   )
-  const setCapital = React.useCallback(
-    (v: number) => {
-      latestMoney.current.capital = v
-      transitionNumber(setCapitalState, moneyEpoch, v)
-    },
-    [transitionNumber],
-  )
   const setFeeBps = React.useCallback(
     (v: number) => {
       latestMoney.current.feeBps = v
@@ -520,12 +513,10 @@ export function BenchBody() {
 
   const resetMoney = () => {
     moneyEpoch.current++
-    latestMoney.current = { feeBps: 10, dca: 50, capital: 1000 }
+    latestMoney.current = { feeBps: 10, dca: 50 }
     setMoneyReset((n) => n + 1)
-    setMode("weekly")
     setFeeBpsState(10)
     setDcaState(50)
-    setCapitalState(1000)
     setDateRange(null)
   }
 
@@ -557,7 +548,7 @@ export function BenchBody() {
     requestAnimationFrame(() => profilesTitleRef.current?.focus({ preventScroll: true }))
   }
 
-  const plan = React.useMemo(() => moneyPlan(mode, capital, dca), [mode, capital, dca])
+  const plan = React.useMemo(() => moneyPlan(dca), [dca])
 
   // The build is either a strategy or a message naming the controls that clash;
   // the panel marks those controls, the list row only says to check them.
@@ -661,8 +652,6 @@ export function BenchBody() {
     return contributionFor(resolved.candles, start, plan)
   }, [candles, activeRange, built, plan])
 
-  const noisy = contributed !== null && isNoisyPlan(plan.initialCapital, contributed.total - plan.initialCapital)
-
   // A range outside the loaded candles must not stay selected after the data
   // lands or changes; fall back to the default last-two-years range.
   React.useEffect(() => {
@@ -702,7 +691,7 @@ export function BenchBody() {
   /** Run the backtest: the duel plays first; reduced motion lands flat. */
   const startRun = () => {
     const money = latestMoney.current
-    const currentPlan = moneyPlan(mode, money.capital, money.dca)
+    const currentPlan = moneyPlan(money.dca)
     const currentInputs: RunInputs = {
       candles,
       range: activeRange,
@@ -1113,10 +1102,6 @@ export function BenchBody() {
             </header>
             <MemoMoneyFields
               key={moneyReset}
-              mode={mode}
-              setMode={setMode}
-              capital={capital}
-              setCapital={setCapital}
               dca={dca}
               setDca={setDca}
               feeBps={feeBps}
@@ -1127,7 +1112,6 @@ export function BenchBody() {
               onRangeChange={setDateRange}
               contributed={contributed?.total ?? null}
               weeklyCount={contributed?.deposits ?? 0}
-              noisy={noisy}
             />
             {dataInfo ? (
               <ProvenanceNote
@@ -1469,10 +1453,6 @@ function Choice({
 }
 
 function MoneyFields({
-  mode,
-  setMode,
-  capital,
-  setCapital,
   dca,
   setDca,
   feeBps,
@@ -1483,12 +1463,7 @@ function MoneyFields({
   onRangeChange,
   contributed,
   weeklyCount,
-  noisy,
 }: {
-  mode: ContributionMode
-  setMode: (v: ContributionMode) => void
-  capital: number
-  setCapital: (v: number) => void
   dca: number
   setDca: (v: number) => void
   feeBps: number
@@ -1501,25 +1476,10 @@ function MoneyFields({
    *  candles land. Comes from the engine's own weekly boundaries. */
   contributed: number | null
   weeklyCount: number
-  noisy: boolean
 }) {
   return (
     <div>
       <div className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
-        {mode !== "weekly" ? (
-          <div className="bench-field-in">
-            <Slider
-              label="Start capital"
-              hint="Cash you put in on day one. A larger amount makes the same percentage gain worth more dollars."
-              display={usd(capital)}
-              min={250}
-              max={10000}
-              step={250}
-              value={capital}
-              onChange={setCapital}
-            />
-          </div>
-        ) : null}
         <Slider
           label="Weekly buy"
           hint="Cash added every Monday over the test window. The baseline invests each deposit straight away; the strategy spends it only when its rules say so."
@@ -1554,43 +1514,14 @@ function MoneyFields({
         Slippage simulated: fixed {SLIPPAGE_BPS} bps per buy and sell execution (not editable).
       </p>
 
-      <div className="mt-4">
-        <Choice
-          label="How the money goes in"
-          hint="Invest weekly adds a fixed amount each week. Both combines a day-one lump sum with weekly buys."
-          value={mode}
-          options={[
-            {
-              value: "weekly",
-              label: (
-                <>
-                  <span className="sm:hidden">Weekly</span>
-                  <span className="hidden sm:inline">Invest weekly</span>
-                </>
-              ),
-            },
-            { value: "both", label: "Both" },
-          ]}
-          onChange={(v) => setMode(v as ContributionMode)}
-        />
-      </div>
-
       <p className="typo-label-02-medium mt-4 flex items-start gap-2 rounded-2xl bg-accent-soft px-4 py-3 leading-relaxed text-accent-strong text-pretty">
         <Wallet aria-hidden size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
         <span>
           {contributed === null
             ? "Counting the deposits the simulation will actually make…"
-            : mode === "weekly"
-              ? `${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`
-              : `${usd(capital)} in on day one plus ${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`}
+            : `${usd(dca)} a week for ${formatCount(weeklyCount)} ${plural(weeklyCount, "week")}: ${usd(contributed)} in total.`}
         </span>
       </p>
-      {noisy ? (
-        <Caveat>
-          {usd(dca)} a week is under a tenth of the {usd(capital)} you start with, so the weekly buys barely move the
-          result. Raise the weekly buy, or choose Invest weekly to test the recurring plan on its own.
-        </Caveat>
-      ) : null}
     </div>
   )
 }
@@ -1943,6 +1874,29 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
  *  `unit` switches the whole plot — dollars of equity, or sats stacked. Each
  *  trade paints a point on the strategy curve on its fill day: green for a
  *  buy, red for a sell. */
+function tradeFillFromPoint(point: Record<string, unknown>, prefix: "buy" | "sell"): TradeFill | null {
+  const price = point[`${prefix}Price`]
+  const btc = point[`${prefix}Btc`]
+  const grossUsd = point[`${prefix}GrossUsd`]
+  const feeUsd = point[`${prefix}FeeUsd`]
+  const netUsd = point[`${prefix}NetUsd`]
+  if (
+    typeof price !== "number" ||
+    !Number.isFinite(price) ||
+    typeof btc !== "number" ||
+    !Number.isFinite(btc) ||
+    typeof grossUsd !== "number" ||
+    !Number.isFinite(grossUsd) ||
+    typeof feeUsd !== "number" ||
+    !Number.isFinite(feeUsd) ||
+    typeof netUsd !== "number" ||
+    !Number.isFinite(netUsd)
+  ) {
+    return null
+  }
+  return { price, btc, grossUsd, feeUsd, netUsd }
+}
+
 function EquityCurves({ points, labels, peloton, unit, trades }: {
   points: BenchPoint[]
   labels: string[]
@@ -1965,15 +1919,27 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
           value: unit === "sats" ? point.stratSats : point.stratEquity,
           tag: trade.tag,
           price: trade.price,
+          btc: trade.btc,
+          grossUsd: trade.grossUsd,
+          feeUsd: trade.feeUsd,
+          netUsd: trade.netUsd,
         }
         if (trade.side === "BUY") {
           row.buy = marker.value
           row.buyTag = marker.tag
           row.buyPrice = marker.price
+          row.buyBtc = marker.btc
+          row.buyGrossUsd = marker.grossUsd
+          row.buyFeeUsd = marker.feeUsd
+          row.buyNetUsd = marker.netUsd
         } else {
           row.sell = marker.value
           row.sellTag = marker.tag
           row.sellPrice = marker.price
+          row.sellBtc = marker.btc
+          row.sellGrossUsd = marker.grossUsd
+          row.sellFeeUsd = marker.feeUsd
+          row.sellNetUsd = marker.netUsd
         }
       }
       // Each run is pre-aligned to the selected curve's dates by timestamp, so
@@ -2004,19 +1970,39 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
   const dense = trades.length > 40
   const dotRadius = dense ? 2.25 : 4
   const dotOutline = dense ? 0.75 : 1.5
-  const tooltipRows = React.useCallback(
-    (point: Record<string, unknown>) => {
-      const rows = [
-        { color: "var(--accent)", label: "Strategy", value: value(Number(point.strategy)) },
-        { color: "var(--data)", label: "Baseline", value: value(Number(point.baseline)) },
-      ]
-      if (typeof point.buyPrice === "number") {
-        rows.push({ color: "var(--positive)", label: `Buy · ${String(point.buyTag ?? "")}`, value: usd(point.buyPrice) })
-      }
-      if (typeof point.sellPrice === "number") {
-        rows.push({ color: "var(--danger)", label: `Sell · ${String(point.sellTag ?? "")}`, value: usd(point.sellPrice) })
-      }
-      return rows
+  const tooltipContent = React.useCallback(
+    ({ point }: { point: Record<string, unknown> }) => {
+      const rawDate = point.date
+      const date = rawDate instanceof Date ? rawDate : new Date(typeof rawDate === "number" ? rawDate : Number.NaN)
+      const title = Number.isNaN(date.getTime())
+        ? ""
+        : formatDate(date, { weekday: "short", month: "short", day: "numeric" })
+      const buy = tradeFillFromPoint(point, "buy")
+      const sell = tradeFillFromPoint(point, "sell")
+      return (
+        <TipBox title={title}>
+          <TipRow label="Strategy" value={value(Number(point.strategy))} color="var(--accent)" />
+          <TipRow label="Baseline" value={value(Number(point.baseline))} color="var(--data)" />
+          {buy ? (
+            <div className="mt-0.5 flex flex-col gap-1 border-t border-border-soft pt-1.5">
+              <div className="flex items-center gap-1.5 typo-label-01-semibold text-fg-loud">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-positive" />
+                <span className="min-w-0 text-pretty">Buy · {String(point.buyTag ?? "")}</span>
+              </div>
+              <TradeTipRows side="BUY" fill={buy} />
+            </div>
+          ) : null}
+          {sell ? (
+            <div className="mt-0.5 flex flex-col gap-1 border-t border-border-soft pt-1.5">
+              <div className="flex items-center gap-1.5 typo-label-01-semibold text-fg-loud">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-danger" />
+                <span className="min-w-0 text-pretty">Sell · {String(point.sellTag ?? "")}</span>
+              </div>
+              <TradeTipRows side="SELL" fill={sell} />
+            </div>
+          ) : null}
+        </TipBox>
+      )
     },
     [value],
   )
@@ -2061,7 +2047,7 @@ function EquityCurves({ points, labels, peloton, unit, trades }: {
         />
         <YAxis numTicks={4} formatValue={axisValue} />
         <XAxis numTicks={4} labels={labels} />
-        <ChartTooltip rows={tooltipRows} dotSize={4} />
+        <ChartTooltip content={tooltipContent} dotSize={4} />
       </LineChart>
     </div>
   )

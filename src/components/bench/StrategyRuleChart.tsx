@@ -14,9 +14,11 @@ import { ChartTooltip } from "@/components/charts/tooltip"
 import { XAxis } from "@/components/charts/x-axis"
 import { YAxis } from "@/components/charts/y-axis"
 import { formatDate, formatNumber } from "@/lib/chart-format"
+import { formatBtc, formatSats, formatUsd } from "@/lib/bench/format"
 import { cn } from "@/lib/utils"
 
 import type { CurveData, CurveThreshold, RuleEvent } from "@/lib/bench/curve"
+import type { TradeFill } from "@/lib/bench/engine"
 
 export type TraceRow = Record<string, unknown>
 
@@ -131,7 +133,7 @@ function dateLabel(point: TraceRow): string {
   return formatDate(date, { month: "short", day: "numeric", year: "numeric" })
 }
 
-function TipBox({ title, children }: { title: string; children: React.ReactNode }) {
+export function TipBox({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-[180px] max-w-[250px] flex-col gap-1.5 p-2.5">
       {title ? <p className="typo-label-01-semibold text-fg-loud">{title}</p> : null}
@@ -140,7 +142,7 @@ function TipBox({ title, children }: { title: string; children: React.ReactNode 
   )
 }
 
-function TipRow({ label, value, color }: { label: string; value: string; color?: string }) {
+export function TipRow({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
       <span className="flex min-w-0 items-center gap-1.5 typo-label-01-regular text-fg-normal">
@@ -150,6 +152,38 @@ function TipRow({ label, value, color }: { label: string; value: string; color?:
         <span className="truncate">{label}</span>
       </span>
       <span className="shrink-0 typo-label-01-medium tabular-nums text-fg-loud">{value}</span>
+    </div>
+  )
+}
+
+/** Fill details for a trade dot: exact BTC/sats, unit fill price, gross USD
+ *  notional, fee and the explicit net USD cash flow. */
+export function TradeTipRows({ side, fill }: { side: "BUY" | "SELL"; fill: TradeFill }) {
+  return (
+    <>
+      <TipRow label={side === "BUY" ? "Bought" : "Sold"} value={formatBtc(fill.btc)} />
+      <TipRow label="Sats" value={formatSats(fill.btc * 1e8)} />
+      <TipRow label="Fill price" value={formatUsd(fill.price)} />
+      <TipRow label="Gross value" value={formatUsd(fill.grossUsd)} />
+      <TipRow label="Fee" value={formatUsd(fill.feeUsd)} />
+      <TipRow label={side === "BUY" ? "Net spent" : "Net received"} value={formatUsd(fill.netUsd)} />
+    </>
+  )
+}
+
+function EventTip({ event }: { event: RuleEvent }) {
+  if (!event.executed || !event.fill || !event.side) return null
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1.5 typo-label-01-semibold text-fg-loud">
+        <span
+          aria-hidden="true"
+          className="size-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: eventColor(event) }}
+        />
+        <span className="min-w-0 text-pretty">{event.label}</span>
+      </div>
+      <TradeTipRows side={event.side} fill={event.fill} />
     </div>
   )
 }
@@ -205,14 +239,18 @@ export function TracePriceChart({
             <TipRow label="Low" value={priceText(point.low)} />
             <TipRow label="Close" value={priceText(point.close)} />
           </div>
-          {events.map((event, index) => (
-            <TipRow
-              key={`${event.time}-${event.kind}-${index}`}
-              label={event.label}
-              value={event.executed ? priceText(event.price) : "signal"}
-              color={eventColor(event)}
-            />
-          ))}
+          {events.map((event, index) => {
+            const key = `${event.time}-${event.kind}-${index}`
+            if (event.executed && event.fill && event.side) return <EventTip key={key} event={event} />
+            return (
+              <TipRow
+                key={key}
+                label={event.label}
+                value={event.executed ? priceText(event.price) : "signal"}
+                color={eventColor(event)}
+              />
+            )
+          })}
         </TipBox>
       )
     },
@@ -322,15 +360,19 @@ export function TraceIndicatorChart({
             ) : null}
           </div>
           {events.length > 0 ? (
-            <div className="flex flex-col gap-1 border-t border-border-soft pt-1">
-              {events.map((event, index) => (
-                <TipRow
-                  key={`${event.time}-${event.kind}-${index}`}
-                  label={event.label}
-                  value={event.indicatorValue == null ? "signal" : indicatorText(event.indicatorValue, data.unit)}
-                  color={eventColor(event)}
-                />
-              ))}
+            <div className="flex flex-col gap-1.5 border-t border-border-soft pt-1.5">
+              {events.map((event, index) => {
+                const key = `${event.time}-${event.kind}-${index}`
+                if (event.executed && event.fill && event.side) return <EventTip key={key} event={event} />
+                return (
+                  <TipRow
+                    key={key}
+                    label={event.label}
+                    value={event.indicatorValue == null ? "signal" : indicatorText(event.indicatorValue, data.unit)}
+                    color={eventColor(event)}
+                  />
+                )
+              })}
             </div>
           ) : null}
         </TipBox>

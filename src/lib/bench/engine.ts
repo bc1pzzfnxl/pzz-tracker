@@ -39,9 +39,25 @@ export interface BenchPoint {
   baseSats: number
 }
 
-export interface BenchTrade {
-  side: "BUY" | "SELL"
+/** Execution economics carried by trade markers and executed rule events.
+ *  All values are the engine's unrounded numbers, never reconstructed from
+ *  equity or curve deltas. */
+export interface TradeFill {
+  /** Fill price per BTC in USD, including slippage. */
   price: number
+  /** Exact BTC quantity bought or sold on this execution. */
+  btc: number
+  /** Gross USD trade value at fill price: `btc * price`, before fees. */
+  grossUsd: number
+  /** Fee paid in USD on this execution. */
+  feeUsd: number
+  /** Net USD cash flow including the fee: a BUY debits `gross + fee`; a SELL
+   *  credits `gross - fee`. */
+  netUsd: number
+}
+
+export interface BenchTrade extends TradeFill {
+  side: "BUY" | "SELL"
   tag: string
   time: number
 }
@@ -211,15 +227,34 @@ export function runBench(candles: Ohlc[], cfg: BenchConfig, strategy: Strategy):
       sBTC += r.got
       sCash -= spent
       sFees += r.fee
-      trades.push({ side: "BUY", price: r.price, tag: pending.tag, time: c.time })
+      trades.push({
+        side: "BUY",
+        price: r.price,
+        btc: r.got,
+        grossUsd: r.got * r.price,
+        feeUsd: r.fee,
+        netUsd: spent,
+        tag: pending.tag,
+        time: c.time,
+      })
     } else if (pending.action === "SELL" && sBTC > 0 && pending.weight > 0) {
       const sold = sBTC * Math.min(1, pending.weight)
       const price = c.open * (1 - cfg.slippageRate)
       const gross = sold * price
       const fee = gross * cfg.feeRate
-      sCash += gross - fee
+      const net = gross - fee
+      sCash += net
       sFees += fee
-      trades.push({ side: "SELL", price, tag: pending.tag, time: c.time })
+      trades.push({
+        side: "SELL",
+        price,
+        btc: sold,
+        grossUsd: gross,
+        feeUsd: fee,
+        netUsd: net,
+        tag: pending.tag,
+        time: c.time,
+      })
       sBTC -= sold
     }
 

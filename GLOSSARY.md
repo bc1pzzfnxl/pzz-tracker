@@ -166,16 +166,22 @@ _Éviter_ : race replay, duel hero cards, verdict panel.
 
 **Trade point** :
 Un point sur la courbe de la stratégie au jour de remplissage d'un trade : vert
-(`--positive`) pour un achat, rouge (`--danger`) pour une vente, avec le tag et le
-prix de remplissage dans le tooltip. Au-delà de 40 trades, le rayon diminue pour
-que les achats hebdomadaires ne noient pas la courbe.
+(`--positive`) pour un achat, rouge (`--danger`) pour une vente. Son tooltip
+affiche le tag, la quantité exacte achetée ou vendue en BTC et en sats, le prix
+unitaire de remplissage, la valeur brute en USD, les frais et le net dépensé
+(achat) ou reçu (vente) ; un jour sans exécution n'affiche pas de quantité.
+Au-delà de 40 trades, le rayon diminue pour que les achats hebdomadaires ne
+noient pas la courbe.
 _Éviter_ : marker, badge, annotation, pin.
 
-**Money mode** :
-La seule question du modèle monétaire - Invest now, Invest weekly, Both. La
-baseline en découle (`LUMP_SUM` pour un achat unique, `PURE_DCA` dès qu'il y a des
-dépôts hebdomadaires), donc il n'y a plus de « DCA style » séparé.
-_Éviter_ : lump sum toggle, contribution type.
+**Money plan** :
+Un seul plan monétaire pour le benchmark : des apports hebdomadaires
+(`Weekly buy`, `initialCapital = 0`) comparés à la baseline DCA investie le même
+jour. Il n'y a plus de mode « Invest now », « Both », de champ « Start
+capital » ni d'avertissement de plan bruité ; le moteur garde `initialCapital`
+pour ses tests et configurations directes, mais le plan produit ne verse jamais
+de somme initiale.
+_Éviter_ : money mode, lump sum toggle, contribution type, DCA style.
 
 **Skeleton** :
 L'état de chargement mesuré d'un bloc de contenu : skullet rend un échantillon

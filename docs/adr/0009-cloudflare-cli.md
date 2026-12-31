@@ -25,7 +25,8 @@ a stateless Worker over keyless HTTP feeds.
 
 - `cloudflare.config.ts` names the Worker, sets the compatibility date and
   declares the custom domain. `worker.entrypoint` stays out: the Astro adapter
-  supplies it.
+  supplies it. It also enables Workers Logs and Traces with query strings
+  redacted, so watched addresses and txids in API URLs do not enter logs.
 - `cf build` is the production build. It delegates to `astro build` and writes
   Build Output v1, so the deploy directory is `.cloudflare/output/v1/`, not
   `dist/`.
