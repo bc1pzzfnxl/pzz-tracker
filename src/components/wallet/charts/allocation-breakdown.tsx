@@ -9,7 +9,9 @@
 
 import * as React from "react"
 
+import { Button } from "@/components/ui/button"
 import { ChartCard } from "@/components/ui/chart-card"
+import { ShareBar } from "@/components/ui/share-bar"
 import { formatFiat } from "@/lib/btc/portfolio"
 import { formatPercent, formatSats } from "@/lib/chart-format"
 import type { SpotCurrency } from "@/lib/mempool"
@@ -74,15 +76,13 @@ function AllocationBreakdown({
             </p>
           </div>
 
-          <div aria-hidden className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface-soft">
-            {shown.map((item, index) => (
-              <span
-                key={item.key}
-                className="h-full first:rounded-l-full last:rounded-r-full"
-                style={{ width: `${shares[index] ?? 0}%`, backgroundColor: item.color }}
-              />
-            ))}
-          </div>
+          <ShareBar
+            segments={shown.map((item, index) => ({
+              key: item.key,
+              share: shares[index] ?? 0,
+              color: item.color,
+            }))}
+          />
 
           <ul className="flex min-h-0 flex-1 flex-col">
             {classes.map((item) => {
@@ -90,11 +90,13 @@ function AllocationBreakdown({
               const index = shown.findIndex((entry) => entry.key === item.key)
               return (
                 <li key={item.key} className="flex min-h-[38px] flex-1">
-                  <button
+                  <Button
                     type="button"
+                    variant="none"
+                    size="inline"
                     aria-pressed={!off}
                     onClick={() => toggle(item.key)}
-                    className="flex w-full items-center gap-3 rounded-xl px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-soft focus-visible:ring-2 focus-visible:ring-focus"
+                    className="flex min-h-[38px] w-full items-center gap-3 whitespace-normal rounded-xl px-1 text-left transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-soft focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     <span
                       aria-hidden
@@ -131,7 +133,7 @@ function AllocationBreakdown({
                         </>
                       )}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               )
             })}
@@ -145,13 +147,15 @@ function AllocationBreakdown({
               {hidden.length > 0 ? "Shares recomputed" : "Select a source to isolate it"}
             </p>
             {hidden.length > 0 ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="inline"
                 onClick={() => setHidden([])}
-                className="typo-label-01-medium shrink-0 rounded-full px-2 py-1 text-fg-normal outline-none transition-colors duration-150 hover:text-fg-loud focus-visible:ring-2 focus-visible:ring-focus"
+                className="typo-label-01-medium h-auto shrink-0 rounded-full px-2 py-1 text-fg-normal no-underline hover:text-fg-loud"
               >
                 Show all
-              </button>
+              </Button>
             ) : null}
           </div>
 

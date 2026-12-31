@@ -21,6 +21,7 @@ import { cachedBenchCandles, loadBenchCandles, type BenchCacheEntry } from "@/li
 import { SLIPPAGE_BPS, SLIPPAGE_RATE } from "@/lib/bench/assumptions"
 import { describeProvenance, needsDayRevalidate } from "@/lib/bench/provenance"
 import { loadAutoRefresh, saveAutoRefresh } from "@/lib/bench/preferences"
+import { ChartLegend } from "@/components/ui/chart-legend"
 import { ChartSegmentedControl } from "@/components/ui/chart-segmented-control"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,9 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { InfoTip } from "@/components/ui/info-tip"
 import { Loading } from "@/components/ui/loading"
 import { Switch } from "@/components/ui/switch"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { HeatmapGrid } from "./HeatmapGrid"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
 import { DateRangeField } from "./DateRangeField"
@@ -1592,7 +1595,7 @@ function ProvenanceNote({
     <div className="mt-4">
       {copy.notes ? <Caveat>{copy.notes}</Caveat> : null}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="typo-label-02-regular flex min-w-0 items-start gap-1.5 text-fg-normal text-pretty">
+        <p className="typo-label-02-regular flex min-w-0 items-start gap-1.5 text-fg-normal">
           <Database aria-hidden size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
           <span>
             {copy.source} · {copy.detail}
@@ -1768,17 +1771,20 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
         </div>
         <EquityCurves points={pts} labels={labels} peloton={peloton} unit={unit} trades={result.trades} />
         <div className="mt-2 flex flex-wrap items-center gap-4">
-          <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-accent" />Strategy</span>
-          <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-data" />Baseline</span>
-          {peloton ? (
-            <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-3 rounded-[3px] bg-fg-soft/25" />Other strategies</span>
-          ) : null}
-          {result.trades.some((trade) => trade.side === "BUY") ? (
-            <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-positive" />Buy</span>
-          ) : null}
-          {result.trades.some((trade) => trade.side === "SELL") ? (
-            <span className="typo-label-01-medium text-fg-normal"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-danger" />Sell</span>
-          ) : null}
+          <ChartLegend
+            className="mb-0 gap-x-4"
+            items={[
+              { label: "Strategy", swatch: "size-2 rounded-full bg-accent" },
+              { label: "Baseline", swatch: "size-2 rounded-full bg-data" },
+              ...(peloton ? [{ label: "Other strategies", swatch: "h-2 w-3 rounded-[3px] bg-fg-soft/25" }] : []),
+              ...(result.trades.some((trade) => trade.side === "BUY")
+                ? [{ label: "Buy", swatch: "size-2 rounded-full bg-positive" }]
+                : []),
+              ...(result.trades.some((trade) => trade.side === "SELL")
+                ? [{ label: "Sell", swatch: "size-2 rounded-full bg-danger" }]
+                : []),
+            ]}
+          />
           <div className="ml-auto">
             <ChartSegmentedControl
               size="text"
@@ -1801,18 +1807,18 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
         ) : null}
       </div>
       <div className={cn("overflow-hidden rounded-3xl bg-surface-white", revealClass(tableShown, instant, "bench-reveal-rise"))}>
-        <table className="w-full text-left tabular-nums">
-          <thead>
-            <tr className="typo-label-01-medium text-fg-normal">
-              <th className="px-2 py-3 font-medium leading-snug text-fg-normal sm:px-4">Metric</th>
-              <th className="px-2 py-3 font-medium leading-snug text-accent-strong sm:px-4">Strategy</th>
-              <th className="px-2 py-3 font-medium leading-snug text-data-strong sm:px-4">Baseline</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="typo-label-01-medium text-fg-normal">Metric</TableHead>
+              <TableHead className="typo-label-01-medium text-accent-strong">Strategy</TableHead>
+              <TableHead className="typo-label-01-medium text-data-strong">Baseline</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map(([k, a, b]) => (
-              <tr key={k} className="border-t border-border-soft">
-                <td className="typo-label-02-medium px-2 py-3 leading-snug text-fg-normal text-pretty sm:px-4">
+              <TableRow key={k}>
+                <TableCell className="typo-label-02-medium leading-snug whitespace-normal text-fg-normal text-pretty">
                   {k === "Max drawdown" ? (
                     <span className="inline-flex items-center gap-1">
                       {k}
@@ -1824,13 +1830,15 @@ function Ledger({ baselineName, result, peloton, unit, onUnitChange, step, insta
                   ) : (
                     k
                   )}
-                </td>
-                <td className="typo-label-02-semibold px-2 py-3 leading-snug text-fg-loud sm:px-4">{a}</td>
-                <td className="typo-label-02-medium px-2 py-3 leading-snug text-data-strong text-pretty sm:px-4">{b}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="typo-label-02-semibold leading-snug text-fg-loud">{a}</TableCell>
+                <TableCell className="typo-label-02-medium leading-snug whitespace-normal text-data-strong text-pretty">
+                  {b}
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         <div className="grid gap-1.5 px-2 py-3 sm:px-4">
           <p className="typo-body-02-regular max-w-prose text-fg-normal text-pretty">
             Zero look-ahead: signals at close fill at next open. Both sides pay the same {feeBps} bps fee plus a fixed{" "}
@@ -2132,10 +2140,6 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
   revealMs: number
 }) {
   const s = result.stats
-  const cell = (xv: number, yv: number) => {
-    const v = grid[axes.ys.indexOf(yv)]?.[axes.xs.indexOf(xv)]
-    return typeof v === "number" && Number.isFinite(v) ? v : NaN
-  }
   // The grid seen as distributions: one box per row, over the six runs that
   // share its y value. The table quotes each cell; this says whether the row
   // survives a change of x or whether the whole row is one lucky combination.
@@ -2187,63 +2191,18 @@ function Lab({ result, grid, axes, best, metric, setMetric, baselineName, params
         Treat it as a hypothesis to test out-of-sample, not a prediction.
       </Caveat>
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="border-separate border-spacing-1">
-          <thead>
-            <tr>
-              <th className="typo-label-01-regular w-24 pr-2 text-right align-bottom leading-normal text-fg-normal">
-                {axes.ayDisplay} (rows) / {axes.axDisplay} (columns)
-              </th>
-              {axes.xs.map((xv) => (
-                <th key={xv} className="typo-label-01-medium px-1 pb-1 text-center font-medium text-fg-normal tabular-nums">
-                  {xv}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {axes.ys.map((yv) => (
-              <tr key={yv}>
-                <th className="typo-label-01-medium pr-1 text-right font-medium text-fg-normal tabular-nums">{yv}</th>
-                {axes.xs.map((xv) => {
-                  const v = cell(xv, yv)
-                  const active = Number(params[axes.axName]) === xv && Number(params[axes.ayName]) === yv
-                  const isBest = best && best.x === axes.xs.indexOf(xv) && best.y === axes.ys.indexOf(yv)
-                  return (
-                    <td key={xv}>
-                      <Button
-                        type="button"
-                        variant="none"
-                        size="inline"
-                        onClick={() => {
-                          setParam(axes.axName, xv)
-                          setParam(axes.ayName, yv)
-                        }}
-                        aria-label={`${axes.axDisplay} ${xv}, ${axes.ayDisplay} ${yv}: ${
-                          Number.isFinite(v) ? `${formatSignedPct(v, 1)} vs baseline` : "not a valid combination"
-                        }`}
-                        aria-pressed={active}
-                        className={`typo-label-01-medium h-11 w-12 rounded-xl border-transparent px-1 tabular-nums transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus sm:w-16 sm:px-2 ${
-                          active
-                            ? "bg-accent text-accent-on"
-                            : !Number.isFinite(v)
-                              ? "bg-surface-soft text-fg-disable"
-                              : v > 0
-                                ? "bg-positive-tint text-positive-strong"
-                                : v < 0
-                                  ? "bg-danger-soft text-danger-strong"
-                                  : "bg-surface-soft text-fg-normal"
-                        } ${isBest && !active ? "ring-1 ring-focus" : ""}`}
-                      >
-                        {Number.isFinite(v) ? formatSignedPct(v, 1).replace("%", "") : "—"}
-                      </Button>
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mt-3">
+        <HeatmapGrid
+          axes={axes}
+          grid={grid}
+          activeX={Number(params[axes.axName])}
+          activeY={Number(params[axes.ayName])}
+          best={best}
+          onSelect={(x, y) => {
+            setParam(axes.axName, x)
+            setParam(axes.ayName, y)
+          }}
+        />
       </div>
       <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
         Green means the strategy beat {baselineName} over {formatCount(s.days)} days, measured in{" "}

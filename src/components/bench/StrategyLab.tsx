@@ -4,6 +4,7 @@ import * as React from "react"
 import { TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { ChartLegend, type ChartLegendItem } from "@/components/ui/chart-legend"
 
 import { formatSignedPct } from "@/lib/bench/format"
 import { MEMPOOL_NOTE } from "@/lib/bench/provenance"
@@ -126,6 +127,30 @@ function StrategyLabChart({
   const isRsi = thresholds.some((threshold) => threshold.key === "oversold")
   const isMacd = Boolean(data.histKey)
   const hasFiltered = filteredCount > 0
+  const legendItems: ChartLegendItem[] = [
+    { label: data.primaryLabel, swatch: "h-0.5 w-3 rounded-full bg-accent" },
+    ...(data.secondaryKey
+      ? [{ label: data.secondaryLabel ?? "Signal", swatch: "h-0.5 w-3 rounded-full bg-data" }]
+      : []),
+    ...(isMacd
+      ? [
+          {
+            label: "Histogram",
+            swatch: "",
+            mark: (
+              <span aria-hidden="true" className="flex h-2 w-3 shrink-0 items-end gap-px">
+                <span className="h-1.5 w-1 bg-positive" />
+                <span className="h-2 w-1 bg-danger" />
+              </span>
+            ),
+          },
+        ]
+      : []),
+    { label: "Buy", swatch: "size-2 rounded-full bg-positive" },
+    { label: "Sell", swatch: "size-2 rounded-full bg-danger" },
+    ...(hasFiltered ? [{ label: "Filtered", swatch: "size-2 rounded-full bg-fg-soft" }] : []),
+    ...(isRsi ? [{ label: "Dip zone", swatch: "size-2 rounded-full bg-positive/30" }] : []),
+  ]
 
   return (
     <div className="min-w-0 rounded-2xl border border-border-soft bg-surface-white p-4">
@@ -137,47 +162,7 @@ function StrategyLabChart({
           </AlertDescription>
         </Alert>
       ) : null}
-      <ul className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 typo-label-01-regular text-fg-normal">
-        <li className="flex items-center gap-1.5">
-          <span className="h-0.5 w-3 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-          {data.primaryLabel}
-        </li>
-        {data.secondaryKey ? (
-          <li className="flex items-center gap-1.5">
-            <span className="h-0.5 w-3 shrink-0 rounded-full bg-data" aria-hidden="true" />
-            {data.secondaryLabel ?? "Signal"}
-          </li>
-        ) : null}
-        {isMacd ? (
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="flex h-2 w-3 shrink-0 items-end gap-px">
-              <span className="h-1.5 w-1 bg-positive" />
-              <span className="h-2 w-1 bg-danger" />
-            </span>
-            Histogram
-          </li>
-        ) : null}
-        <li className="flex items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
-          Buy
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-          Sell
-        </li>
-        {hasFiltered ? (
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-fg-soft" aria-hidden="true" />
-            Filtered
-          </li>
-        ) : null}
-        {isRsi ? (
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-positive/30" aria-hidden="true" />
-            Dip zone
-          </li>
-        ) : null}
-      </ul>
+      <ChartLegend items={legendItems} />
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <div className="min-w-0">

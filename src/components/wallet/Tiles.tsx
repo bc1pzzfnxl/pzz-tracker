@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ChartCard } from "@/components/ui/chart-card"
 import { Empty, EmptyDescription, EmptyTitle } from "@/components/ui/empty"
+import { MiniHistogram } from "@/components/ui/mini-histogram"
 import { bucketUtxos, expensiveCount } from "@/lib/btc/consolidate"
 import { formatFiat, satsToFiat } from "@/lib/btc/portfolio"
 import { formatDate, formatNumber, formatSats } from "@/lib/chart-format"
@@ -350,7 +351,6 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
   const truncated = feedCoverage.total > feedCoverage.used
   const confirmed = utxos.filter((utxo) => utxo.status.confirmed)
   const buckets = React.useMemo(() => bucketUtxos(confirmed.map((utxo) => ({ sats: utxo.value }))), [confirmed])
-  const maxBucket = Math.max(1, ...buckets.map((bucket) => bucket.count))
   const expensive = React.useMemo(
     () => expensiveCount(confirmed.map((utxo) => ({ sats: utxo.value })), fees?.fastest ?? 0),
     [confirmed, fees],
@@ -438,32 +438,16 @@ export function UtxoTile({ onOpenTx }: { onOpenTx: (txid: string) => void }) {
               </p>
             )}
           </div>
-          <div className="mt-2 flex h-12 items-end gap-2" aria-hidden>
-            {buckets.map((bucket) => (
-              <div key={bucket.label} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                <span className="typo-label-01-regular tabular-nums text-fg-soft">{bucket.count > 0 ? bucket.count : ""}</span>
-                <div
-                  className="w-full rounded-t-md bg-data/80"
-                  style={{ height: `${Math.max(bucket.count > 0 ? 6 : 2, (bucket.count / maxBucket) * 30)}px` }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="mt-1 flex gap-2" aria-hidden>
-            {buckets.map((bucket) => (
-              <p key={bucket.label} className="typo-label-01-regular min-w-0 flex-1 truncate text-center text-fg-soft">
-                {bucket.label}
-              </p>
-            ))}
-          </div>
-          <span className="sr-only">
-            {formatList(
+          <MiniHistogram
+            className="mt-2"
+            buckets={buckets}
+            srLabel={formatList(
               buckets.map(
                 (bucket) =>
                   `${formatCount(bucket.count)} ${plural(bucket.count, "coin")} under ${bucket.label} sats`,
               ),
             )}
-          </span>
+          />
           <Button variant="outline" onClick={() => setSimulating(true)} className="mt-3">
             Simulate a consolidation
           </Button>

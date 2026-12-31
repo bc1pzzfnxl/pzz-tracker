@@ -8,6 +8,7 @@
 // breakpoint without showing any figure that could be mistaken for a result.
 
 import { Database, TriangleAlert, Wallet } from "lucide-react"
+import { ChartLegend } from "@/components/ui/chart-legend"
 import { STRATEGIES, describeStrategy } from "@/lib/bench/strategies"
 
 /** skullet draws an element carrying this attribute as one solid block. */
@@ -110,14 +111,7 @@ export function BenchSample() {
                 <span className="typo-label-02-medium text-fg-normal">Date range</span>
                 <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
               </div>
-              <div className="mt-2 grid min-w-0 grid-cols-2 gap-2">
-                {["From", "To"].map((label) => (
-                  <div key={label} className="flex min-w-0 flex-col gap-1">
-                    <span className="block select-none typo-label-02-medium leading-snug text-fg-normal">{label}</span>
-                    <span {...BLOCK} className="block h-9 w-full rounded-xl" />
-                  </div>
-                ))}
-              </div>
+              <span {...BLOCK} className="mt-2 block h-9 w-full rounded-full" />
             </div>
           </div>
 
@@ -151,10 +145,10 @@ export function BenchSample() {
                 <Database aria-hidden size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
                 <span className="flex min-w-0 flex-col">
                   {[
-                    "flex w-[870px] max-w-full",
-                    "hidden w-[840px] max-w-full max-[985px]:flex",
-                    "hidden w-[780px] max-w-full max-[529px]:flex",
-                    "hidden w-[700px] max-w-full max-[391px]:flex",
+                    "flex w-[858.3px] max-w-full",
+                    "hidden w-[840px] max-w-full max-[974px]:flex",
+                    "hidden w-[780px] max-w-full max-[530px]:flex",
+                    "hidden w-[700px] max-w-full max-[384px]:flex",
                     "hidden w-[620px] max-w-full max-[313px]:flex",
                   ].map((className, line) => (
                     <span key={line} className={`h-3.5 items-center ${className}`}>
@@ -164,7 +158,7 @@ export function BenchSample() {
                 </span>
               </p>
               <span className="flex flex-wrap items-center gap-2">
-                <span {...BLOCK} className="block h-7 w-[113px] rounded-full" />
+                <span {...BLOCK} className="block h-7 w-[112.5px] rounded-full" />
                 <span className="inline-flex items-center gap-2">
                   <span {...BLOCK} className="block h-5 w-9 rounded-full" />
                   <span className="typo-label-02-regular text-fg-normal">Auto-refresh</span>
@@ -209,9 +203,9 @@ export function BenchSample() {
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span className="typo-label-02-medium text-fg-normal">Reset money</span>
+            <span className="flex h-3.5 items-center typo-label-01-medium text-fg-normal">Reset money</span>
           </div>
-          <span {...BLOCK} className="block h-11 w-36 rounded-full" />
+          <span {...BLOCK} className="block h-11 w-[164px] rounded-full" />
         </div>
       </section>
 
@@ -230,24 +224,14 @@ export function BenchSample() {
         </header>
 
         <div className="min-w-0 rounded-2xl border border-border-soft bg-surface-white p-4">
-          <ul className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 typo-label-01-regular text-fg-normal">
-            <li className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-              Fast EMA
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 shrink-0 rounded-full bg-data" aria-hidden="true" />
-              Slow EMA
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
-              Buy
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-              Sell
-            </li>
-          </ul>
+          <ChartLegend
+            items={[
+              { label: "Fast EMA", swatch: "h-0.5 w-3 rounded-full bg-accent" },
+              { label: "Slow EMA", swatch: "h-0.5 w-3 rounded-full bg-data" },
+              { label: "Buy", swatch: "size-2 rounded-full bg-positive" },
+              { label: "Sell", swatch: "size-2 rounded-full bg-danger" },
+            ]}
+          />
           <div className="grid min-w-0 gap-4 xl:grid-cols-2">
             <div className="min-w-0">
               <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
