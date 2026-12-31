@@ -37,5 +37,8 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss(), envStyle()],
+    // Test-only imports (Bun's `bun:test`) must stay out of the browser
+    // dependency optimizer when Vite scans source files.
+    optimizeDeps: { exclude: ["@anomaly/tear"] },
   },
 });
