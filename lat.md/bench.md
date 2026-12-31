@@ -323,6 +323,24 @@ each other run's points to the selected run's dates by timestamp (`t`) through
 absent rather than shifting the series or substituting zero. On the normal
 2,920-candle feed every run shares the date range and the plot is unchanged.
 
+### Rolling windows
+
+The third Results tab summarises overlapping weekly-start 1- and 2-year windows of the selected strategy against DCA; it is exploratory, not out-of-sample.
+
+[[src/components/bench/RollingLab.tsx#RollingLab]] re-runs the selected
+strategy and DCA over overlapping weekly-start windows at fixed horizons (365
+and 730 daily candles) across the loaded history up to the selected end date,
+through [[src/lib/bench/rolling.ts#rollingWindows]]. Each
+window uses the same money plan, fees, slippage and baseline and runs through
+`runBench` on the prefix ending at its window end; starts before the strategy
+warmup are listed as excluded so every included window keeps the full horizon.
+The per-horizon summary reports median, low, high and positive share for sats
+alpha vs DCA, equity alpha vs DCA, absolute strategy/DCA return on paid-in
+capital and strategy/DCA fees, alongside full coverage counts, candidate and
+included start dates and window ends. A `Collapsible` reveals every candidate
+window with its status and metrics. Computation is debounced on the tab, shows
+a spinner while running and is explicitly exploratory, not out-of-sample.
+
 The grid runs 36 backtests on the selected date range through
 [[src/lib/bench/run.ts#evaluateGrid]], each cell floored at its own strategy
 warmup so no cell starts before its indicators are valid; invalid combinations

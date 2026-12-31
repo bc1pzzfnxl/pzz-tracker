@@ -33,6 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { HeatmapGrid } from "./HeatmapGrid"
 import { ManifestActions } from "./ManifestActions"
+import { RollingLab } from "./RollingLab"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
 import { DateRangeField } from "./DateRangeField"
@@ -238,7 +239,7 @@ export function BenchBody() {
   const [dca, setDcaState] = React.useState(50)
   const [capital, setCapitalState] = React.useState(1000)
   const [dateRange, setDateRange] = React.useState<DateRange | null>(null)
-  const [tab, setTab] = React.useState<"ledger" | "lab">("ledger")
+  const [tab, setTab] = React.useState<"ledger" | "lab" | "rolling">("ledger")
   const [metricState, setMetricState] = React.useState<"sats" | "equity">("sats")
   // "auto" lets the run pick the reading: a strategy that ends in cash holds 0
   // BTC, so sats alpha reads −100% by construction and the dollar figure is the
@@ -741,7 +742,7 @@ export function BenchBody() {
     setScene("duel")
   }, [reduce, result, busy])
 
-  const selectTab = (next: "ledger" | "lab") => {
+  const selectTab = (next: "ledger" | "lab" | "rolling") => {
     if (busy) skipRun()
     if (next === "lab") {
       // The box plots reveal once; coming back to the tab mounts them settled.
@@ -851,13 +852,13 @@ export function BenchBody() {
       <Tabs
         value={tab}
         onValueChange={(next) => {
-          if (next === "ledger" || next === "lab") selectTab(next)
+          if (next === "ledger" || next === "lab" || next === "rolling") selectTab(next)
         }}
         className="mt-4 gap-0"
       >
         <TabsList
           aria-label="Benchmark view"
-          className="flex h-auto w-full justify-start gap-6 rounded-none border-b border-border-sub bg-transparent p-0"
+          className="flex h-auto w-full flex-wrap justify-start gap-x-4 gap-y-1 rounded-none border-b border-border-sub bg-transparent p-0 sm:gap-x-6"
         >
           <TabsTrigger
             value="ledger"
@@ -870,6 +871,12 @@ export function BenchBody() {
             className="h-auto flex-none rounded-sm border-0 border-b-2 border-transparent bg-transparent px-0 py-0 pb-2 typo-label-02-medium text-fg-normal hover:bg-transparent hover:text-fg-loud data-selected:border-accent data-selected:bg-transparent data-selected:font-semibold data-selected:text-accent-strong data-selected:shadow-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Parameter grid
+          </TabsTrigger>
+          <TabsTrigger
+            value="rolling"
+            className="h-auto flex-none rounded-sm border-0 border-b-2 border-transparent bg-transparent px-0 py-0 pb-2 typo-label-02-medium text-fg-normal hover:bg-transparent hover:text-fg-loud data-selected:border-accent data-selected:bg-transparent data-selected:font-semibold data-selected:text-accent-strong data-selected:shadow-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Rolling windows
           </TabsTrigger>
         </TabsList>
         {/* The ledger stays mounted behind the grid tab so returning to it
@@ -902,6 +909,15 @@ export function BenchBody() {
               revealMs={labReveal ? RUN_CHART_MS : 0}
             />
           ) : null}
+        </TabsContent>
+        <TabsContent value="rolling" className="flex-none">
+          <RollingLab
+            candles={candles}
+            endDay={activeRange.end}
+            desc={desc}
+            params={params}
+            money={moneyCfg}
+          />
         </TabsContent>
       </Tabs>
     )
