@@ -22,6 +22,8 @@ dist/
 .scratch/
 .agents/
 public/__envstyle/
+/AUDIT_LUNA.md
+research/2026-12-benchmark-workbench-features.md
 
 # editor / OS noise
 .DS_Store
@@ -29,3 +31,6 @@ Thumbs.db
 .lat-build
 .opencode
 .wish/
+coverage/
+*.tgz
+lat.md/.cache/
