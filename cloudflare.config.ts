@@ -10,5 +10,11 @@ export default defineConfig({
     name: "pzz-tracker",
     compatibilityDate: "2026-10-01",
     domains: ["pzz-tracker.bc1pzzfnxl.com"],
+    observability: {
+      enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, headSamplingRate: 1 },
+      traces: { enabled: true, headSamplingRate: 0.1 },
+    },
   },
 });

@@ -231,9 +231,9 @@ export async function mempoolSpot(fetchImpl: FetchLike = fetch): Promise<Spot> {
   return (await upstream.json()) as Spot
 }
 
-/** blockchain.info ticker, the keyless spot fallback (no timeout, as before). */
+/** blockchain.info ticker, the keyless spot fallback. */
 export async function fetchBlockchainTicker(fetchImpl: FetchLike = fetch): Promise<Ticker> {
-  const res = await fetchImpl(`${BLOCKCHAIN_ORIGIN}/ticker`)
+  const res = await fetchImpl(`${BLOCKCHAIN_ORIGIN}/ticker`, { signal: AbortSignal.timeout(5000) })
   if (!res.ok) throw new Error(`blockchain ticker ${res.status}`)
   return (await res.json()) as Ticker
 }
