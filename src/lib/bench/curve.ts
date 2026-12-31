@@ -1,4 +1,4 @@
-import type { BenchResult, Ohlc } from "@/lib/bench/engine"
+import type { BenchResult, Ohlc, TradeFill } from "@/lib/bench/engine"
 import { ema, macd, rsi, sma } from "@/lib/bench/indicators"
 import type { ParamSpec, ParamValues, StrategyDesc, StrategyPhase } from "@/lib/bench/strategies"
 import { formatDate } from "@/lib/chart-format"
@@ -15,10 +15,9 @@ export type CurveRow = Record<string, unknown> & {
   hist?: number
 }
 
-export interface CurveMark {
+export interface CurveMark extends TradeFill {
   date: Date
   time: number
-  price: number
   side: "BUY" | "SELL"
   tag: string
 }
@@ -58,6 +57,8 @@ export interface RuleEvent {
   indicatorValue: number | null
   /** True when a trade actually filled from this event. */
   executed: boolean
+  /** Exact engine fill economics; present only when `executed` is true. */
+  fill?: TradeFill
 }
 
 export interface CurveData {
@@ -207,9 +208,13 @@ export function buildCurveData({ candles, source, desc, params, result }: CurveI
   const marks: CurveMark[] = result.trades.map((trade) => ({
     date: new Date(trade.time),
     time: trade.time,
-    price: trade.price,
     side: trade.side,
     tag: trade.tag,
+    price: trade.price,
+    btc: trade.btc,
+    grossUsd: trade.grossUsd,
+    feeUsd: trade.feeUsd,
+    netUsd: trade.netUsd,
   }))
   const byTime = new Map<number, CurveMark>()
   for (const mark of marks) byTime.set(mark.time, mark)
@@ -223,10 +228,18 @@ export function buildCurveData({ candles, source, desc, params, result }: CurveI
       row.buy = first
       row.buyPrice = mark.price
       row.buyTag = mark.tag
+      row.buyBtc = mark.btc
+      row.buyGrossUsd = mark.grossUsd
+      row.buyFeeUsd = mark.feeUsd
+      row.buyNetUsd = mark.netUsd
     } else {
       row.sell = first
       row.sellPrice = mark.price
       row.sellTag = mark.tag
+      row.sellBtc = mark.btc
+      row.sellGrossUsd = mark.grossUsd
+      row.sellFeeUsd = mark.feeUsd
+      row.sellNetUsd = mark.netUsd
     }
   }
 
@@ -275,6 +288,13 @@ export function buildCurveData({ candles, source, desc, params, result }: CurveI
       price: trade.price,
       indicatorValue,
       executed: true,
+      fill: {
+        price: trade.price,
+        btc: trade.btc,
+        grossUsd: trade.grossUsd,
+        feeUsd: trade.feeUsd,
+        netUsd: trade.netUsd,
+      },
     }
   })
 

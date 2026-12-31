@@ -97,8 +97,7 @@ drafts so the thumb and ARIA value never disagree with the workbench.
 
 Every editable control carries a small info button beside its label: the four
 profiles' parameters come from [[src/lib/bench/strategies.ts#ParamSpec]] `hint`,
-and the money fields (`Start capital`, `Weekly buy`, `Fee`, `Date range`,
-`How the money goes in`) carry their own hint in
+and the money fields (`Weekly buy`, `Fee`, `Date range`) carry their own hint in
 [[src/components/bench/BenchPage.tsx#MoneyFields]]. `Date range` uses
 [[src/components/bench/DateRangeField.tsx#DateRangeField]]: a single pill
 trigger on `@ui-sdk/react/date-picker` range mode opening a styled calendar
@@ -161,7 +160,7 @@ The guide is keyed by profile id so switching profiles opens again on `Enter`.
 | Profile | Enter | Exit | Cash |
 | --- | --- | --- | --- |
 | Dual MA Crossover | fast MA (SMA or EMA) crosses above slow, or window opens bullish on the first decidable day | fast crosses below slow: inline choice **Sell all to cash** (sells all; cash and new deposits wait for the next bullish cross) or **Keep BTC** (holds through; new deposits wait for the next bullish cross) | no separate Cash phase; the Exit choice states what cash does |
-| RSI Dip Accumulator | RSI under oversold buys `Dip Buy %` of cash each day; new money with RSI at or above Oversold and at or under 70 buys `Base Buy %` (initial capital included); deposits above RSI 70 wait | RSI above `Take Profit RSI` sells `TP Sell %` of BTC; 0 never sells | dry powder waits for a dip below Oversold or a deposit landing at RSI 70 or below |
+| RSI Dip Accumulator | RSI under oversold buys `Dip Buy %` of cash each day; weekly deposits with RSI at or above Oversold and at or under 70 buy `Base Buy %`; deposits above RSI 70 wait | RSI above `Take Profit RSI` sells `TP Sell %` of BTC; 0 never sells | dry powder waits for a dip below Oversold or a deposit landing at RSI 70 or below |
 | MACD Momentum Trend | MACD crosses above signal, or window opens bullish and the filter allows it | MACD crosses below signal, all BTC to cash | holds cash between signals; zero-line filter skips bullish crosses at or above zero |
 | 200W SMA Valuation | close / trend SMA at or under `Overvalued x` spends all cash at next open | never sells; only stops buying | hoards deposits while the ratio is above `Overvalued x`, deploys once under |
 
@@ -192,7 +191,12 @@ is the profile's rule indicator
 - 200W: price / trend SMA ratio with the `Overvalued x` threshold and deploy
   dots.
 
-Tooltips show the date, OHLC and the day's rule events on each lane. The
+Tooltips show the date, OHLC and the day's rule events on each lane. Executed
+buys and sells carry the engine's exact fill ([[src/lib/bench/engine.ts#TradeFill]]
+on `RuleEvent.fill` and `CurveMark`): bought or sold BTC, sats equivalent, unit
+fill price, gross USD value, fee and net USD cash flow (net spent for a buy, net
+received for a sell). Signal-only events and days without an execution show no
+quantity. The
 threshold handles below the chart map editable thresholds (`oversold`,
 `overbought`, `ratio`) to `setParam` with valid-step `-`/`+` buttons; fixed
 thresholds (`baseMax`, `zero`) are read-only badges. The chart is `aria-label`led
@@ -204,26 +208,22 @@ instead of re-morphing paths and y-domains while a slider drags.
 
 ## The money model
 
-Money asks one question - how does it get in - and compares both sides against
-the DCA baseline on that same contribution schedule
-([[src/lib/bench/money.ts#moneyPlan]]). The verdict, the gap chart and the
-metrics table all read the `DCA` baseline label.
+Every profile receives a weekly contribution only and is compared with the DCA
+baseline on the same deposit schedule ([[src/lib/bench/money.ts#moneyPlan]]).
+The verdict, gap chart and metrics table all read the `DCA` baseline label.
 
-| Mode | Fields | Engine |
-| --- | --- | --- |
-| Invest weekly | weekly amount | `initialCapital = 0`, weekly, baseline `PURE_DCA` |
-| Both | start capital + weekly amount | both, baseline `PURE_DCA` |
+There is no money-mode selector, `Start capital` field, `Both` mode or
+noisy-plan warning; the `Set up` controls expose only `Weekly buy`, `Fee` and
+`Date range`.
 
-In `Both`, `Start capital` mounts in a `.bench-field-in` wrapper, so it eases in
-with a 160 ms opacity fade and 4 px rise (reduced motion keeps a 150 ms
-opacity-only fade); layout never animates. `Weekly buy` is always present and
-never replays.
+| Field | Engine |
+| --- | --- |
+| Weekly buy | `initialCapital = 0`, weekly, baseline `PURE_DCA` |
 
 The `Set up` section prints what the plan really puts in over the simulated window, counted on
 the same Monday boundaries the engine injects on
 ([[src/lib/bench/engine.ts#weeklyDeposits]]), in an accent-tinted band with a
-wallet icon, and warns when the weekly stream is under a tenth of the lump sum
-(`isNoisyPlan`).
+wallet icon.
 
 The date range is explicit UTC calendar days over the series actually loaded
 ([[src/lib/bench/windows.ts#defaultDateRange]]): the page opens on the last two
@@ -379,8 +379,8 @@ overfit.
 All of it stacks in one full-width column: the duel, the curves, the metrics
 table, the gap chart and the money split share the same left and right edges,
 so every plot and its stats line up vertically. The metrics table starts with a
-`Paid in` row (`result.stats.invested`, the starting capital plus weekly
-contributions, shown for both sides) before `Final equity`, `Sats stacked`,
+`Paid in` row (`result.stats.invested`, the weekly contributions shown for both
+sides) before `Final equity`, `Sats stacked`,
 `Max drawdown`, `Trades` (strategy trades vs baseline buys) and `Fees paid`
 (strategy vs baseline, from `strategyFees` and `baselineFees`). `Max drawdown`
 carries an `InfoTip` and a footer note explaining it is the largest
@@ -388,8 +388,7 @@ peak-to-trough decline of the deposit-adjusted NAV (returns chained after
 removing each deposit), not raw equity. The footer also states the active fee
 rate and fixed `5 bps` slippage on both sides, the total fees already deducted
 from both final equities, and the candle provenance line. The engine counts
-baseline buys in `baselineBuys` (initial lump sum if any, plus weekly top-ups)
-and fees on every baseline buy; the money-split waterfall still shows strategy
+baseline buys in `baselineBuys` and fees on every baseline buy; the money-split waterfall still shows strategy
 fees only.
 
 Above the duel, `WindowSummary` shows the requested period (`Selected`), the
@@ -509,24 +508,29 @@ The trade's `time` matches the `t` of the candle it filled on, so the marker
 sits on that day's strategy point; one pending signal per candle means a point
 holds at most one trade. Two `Scatter` series (`buy`, `sell`) draw the dots:
 green `--positive` for buys, red `--danger` for sells. The legend adds `Buy` or
-`Sell` only when that side traded, and the tooltip appends `Buy · tag` or
-`Sell · tag` with the fill price. Above 40 trades (weekly-deposit profiles) the
-dots shrink from radius 4 to 2.25 so a hundred buys read as a dotted trace
-instead of burying the line.
+`Sell` only when that side traded. Each [[src/lib/bench/engine.ts#BenchTrade]]
+extends [[src/lib/bench/engine.ts#TradeFill]] with the engine's unrounded fill
+economics: exact `btc` bought or sold, fill `price`, `grossUsd`, `feeUsd` and
+explicit `netUsd` (a BUY debits gross + fee; a SELL credits gross − fee).
+`EquityCurves` copies those values onto the trade day's point, and the tooltip
+renders the fill block under `Buy · tag` or `Sell · tag`: bought/sold BTC and
+sats, fill price, gross value, fee and net spent or net received. Days without
+an execution keep only the Strategy and Baseline rows and show no quantity.
+Above 40 trades (weekly-deposit profiles) the dots shrink from radius 4 to 2.25
+so a hundred buys read as a dotted trace instead of burying the line.
 
 ## Caveats
 
 The palette is global: the wallet and the benchmark share the same vivid ramps
 ([[docs/adr/0011-vivid-bench-palette.md]]).
 
-Amber is reserved for the baseline (the DCA or buy-and-hold series, its card and
-its controls). Caveats about trust — the in-sample notices under the Profiles
-intro, under the settled duel and in the Parameter grid, the short-range notice
-under the settled duel, the mempool fallback warning and the noisy-plan note in
-Set up — use a neutral `Caveat` box with a warning icon, so a warning can never
-read as a data series. See [[src/components/bench/BenchPage.tsx#Caveat]]. The
-page footer repeats that results are in-sample and ranking settings on the same
-period can overfit.
+Amber is reserved for the baseline (the DCA series, its card and its controls).
+Caveats about trust — the in-sample notices under the Profiles intro, under the
+settled duel and in the Parameter grid, the short-range notice under the
+settled duel and the mempool fallback warning in Set up — use a neutral
+`Caveat` box with a warning icon, so a warning can never read as a data series.
+See [[src/components/bench/BenchPage.tsx#Caveat]]. The page footer repeats that
+results are in-sample and ranking settings on the same period can overfit.
 
 The retired prototype surface (`StrategyRow`, `Wizard`, the step flow and the
 vendored collapsible) has been removed; the Workbench in

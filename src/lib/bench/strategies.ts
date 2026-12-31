@@ -81,8 +81,8 @@ export class RsiDca implements Strategy {
   readonly name: string
   readonly warmup: number
   private r: number[] = []
-  // 0 (not NaN): the first simulated candle carries the initial capital, and
-  // that deposit must count as an injection or a lump-sum RSI_DCA never buys.
+  // 0 (not NaN): the first simulated candle can carry a weekly injection, and
+  // that deposit must count as an injection or RSI_DCA may never buy.
   private prevInjected = 0
   constructor(
     private period = 14,
@@ -383,7 +383,7 @@ export const STRATEGIES: StrategyDesc[] = [
       how: [
         {
           label: "Enter",
-          text: "While RSI is under Oversold, spends Dip Buy % of available cash each day it stays there. When new money lands (initial capital included) with RSI at or above Oversold and at or under 70, spends Base Buy % of available cash instead. Deposits with RSI above 70 wait in cash",
+          text: "While RSI is under Oversold, spends Dip Buy % of available cash each day it stays there. When a weekly deposit lands with RSI at or above Oversold and at or under 70, spends Base Buy % of available cash instead. Deposits with RSI above 70 wait in cash",
         },
         {
           label: "Exit",

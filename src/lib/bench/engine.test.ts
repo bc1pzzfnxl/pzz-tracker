@@ -236,6 +236,42 @@ describe("trade markers", () => {
     // One pending signal per candle, so no two trades share a point.
     expect(new Set(res.trades.map((t) => t.time)).size).toBe(res.trades.length)
   })
+
+  test("fills carry exact unrounded BTC quantity, gross USD, fee and net USD", () => {
+    const prices = [
+      ...Array.from({ length: 30 }, (_, i) => 100 + i * 4),
+      ...Array.from({ length: 15 }, (_, i) => 216 - i * 12),
+      ...new Array(40).fill(48),
+    ]
+    const candles: Ohlc[] = prices.map((p, i) => ({
+      time: Date.UTC(2024, 0, 1 + i),
+      open: p,
+      high: p,
+      low: p,
+      close: p,
+    }))
+    const res = runBench(candles, cfg, new MaCross("EMA", 2, 3, true))
+    const buys = res.trades.filter((trade) => trade.side === "BUY")
+    const sells = res.trades.filter((trade) => trade.side === "SELL")
+    expect(buys.length).toBeGreaterThan(0)
+    expect(sells.length).toBeGreaterThan(0)
+
+    const buy = buys[0]!
+    // BUY reuses fillBuy's exact output: btc = (cash − fee) / fill price.
+    expect(buy.btc).toBeCloseTo((buy.netUsd - buy.feeUsd) / buy.price, 12)
+    expect(buy.feeUsd).toBeCloseTo(buy.netUsd * cfg.feeRate, 12)
+    expect(buy.grossUsd).toBeCloseTo(buy.btc * buy.price, 12)
+    expect(buy.netUsd).toBeCloseTo(buy.grossUsd + buy.feeUsd, 12)
+
+    const sell = sells[0]!
+    expect(sell.btc).toBeGreaterThan(0)
+    expect(sell.grossUsd).toBeCloseTo(sell.btc * sell.price, 12)
+    expect(sell.feeUsd).toBeCloseTo(sell.grossUsd * cfg.feeRate, 12)
+    expect(sell.netUsd).toBeCloseTo(sell.grossUsd - sell.feeUsd, 12)
+
+    const feeSum = res.trades.reduce((sum, trade) => sum + trade.feeUsd, 0)
+    expect(feeSum).toBeCloseTo(res.stats.strategyFees, 12)
+  })
 })
 
 describe("RSI_DCA", () => {

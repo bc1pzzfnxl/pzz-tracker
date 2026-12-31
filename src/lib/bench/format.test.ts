@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "./format"
+import { formatBtc, formatCompactSats, formatMdd, formatSats, formatSignedPct, formatSignedUsd, formatUsd } from "./format"
 
 describe("formatSignedPct", () => {
   test("never prints a signed zero", () => {
@@ -43,6 +43,14 @@ describe("formatSignedUsd", () => {
     expect(formatSignedUsd(0)).toBe("$0")
     expect(formatSignedUsd(-0.001)).toBe("$0")
     expect(formatSignedUsd(NaN)).toBe("—")
+  })
+})
+
+describe("formatBtc", () => {
+  test("keeps sat precision and trims trailing zeros", () => {
+    expect(formatBtc(0.015)).toBe("0.015 BTC")
+    expect(formatBtc(0.00012345)).toBe("0.00012345 BTC")
+    expect(formatBtc(NaN)).toBe("—")
   })
 })
 

@@ -121,7 +121,7 @@ export function BenchSample() {
 
           <div className="mt-4">
             <div className="flex items-center gap-1">
-              <span className="typo-label-02-medium text-fg-normal">How the money goes in</span>
+              <span className="typo-label-02-medium text-fg-normal">Weekly buy</span>
               <span {...BLOCK} className="size-5 shrink-0 rounded-full" />
             </div>
             <span {...BLOCK} className="mt-2 block h-9 w-full rounded-full" />
