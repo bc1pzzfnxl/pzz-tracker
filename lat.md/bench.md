@@ -29,9 +29,10 @@ and the pre-run placeholder while focusing the `Profiles` heading.
 
 The section titles (`Set up`, `Curves & data`, `Results`) share the
 `typo-heading-01-semibold` step under the page `h1`, beneath
-`typo-label-01-semibold` uppercase overlines. The date inputs in
-[[src/components/bench/DateRangeField.tsx#DateRangeField]] keep 16px text on
-coarse pointers so iOS Safari never zooms the page.
+`typo-label-01-semibold` uppercase overlines. The date range pill and calendar
+popup in [[src/components/bench/DateRangeField.tsx#DateRangeField]] keep 16px
+text and 44px touch targets on coarse pointers so iOS Safari never zooms the
+page.
 
 ### A dead end names its exit
 
@@ -97,9 +98,12 @@ profiles' parameters come from [[src/lib/bench/strategies.ts#ParamSpec]] `hint`,
 and the money fields (`Start capital`, `Weekly buy`, `Fee`, `Date range`,
 `How the money goes in`) carry their own hint in
 [[src/components/bench/BenchPage.tsx#MoneyFields]]. `Date range` uses
-[[src/components/bench/DateRangeField.tsx#DateRangeField]], two native date
-inputs (`From` / `To`, UTC days bounded by the loaded candles) that keep the
-pair ordered. The button and popup are
+[[src/components/bench/DateRangeField.tsx#DateRangeField]]: a single pill
+trigger on `@ui-sdk/react/date-picker` range mode opening a styled calendar
+popup ([[src/components/ui/date-picker.tsx]]) with month/year selects, weekday
+grid, accent-tinted selected range and `Last year` / `Last 2 years` / `All
+dates` presets; UTC days are bounded by the loaded candles and the range always
+holds two ordered dates. The hint button and popup are
 [[src/components/ui/info-tip.tsx#InfoTip]], built on `@ui-sdk/react/tooltip`:
 hover, keyboard focus, click and tap open the tooltip (`toggleable`, 300 ms
 hover delay, 80 ms close delay), Escape and outside presses close it, and the
@@ -214,8 +218,9 @@ wallet icon, and warns when the weekly stream is under a tenth of the lump sum
 
 The date range is explicit UTC calendar days over the series actually loaded
 ([[src/lib/bench/windows.ts#defaultDateRange]]): the page opens on the last two
-years of candles (or all available), the `From` / `To` inputs are bounded by the
-loaded calendar, and an out-of-range selection falls back to that default. The
+years of candles (or all available), the range picker and its calendar are
+bounded by the loaded calendar, and an out-of-range selection falls back to that
+default. The
 candle route serves up to 2,920 days, so any range inside the loaded history can
 be simulated; the mempool fallback is resampled to one close per day. Only
 closed UTC days are served: today's forming candle is dropped, so the latest
@@ -367,6 +372,13 @@ by indicator warmup (`Warmup skipped`, from
 `InfoTip`. The same effective window is repeated under the Rule lab card as
 `Rule curve window: …` with a tooltip explaining the selected start when warmup
 skipped days.
+
+The metrics table uses the shared
+[[src/components/ui/table.tsx#Table]] primitives, the 36-cell parameter grid is
+[[src/components/bench/HeatmapGrid.tsx#HeatmapGrid]] (Table cells holding the
+kit `Button`), and the Rule lab and equity legends both render through
+[[src/components/ui/chart-legend.tsx#ChartLegend]]. The same shared legend and
+neutral Table primitives are what the loading sample mirrors.
 
 The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
 

@@ -22,7 +22,9 @@ Each wallet tile keeps a narrow public surface: what to plot, in which currency,
 
 `ChangeNote`, `TileHeading` and `PlotLegend` in `charts/parts.tsx` are the shared
 chrome, so a change to the signed-change colour or the heading rhythm lands in
-one file.
+one file. The allocation share bar is [[src/components/ui/share-bar.tsx#ShareBar]]
+and the coin-size strip is [[src/components/ui/mini-histogram.tsx#MiniHistogram]];
+bench legends share [[src/components/ui/chart-legend.tsx#ChartLegend]].
 
 ## Theme tokens
 

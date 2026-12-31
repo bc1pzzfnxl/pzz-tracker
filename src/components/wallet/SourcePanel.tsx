@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
@@ -156,8 +157,6 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
     scanning,
   } = useWallet()
   const uid = React.useId()
-  const addNameId = `${uid}-add-name`
-  const addDescriptorId = `${uid}-add-descriptor`
   const addErrorId = `${uid}-add-error`
   const securityId = `${uid}-security`
 
@@ -300,13 +299,12 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
           </CollapsibleTrigger>
         </div>
 
-        <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] sm:items-end">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor={addNameId}>
+        <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] sm:items-start">
+          <Field className="min-w-0 gap-1.5">
+            <FieldLabel>
               Name <span className="font-normal text-fg-soft">(optional)</span>
-            </Label>
+            </FieldLabel>
             <Input
-              id={addNameId}
               name="source-name"
               type="text"
               value={name}
@@ -316,13 +314,12 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
               placeholder="e.g. Savings"
               className="h-11 placeholder:font-sans pointer-coarse:h-12"
             />
-          </div>
+          </Field>
 
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor={addDescriptorId}>Address, xpub, or descriptor</Label>
+          <Field invalid={Boolean(formError)} className="min-w-0 gap-1.5">
+            <FieldLabel>Address, xpub, or descriptor</FieldLabel>
             <Input
               ref={inputRef}
-              id={addDescriptorId}
               name="descriptor"
               type="text"
               value={value}
@@ -343,19 +340,23 @@ export function SourcePanel({ open, onClose }: { open: boolean; onClose: () => v
                 formError && "border-danger focus-visible:border-danger focus-visible:ring-danger",
               )}
             />
-          </div>
+          </Field>
 
-          <Button
-            type="submit"
-            disabled={!canSubmit}
-            className={cn(
-              "h-11 w-full px-4 pointer-coarse:h-12 sm:w-auto",
-              !canSubmit &&
-                "border-border-sub bg-surface-soft text-fg-soft hover:bg-surface-soft disabled:opacity-100",
-            )}
-          >
-            {busy ? "Adding…" : "Add source"}
-          </Button>
+          <div className="flex min-w-0 flex-col">
+            {/* Label-sized spacer keeps the submit button on the input row at sm+. */}
+            <span aria-hidden className="block h-0 shrink-0 sm:h-[19.25px]" />
+            <Button
+              type="submit"
+              disabled={!canSubmit}
+              className={cn(
+                "mt-0 h-11 w-full px-4 sm:mt-1.5 pointer-coarse:h-12 sm:w-auto",
+                !canSubmit &&
+                  "border-border-sub bg-surface-soft text-fg-soft hover:bg-surface-soft disabled:opacity-100",
+              )}
+            >
+              {busy ? "Adding…" : "Add source"}
+            </Button>
+          </div>
         </div>
 
         {formError && (

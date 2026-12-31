@@ -1037,3 +1037,26 @@ html[data-boot="empty"] #boot-empty {
         animation: none;
     }
 }
+
+/* Date range picker: only flatten the inner edge of a multi-day range; a
+   single-day selection (both start and end) keeps its full pill. */
+[data-slot="calendar-day"][data-range-start]:not([data-range-end]) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+[data-slot="calendar-day"][data-range-end]:not([data-range-start]) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+}
+
+/* Range middles sit on a tinted track instead of the solid endpoint fill. */
+[data-slot="calendar-day"][data-range-middle] {
+    border-radius: 0;
+    background: var(--accent-tint);
+    color: var(--accent-strong);
+}
+
+[data-slot="calendar-day"][data-range-middle]:hover {
+    background: var(--accent-tint);
+}
