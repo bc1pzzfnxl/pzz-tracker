@@ -77,7 +77,9 @@ The chosen profile's real parameter controls live in the full-width `Set up`
 section under `Profile parameters`.
 
 They are sliders for numeric specs and segmented controls for boolean or
-enumerated specs. Tuning updates the strategy card alpha and the result on
+enumerated specs. A spec marked `hidden` is owned by a strategy phase instead:
+Dual MA's `exitToFiat` choice lives in its Exit phase and is omitted from the
+generic `Profile parameters` grid (and from its loading skeleton). Tuning updates the strategy card alpha and the result on
 the spot; changing the profile resets the parameters to that profile's defaults,
 and `Start over` resets the profile, money and results.
 
@@ -132,12 +134,19 @@ clears the alert and restores the accent fill.
 
 The `Set up` section opens with the chosen profile's real trading rule under
 `How this profile works`: [[src/lib/bench/strategies.ts#StrategyProfile]] carries a `rule`
-sentence and `Enter`, `Exit`, `Cash` rows, shown above the money controls.
+sentence and its `Enter` / `Exit` / `Cash` phases, shown above the money controls.
 
-It sits in a neutral surface under the Set up intro. Each row states what the
-strategy actually does with its parameters.
+It sits in a neutral surface under the Set up intro. Each phase states what the
+strategy actually does with its parameters. Dual MA has only `Enter` and `Exit`
+phases: its `Exit` phase embeds the choice between **Sell all to cash** and
+**Keep BTC** ([[src/lib/bench/strategies.ts#StrategyPhaseControl]]), shows the
+selected option's consequence right below it (sold cash waits for the next
+bullish cross; in Keep BTC mode the BTC stays held and new deposits wait for
+that cross), and the boolean parameter stays out of the generic parameter grid.
+RSI, MACD and 200W keep their own `Cash` phase describing how their dry powder
+waits.
 [[src/components/bench/StrategyGuide.tsx#StrategyGuide]] renders the rule and
-the three `Enter`, `Exit`, `Cash` phases as one tab at a time, using the UI
+phases as one tab at a time, using the UI
 SDK `Tabs` from `@ui-sdk/react/tabs` (real tablist and panel roles,
 arrow/Home/End keys, `data-selected` state). The selected marker is the SDK's
 `TabsIndicator`: a white pill with the hairline shadow whose position comes from
@@ -151,7 +160,7 @@ The guide is keyed by profile id so switching profiles opens again on `Enter`.
 
 | Profile | Enter | Exit | Cash |
 | --- | --- | --- | --- |
-| Dual MA Crossover | fast MA (SMA or EMA) crosses above slow, or window opens bullish on the first decidable day | slow crosses above fast, selling all to cash; `Exit to fiat` off holds through | waits while fast is below slow; deposits wait for the next bullish cross |
+| Dual MA Crossover | fast MA (SMA or EMA) crosses above slow, or window opens bullish on the first decidable day | fast crosses below slow: inline choice **Sell all to cash** (sells all; cash and new deposits wait for the next bullish cross) or **Keep BTC** (holds through; new deposits wait for the next bullish cross) | no separate Cash phase; the Exit choice states what cash does |
 | RSI Dip Accumulator | RSI under oversold buys `Dip Buy %` of cash each day; new money with RSI at or above Oversold and at or under 70 buys `Base Buy %` (initial capital included); deposits above RSI 70 wait | RSI above `Take Profit RSI` sells `TP Sell %` of BTC; 0 never sells | dry powder waits for a dip below Oversold or a deposit landing at RSI 70 or below |
 | MACD Momentum Trend | MACD crosses above signal, or window opens bullish and the filter allows it | MACD crosses below signal, all BTC to cash | holds cash between signals; zero-line filter skips bullish crosses at or above zero |
 | 200W SMA Valuation | close / trend SMA at or under `Overvalued x` spends all cash at next open | never sells; only stops buying | hoards deposits while the ratio is above `Overvalued x`, deploys once under |
@@ -179,7 +188,7 @@ is the profile's rule indicator
 - RSI: fixed `0..100` domain, oversold/danger bands, Oversold / Base buy max 70 /
   Take Profit RSI dashed lines, and actual buy/sell dots.
 - Dual MA: fast and slow averages with cross-up/cross-down markers; a
-  cross-down is grey filtered when `Exit to fiat` is off.
+  cross-down is grey filtered when the Exit choice is `Keep BTC`.
 - 200W: price / trend SMA ratio with the `Overvalued x` threshold and deploy
   dots.
 
@@ -322,6 +331,24 @@ each other run's points to the selected run's dates by timestamp (`t`) through
 [[src/lib/bench/run.ts#alignPoints]], leaving a day before that run's start
 absent rather than shifting the series or substituting zero. On the normal
 2,920-candle feed every run shares the date range and the plot is unchanged.
+
+### Rolling windows
+
+The third Results tab summarises overlapping weekly-start 1- and 2-year windows of the selected strategy against DCA; it is exploratory, not out-of-sample.
+
+[[src/components/bench/RollingLab.tsx#RollingLab]] re-runs the selected
+strategy and DCA over overlapping weekly-start windows at fixed horizons (365
+and 730 daily candles) across the loaded history up to the selected end date,
+through [[src/lib/bench/rolling.ts#rollingWindows]]. Each
+window uses the same money plan, fees, slippage and baseline and runs through
+`runBench` on the prefix ending at its window end; starts before the strategy
+warmup are listed as excluded so every included window keeps the full horizon.
+The per-horizon summary reports median, low, high and positive share for sats
+alpha vs DCA, equity alpha vs DCA, absolute strategy/DCA return on paid-in
+capital and strategy/DCA fees, alongside full coverage counts, candidate and
+included start dates and window ends. A `Collapsible` reveals every candidate
+window with its status and metrics. Computation is debounced on the tab, shows
+a spinner while running and is explicitly exploratory, not out-of-sample.
 
 The grid runs 36 backtests on the selected date range through
 [[src/lib/bench/run.ts#evaluateGrid]], each cell floored at its own strategy

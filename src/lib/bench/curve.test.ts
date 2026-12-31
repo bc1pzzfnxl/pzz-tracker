@@ -101,7 +101,7 @@ describe("strategy curve trace", () => {
     expect(open.events.some((event) => event.kind === "cross-up")).toBe(true)
   })
 
-  test("MA cross-down is marked filtered when Exit to fiat is off", () => {
+  test("MA cross-down is marked filtered when Exit keeps BTC", () => {
     const list = candles(1600, wave)
     const on = runCurve("MA_CROSS", list, { exitToFiat: true }).curve
     expect(on.events.some((event) => event.kind === "cross-down")).toBe(true)
@@ -111,5 +111,10 @@ describe("strategy curve trace", () => {
     expect(off.events.some((event) => event.kind === "filtered")).toBe(true)
     expect(off.events.some((event) => event.kind === "cross-down")).toBe(false)
     expect(off.stats.sells).toBe(0)
+    expect(
+      off.events
+        .filter((event) => event.kind === "filtered")
+        .every((event) => event.label === "Cross below · ignored, keeping BTC"),
+    ).toBe(true)
   })
 })
