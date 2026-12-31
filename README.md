@@ -32,6 +32,14 @@ live strategy backtest workbench — without ever sharing a key.
 
 ---
 
+<p align="center">
+  <img src="public/docs/benchmark-workbench.webp" alt="Benchmark workbench showing the Dual MA Crossover Rule lab next to settled Strategy vs DCA results, including the equity curves and trade dots." width="1100" />
+  <br />
+  <sub>Real workbench capture — Dual MA Crossover vs weekly DCA over 730 closed daily Binance candles. Historical in-sample result, not a prediction.</sub>
+</p>
+
+---
+
 ## Why pzz-tracker
 
 - **Watch-only by construction.** It parses addresses, extended pubkeys
@@ -100,9 +108,9 @@ model, [ADR 0004](docs/adr/0004-bklit-ui-for-plots.md) for charts and
 | **Wallet** | Paste an address, extended pubkey or single-sig descriptor; bounded gap scan (100 addresses per chain, gap 20); a Sources panel with per-source `Invested` cost basis (prorated by sats across that source's coins; empty sources use the first-seen price estimate); multiple sources add up while overlapping addresses are rejected; local vault for sources and currency; no keys, seeds or signing. |
 | **The grid** | Eight tiles answering value, activity, unrealized PnL, coins, spot, allocation, net flow and network fees; responsive 12-column grid with breakpoints below. |
 | **Charts** | Bklit UI primitives (d3 + Motion) under the app's own chrome: range-switchable value bars, full-history PnL lines, a year-long flows area, real Coinbase OHLC with volume and every wallet transaction ticked under the timeline, and an allocation bar with ledger. |
-| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on closed daily Binance candles with mempool fallback, checked for OHLC coherence and daily continuity; profile cards with alpha pills, the rule guide, money plan, explicit UTC date-range pickers, parameter controls and a live two-lane Rule lab. Results report fees on both sides, show the candle source, coverage and UTC fetch time with a manual refresh, and state the fixed 5 bps slippage. In-sample, never a prediction. |
+| **Benchmark** | Four strategies — Dual MA Crossover, RSI Dip Accumulator, MACD Momentum Trend, 200W SMA Valuation — on closed daily Binance candles with mempool fallback, checked for OHLC coherence and daily continuity; profile cards with alpha pills, the rule guide, the weekly DCA money plan (`Weekly buy` only), explicit UTC date-range pickers, parameter controls and a live two-lane Rule lab. Results report fees on both sides, show the candle source, coverage and UTC fetch time with a manual refresh, and state the fixed 5 bps slippage. In-sample, never a prediction. |
 | **Rule lab** | Daily candles with real execution dots beside the profile's indicator lane: MACD line/signal/histogram and zero filter, RSI zones and thresholds, fast/slow MAs, 200W ratio; editable threshold handles stay in sync with the sliders. |
-| **Duel & results** | `Run the backtest` races Strategy against DCA/buy-and-hold in dollars — live heads, leader pill, crossing rings, trade dots, tug-of-war bar — then settles on the verdict, final values, date and `Replay` while the ledger reveals in steps. A click, Escape or Skip cuts the scene; reduced motion lands static. |
+| **Duel & results** | `Run the backtest` races Strategy against the DCA baseline in dollars — live heads, leader pill, crossing rings, trade dots, tug-of-war bar — then settles on the verdict, final values, date and `Replay` while the ledger reveals in steps. A click, Escape or Skip cuts the scene; reduced motion lands static. |
 | **Curves & grid** | Curves & metrics holds equity curves with the other three strategies shaded as a range, gap to baseline, equity waterfall and metrics table; Parameter grid holds 36 neighbouring backtests with the best cell highlighted and box plots per row; Rolling windows summarises weekly-start 1-year and 2-year windows with median/low/high alpha and returns, win share, fees, coverage and an expandable list of every window. |
 | **Coins & Activity** | UTXO list with size histogram and a consolidation simulator (fee tier or custom sat/vB, output count, vsize, fee, net kept, dust and ownership warnings; copy-only plan, nothing built or broadcast); Activity list and a transaction drawer with fee, vsize, confirmations, inputs/outputs and a mempool.space link. |
 | **Theme & motion** | Light/dark via semantic tokens, three accents (blue, green, amber) plus a red status ramp, and a glimm sweep only on the theme flip. Motion uses transforms, opacity, WAAPI or direct DOM painting; reduced motion keeps fades and drops movement. |
@@ -230,6 +238,12 @@ rebuilding it. Pushes to `main` run the `deploy` job in
 `.github/workflows/ci.yml` after `check` passes; it needs
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. See
 [ADR 0009](docs/adr/0009-cloudflare-cli.md).
+
+The Worker enables Workers Logs and Traces with query strings redacted, so
+watched addresses and transaction IDs in API URLs never enter logs. Pages, API
+responses and static assets send baseline security headers (MIME sniffing,
+framing, referrer, permissions and a narrow `frame-ancestors` / `base-uri` /
+`object-src` CSP).
 
 ## Documentation
 
