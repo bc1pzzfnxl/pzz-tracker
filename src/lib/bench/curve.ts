@@ -1,6 +1,6 @@
 import type { BenchResult, Ohlc } from "@/lib/bench/engine"
 import { ema, macd, rsi, sma } from "@/lib/bench/indicators"
-import type { ParamSpec, ParamValues, StrategyDesc } from "@/lib/bench/strategies"
+import type { ParamSpec, ParamValues, StrategyDesc, StrategyPhase } from "@/lib/bench/strategies"
 import { formatDate } from "@/lib/chart-format"
 
 export type CurveRow = Record<string, unknown> & {
@@ -65,7 +65,7 @@ export interface CurveData {
   name: string
   tag: string
   rule: string
-  how: Array<{ label: string; text: string }>
+  how: StrategyPhase[]
   specs: ParamSpec[]
   params: ParamValues
   rows: CurveRow[]
@@ -363,7 +363,7 @@ export function buildCurveData({ candles, source, desc, params, result }: CurveI
           kind: exitToFiat ? "cross-down" : "filtered",
           label: exitToFiat
             ? "Fast MA crosses below slow · sell signal"
-            : "Cross below · ignored, Exit to fiat is off",
+            : "Cross below · ignored, keeping BTC",
           price: current.close,
           indicatorValue: current.primary,
           executed: false,

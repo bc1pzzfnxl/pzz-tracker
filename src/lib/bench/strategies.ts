@@ -223,16 +223,42 @@ export interface ParamSpec {
   axis: boolean
   /** Plain-language explanation for the info button beside this control's label. */
   hint: string
+  /** True when a strategy phase owns the control instead of Profile parameters. */
+  hidden?: boolean
 }
 
 export type ParamValues = Record<string, number | string | boolean>
 
+/** One option of a boolean choice rendered inside a strategy phase. */
+export interface StrategyPhaseOption {
+  value: boolean
+  label: string
+  /** Consequence of choosing this option, shown right under the control. */
+  text: string
+}
+
+/** A choice embedded in a phase so the decision and its outcome read together. */
+export interface StrategyPhaseControl {
+  param: string
+  /** Accessible name of the choice control. */
+  label: string
+  options: StrategyPhaseOption[]
+}
+
+/** One phase of a profile: what happens in that phase, plus an optional inline
+ *  control that edits a boolean parameter without leaving the explanation. */
+export interface StrategyPhase {
+  label: string
+  text: string
+  control?: StrategyPhaseControl
+}
+
 /** Copy for the strategy card: what the profile is, in one line, and how it
- *  actually trades, in the three rows the card's back has room for. */
+ *  actually trades across its Enter / Exit / Cash phases. */
 export interface StrategyProfile {
   tag: string
   rule: string
-  how: Array<{ label: string; text: string }>
+  how: StrategyPhase[]
 }
 
 export interface StrategyDesc {
@@ -265,7 +291,7 @@ export const STRATEGIES: StrategyDesc[] = [
     name: "Dual MA Crossover",
     profile: {
       tag: "Trend",
-      rule: "Buys with all available cash when the fast average crosses above the slow one, and sells everything back to cash when it crosses below while Exit to fiat is on; otherwise it holds through the bearish cross.",
+      rule: "Buys with all available cash when the fast average crosses above the slow one. On a bearish cross, the Exit choice either sells everything back to cash or keeps holding BTC.",
       how: [
         {
           label: "Enter",
@@ -273,11 +299,23 @@ export const STRATEGIES: StrategyDesc[] = [
         },
         {
           label: "Exit",
-          text: "Slow MA crosses above fast MA, selling all BTC to cash; Exit to fiat set to No holds through the bearish cross instead",
-        },
-        {
-          label: "Cash",
-          text: "Stays in cash while the fast MA is below the slow one; new deposits wait for the next bullish cross",
+          text: "When the fast MA crosses below the slow MA:",
+          control: {
+            param: "exitToFiat",
+            label: "Exit choice on a bearish cross",
+            options: [
+              {
+                value: true,
+                label: "Sell all to cash",
+                text: "Sells all BTC to cash. That cash waits for the next bullish cross, and new deposits wait there too.",
+              },
+              {
+                value: false,
+                label: "Keep BTC",
+                text: "Keeps holding BTC through the bearish cross. New deposits wait for the next bullish cross; nothing is sold.",
+              },
+            ],
+          },
         },
       ],
     },
@@ -315,11 +353,12 @@ export const STRATEGIES: StrategyDesc[] = [
       },
       {
         name: "exitToFiat",
-        display: "Exit to fiat",
+        display: "Exit choice",
         kind: "bool",
         default: true,
         axis: false,
-        hint: "On: sell all BTC back to cash when the fast average crosses below the slow one. Off: keep holding through that downward cross instead.",
+        hidden: true,
+        hint: "Controlled in the Exit phase: Sell all to cash parks proceeds for the next bullish cross; Keep BTC holds through the bearish cross and lets new deposits wait.",
       },
     ],
     axes: ["fast", "slow"],

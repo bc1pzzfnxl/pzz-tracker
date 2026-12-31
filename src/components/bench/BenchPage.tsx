@@ -1103,7 +1103,13 @@ export function BenchBody() {
               <p className="typo-body-02-regular mt-2 max-w-prose text-fg-normal text-pretty">
                 Set what this profile trades with. Both sides receive the same money; only the timing differs.
               </p>
-              <MemoStrategyGuide key={desc.id} rule={desc.profile.rule} how={desc.profile.how} />
+              <MemoStrategyGuide
+                key={desc.id}
+                rule={desc.profile.rule}
+                how={desc.profile.how}
+                params={params}
+                onParam={setParam}
+              />
             </header>
             <MemoMoneyFields
               key={moneyReset}
@@ -1338,7 +1344,9 @@ function StrategyParams({
   return (
     <div>
       <div className="grid gap-x-6 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-        {desc.specs.map((spec) => (
+        {desc.specs
+          .filter((spec) => !spec.hidden)
+          .map((spec) => (
           <div key={spec.name} id={`profile-param-${spec.name}`}>
             {spec.kind === "int" || spec.kind === "float" ? (
               <Slider

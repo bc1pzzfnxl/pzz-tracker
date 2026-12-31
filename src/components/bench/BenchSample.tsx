@@ -172,7 +172,9 @@ export function BenchSample() {
           <span className="typo-label-02-semibold block text-accent-strong">Profile parameters</span>
           <div className="mt-4">
             <div className="grid gap-x-6 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-              {desc.specs.map((spec) => {
+              {desc.specs
+                .filter((spec) => !spec.hidden)
+                .map((spec) => {
                 const numeric = spec.kind === "int" || spec.kind === "float"
                 return (
                   <div key={spec.name}>
