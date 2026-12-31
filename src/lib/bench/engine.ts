@@ -9,6 +9,9 @@ import { assertValidSeries } from "./validate"
 export type { Ohlc } from "./engine-types"
 export { maxDrawdown } from "./indicators"
 
+/** Bump when the backtest arithmetic, fills or metric definitions change. */
+export const ENGINE_VERSION = "bench-engine-1"
+
 export type BaselineType = "PURE_DCA" | "LUMP_SUM"
 
 export interface BenchConfig {

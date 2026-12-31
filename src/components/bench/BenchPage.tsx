@@ -32,6 +32,7 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { HeatmapGrid } from "./HeatmapGrid"
+import { ManifestActions } from "./ManifestActions"
 import { StrategyGuide } from "./StrategyGuide"
 import { StrategyLab } from "./StrategyLab"
 import { DateRangeField } from "./DateRangeField"
@@ -1242,6 +1243,17 @@ export function BenchBody() {
                   <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
                     <TextLink onClick={scrollToSetup}>Adjust the money</TextLink>
                     <TextLink onClick={restart}>Start over</TextLink>
+                    {result?.ok && dataInfo ? (
+                      <ManifestActions
+                        strategyId={strategyId}
+                        strategyName={desc.name}
+                        params={params}
+                        selectedRange={activeRange}
+                        money={moneyCfg}
+                        result={result.value}
+                        dataInfo={dataInfo}
+                      />
+                    ) : null}
                   </div>
                 </div>
               ) : (
