@@ -143,7 +143,7 @@ export function AppShell() {
           >
             {page === "wallet" ? "Skip to wallet" : "Skip to benchmark"}
           </a>
-          <div className="mx-auto max-w-[1440px]">
+          <div className="shell-frame">
             <SiteHeader
               active={page}
               onNavigate={go}

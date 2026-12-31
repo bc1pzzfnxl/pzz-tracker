@@ -8,7 +8,12 @@ section.
 ## The workbench
 
 `BenchBody` ([[src/components/bench/BenchPage.tsx#BenchBody]]) is one vertical
-column of full-width sections inside the shell's `max-w-[1440px]`:
+column of full-width sections inside the shared shell frame
+([[src/styles/global.css|global.css]] `.shell-frame`), capped at 1920px on large
+screens while prose keeps its `max-w-prose` measure.
+
+The static boot skeleton in [[src/pages/index.astro]] uses the same frame so
+hydration does not shift it:
 
 1. `Profiles` — four strategy cards in a responsive grid (`sm:grid-cols-2
    xl:grid-cols-4`, one column on phones) at the top.
@@ -405,7 +410,10 @@ by indicator warmup (`Warmup skipped`, from
 skipped days.
 
 The metrics table uses the shared
-[[src/components/ui/table.tsx#Table]] primitives, the 36-cell parameter grid is
+[[src/components/ui/table.tsx#Table]] primitives with `Metric` / `Strategy` /
+`DCA` columns: column headers carry `scope="col"`, each metric is a
+`scope="row"` header, and narrow widths wrap values inside the card without a
+hidden horizontal scroll. The 36-cell parameter grid is
 [[src/components/bench/HeatmapGrid.tsx#HeatmapGrid]] (Table cells holding the
 kit `Button`), and the Rule lab and equity legends both render through
 [[src/components/ui/chart-legend.tsx#ChartLegend]]. The same shared legend and
@@ -420,7 +428,7 @@ SHA-256 `snapshotHash` of the candle series computed in the browser. It is a
 per-run receipt with no wallet or vault data; copy writes formatted JSON to the
 clipboard with a polite status message, and download saves a `.json` file.
 
-The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
+The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its DCA header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
 
 The duel header carries the live leader pill while racing and swaps to the
 outcome pill at the finish (`Beat DCA`, `Lagged DCA`, `Dead heat`,
@@ -520,7 +528,7 @@ explicit `netUsd` (a BUY debits gross + fee; a SELL credits gross − fee).
 `EquityCurves` copies those values onto the trade day's point, and the tooltip
 renders the fill block under `Buy · tag` or `Sell · tag`: bought/sold BTC and
 sats, fill price, gross value, fee and net spent or net received. Days without
-an execution keep only the Strategy and Baseline rows and show no quantity.
+an execution keep only the Strategy and DCA rows and show no quantity.
 Above 40 trades (weekly-deposit profiles) the dots shrink from radius 4 to 2.25
 so a hundred buys read as a dotted trace instead of burying the line.
 
