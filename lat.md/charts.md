@@ -182,6 +182,10 @@ raising the token globally would retune every `rounded-xl` in the app.
 The panel sits at `z-[60]`, above the `z-50` date pill, so a tall tooltip near
 the bottom of a plot covers the pill instead of its last row hiding under it.
 
+[[src/components/charts/tooltip/tooltip-box.tsx#TooltipBox]] flips the panel
+away from the right edge and clamps its left edge inside the chart container,
+so narrow charts keep the whole tooltip on screen.
+
 ## Tests
 
 The chart layer holds no arithmetic; the series it draws are tested upstream.

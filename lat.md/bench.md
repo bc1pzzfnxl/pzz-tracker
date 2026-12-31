@@ -206,6 +206,11 @@ project tokens. Rule lab updates snap statically on each tuning change
 (`animationDuration={0}`, `yDomainTween={false}`, `yDomainTweenDuration={0}`)
 instead of re-morphing paths and y-domains while a slider drags.
 
+[[src/lib/bench/curve.property.test.ts]] is a Tear property test over seeded
+daily series and every strategy: chart rows, stats, marks, executed rule events
+and executed-event fills must mirror the engine result, while signal-only
+events carry no fill.
+
 ## The money model
 
 Every profile receives a weekly contribution only and is compared with the DCA

@@ -240,10 +240,21 @@ rebuilding it. Pushes to `main` run the `deploy` job in
 [ADR 0009](docs/adr/0009-cloudflare-cli.md).
 
 The Worker enables Workers Logs and Traces with query strings redacted, so
-watched addresses and transaction IDs in API URLs never enter logs. Pages, API
-responses and static assets send baseline security headers (MIME sniffing,
-framing, referrer, permissions and a narrow `frame-ancestors` / `base-uri` /
-`object-src` CSP).
+watched addresses and transaction IDs in API URLs never enter logs. Page
+responses carry Astro's build-hashed CSP: `default-src 'self'`, `connect-src
+'self'`, `img-src 'self' data:`, `font-src 'self'`, `script-src 'self'` plus
+per-page hashes with no `unsafe-inline`/`unsafe-eval`, and `style-src 'self'
+'unsafe-inline'` because UI SDK/skullet inject style tags and React applies
+style props. API responses and static assets send the baseline headers
+(`nosniff`, framing, referrer, permissions) with a narrow `frame-ancestors` /
+`base-uri` / `object-src` CSP.
+
+Rate limiting is zone-level, not app code: on the `bc1pzzfnxl.com` zone add a
+**Security → WAF → Rate limiting rules** rule for `POST
+/api/v1/onchain/addresses` (for example 60 requests per minute per IP, blocked
+with `429`). The rule counts IPs at the edge; the Worker stores no client IP
+and redacts query strings, so keep IP privacy by not adding IP logging to the
+Worker.
 
 ## Documentation
 

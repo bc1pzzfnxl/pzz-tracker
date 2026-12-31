@@ -539,9 +539,10 @@ function resolveTooltipTarget({
   containerHeight: number;
 }) {
   const flipped = flipX + width + offset > containerWidth;
+  const rawLeft = flipped ? x - offset - width : x + offset;
   return {
     flipped,
-    left: flipped ? x - offset - width : x + offset,
+    left: Math.min(Math.max(rawLeft, 0), Math.max(0, containerWidth - width)),
     top: Math.max(
       offset,
       Math.min(y - height / 2, containerHeight - height - offset)
