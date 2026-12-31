@@ -380,6 +380,15 @@ kit `Button`), and the Rule lab and equity legends both render through
 [[src/components/ui/chart-legend.tsx#ChartLegend]]. The same shared legend and
 neutral Table primitives are what the loading sample mirrors.
 
+The bottom action row also offers `Copy manifest` and `Download JSON`. The
+receipt comes from [[src/lib/bench/manifest.ts#buildRunManifest]]: manifest and
+engine versions (`ENGINE_VERSION`), strategy id/name/params, fee and slippage
+assumptions, contribution plan and baseline, selected and effective window with
+days and warmup skipped, run metrics, candle provenance, the last candle and a
+SHA-256 `snapshotHash` of the candle series computed in the browser. It is a
+per-run receipt with no wallet or vault data; copy writes formatted JSON to the
+clipboard with a polite status message, and download saves a `.json` file.
+
 The page labels its overline roles (`Profiles`, `Set up`, `Curves & data`, `Results`) in accent blue; the metrics table colours its Strategy header accent blue and its Baseline header and values data amber, and supporting copy reads `fg-normal` (the chart axis label token too) instead of `fg-soft`.
 
 The duel header carries the live leader pill while racing and swaps to the

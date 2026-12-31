@@ -278,6 +278,9 @@ rebuilding it. Pushes to `main` run the `deploy` job in
 - Result summaries show the selected period, the actually simulated period and
   warmup days skipped, with `Starts …` on profile cards when warmup delays a
   profile; `Max drawdown` explains its deposit-adjusted NAV basis.
+- Each results row can copy or download a reproducible run manifest: strategy
+  and parameters, selected/effective window, fees, slippage, contribution plan,
+  candle provenance and a local SHA-256 snapshot hash, with no wallet data.
 - Benchmark candles are closed UTC days only (today's forming candle is
   excluded) and must pass OHLC coherence and daily continuity checks; a corrupt
   or gapped feed fails loudly instead of being patched or shifted.
